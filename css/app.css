@@ -48,7 +48,14 @@ body.sideoff #sidebar{transform:translateX(-100%)}
   body.sideopen #scrim{display:block}
   main{padding-left:24px}
 }
-.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}Poe;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+h3.sub{margin:14px 0 8px;font-size:15px;color:var(--text)}
+h4{font-size:15px;font-weight:700;color:var(--text);margin:14px 0 8px;letter-spacing:.2px}
+input[type=text],input[type=number],input[type=date],select,textarea{background:var(--panel2);border:1px solid var(--border);color:var(--text);
+  padding:9px 12px;border-radius:8px;font-size:14px}
+input[type=text]{min-width:200px}
+button.btn{background:var(--accent);color:var(--on-accent);border:none;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px}
 button.btn:hover{filter:brightness(1.12)}
 button.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
 button.btn.danger{background:rgba(255,91,106,.15);color:var(--bad);border:1px solid var(--bad)}
@@ -93,7 +100,7 @@ tr:hover td{background:var(--panel2)}
 .modal .close{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer}
 .cardline{display:flex;justify-content:space-between;padding:3px 8px;border-radius:6px;align-items:center}
 .cardline:nth-child(odd){background:var(--panel2)}
-.cardline img{height:20px;border-radius:2px;vertical-align:-3px;margin-right:8px}
+.cardline img{height:20px;border-radius:2px;vertical-align:-3px;margin-right:2px}
 .cardline .n{color:var(--ok)}
 .cardline .m{color:var(--bad)}
 .deckimg{width:16px;height:16px;border-radius:2px;vertical-align:-2px;margin-right:6px}
