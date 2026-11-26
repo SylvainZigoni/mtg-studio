@@ -34,7 +34,7 @@ Schémas :
 
 **Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée au boot dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`). Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
 
-**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`).
+**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`).
 
 **Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`paper()` dans `js/core/scryfall.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
 

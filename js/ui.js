@@ -1,11 +1,12 @@
 import { $, eur } from './core/util.js';
-function openModal(html){
-  const m = $('#modal'); m.classList.remove('wide');
+function openModal(html, cls){
+  const m = $('#modal'); m.classList.remove('wide'); m.classList.remove('xl');
+  if(cls) cls.split(' ').forEach(c => c && m.classList.add(c));
   m.innerHTML = html;
   $('#modalbg').classList.add('open');
-  $('#modalbg').onclick = e => { if(e.target.id==='modalbg'){ e.target.classList.remove('open'); m.classList.remove('wide'); } };
+  $('#modalbg').onclick = e => { if(e.target.id==='modalbg'){ e.target.classList.remove('open'); m.classList.remove('wide'); m.classList.remove('xl'); } };
 }
-function closeModal(){ $('#modalbg').classList.remove('open'); $('#modal').classList.remove('wide'); }
+function closeModal(){ $('#modalbg').classList.remove('open'); $('#modal').classList.remove('wide'); $('#modal').classList.remove('xl'); }
 
 /* ---- jauge de prix à deux poignées (échelle logarithmique) ----
    Bornes initiales : /api/pricerange (min/max de prices.db), repli 0,01 €..1000 €.

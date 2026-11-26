@@ -38,6 +38,8 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - `sfSetPrints` doit renvoyer le print **complet** (id, oracle, image_lg, scryfall_uri…) comme `sfPrints` : sinon prix (`dbPrices(cur.id)`), sparkline (`/api/price?sfid=`) et oracle de la popup carte tombent silencieusement.
 - Les `<option>` d'un `<select>` natif ne rendent pas les `<img>` → pour un choix « langue + drapeau », passer par un dropdown custom (`.langdd` dans la popup carte).
 - `.rarity-dot` est partagée (collection, marché, popup) : ne jamais modifier sa taille globalement → scoper (ex. `.cp-right h2 .rarity-dot` dans la popup).
+- **Symboles de mana servis localement** : `/assets/icons/mana/<CODE>.svg` (SVG officiels Scryfall, téléchargés une fois via `price_cache/fetch_symbols.py` — métadonnées/visuels uniquement, **aucun prix** ; repli texte dans `manaCostHTML` si le code n'a pas de fichier, `js/core/mana.js`). Le cache scryfall antérieur à l'ajout de `mana_cost` est rechargé une fois dans `gatherMeta` (`js/views/decks.js`).
+- **Visualiseur de deck partagé** (`renderDeckViewer(root, ctx)`, `js/views/decks.js`) : modale `.xl` pour les decks MTGTop8, rendu en page pour decks perso / archétypes. Sélecteurs toujours scopés au conteneur (`root.querySelector`), jamais de `$` global sur les id/attributes du visualiseur (`data-hv`, `data-hp`, `data-ch`…).
 
 ### Données externes (MTGJSON / Scryfall)
 
