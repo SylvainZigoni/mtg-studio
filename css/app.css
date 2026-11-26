@@ -424,7 +424,8 @@ td.c-deck{color:var(--accent);font-weight:600}
 .cardline.dv:hover{background:var(--accent-soft);outline:1px solid var(--accent)}
 .cardline.dv .qty{font-weight:700;min-width:30px;text-align:right}
 .cardline.dv .nm{color:var(--accent);cursor:pointer;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cardline.dv .mc{margin-left:auto;display:inline-flex;gap:2px;align-items:center}
+.cardline.dv .mc{margin-left:auto;display:inline-flex;gap:0;align-items:center}
+.dv-hover .mc{display:inline-flex;gap:0;align-items:center}
 .cardline.dv .dv-pct{min-width:36px;text-align:right}
 .msym{width:16px;height:16px;display:inline-block;vertical-align:-3px}
 .msymt{font-size:10.5px;border:1px solid var(--border);border-radius:50%;padding:0 3px;color:var(--muted)}
