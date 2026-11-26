@@ -60,7 +60,8 @@ du navigateur et le badge affiche « ⚠ hors serveur ».
 - **Visualiseur de decks** (MTGTop8, perso et archétype) : grande fenêtre en
   3 colonnes — aperçu de la carte survolée (clic sur le nom = zoom carte),
   maindeck groupé par type puis coût de mana avec les vrais symboles de mana
-  (servis localement, hors-ligne), sideboard + légalité par format +
+  (servis localement, hors-ligne ; un nouveau symbole est téléchargé à la volée
+  depuis Scryfall puis persisté dans `assets/icons/mana/`), sideboard + légalité par format +
   calculateur hypergéométrique ; en-tête avec % possédé et cartes manquantes ;
   statistiques en dessous (courbe de mana, répartition des métadonnées,
   couleurs des coûts, mana produit par les lands). En édition (deck perso),

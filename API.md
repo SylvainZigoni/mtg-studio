@@ -34,7 +34,7 @@ Schémas :
 
 **Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée au boot dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`). Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
 
-**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`).
+**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
 
 **Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`paper()` dans `js/core/scryfall.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
 
@@ -93,6 +93,12 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | `POST /api/price/seed` | body `{mode: today\|weekly\|prices\|cards}` (défaut today) | `{ok, started, mode}` ; spawn `python price_seed.py <mode>` en arrière-plan (409 si déjà en cours, lu dans `meta.run`) | MTGJSON via `price_seed.py`, log `price_seed.log` |
 | `GET\|POST /api/price/today` | — | `{ok, started:true}` ; spawn `price_seed.py today` (point quotidien AllPricesToday) | MTGJSON |
 
+### Symboles de mana (assets locaux)
+
+| Route | Params | Réponse | Source |
+|---|---|---|---|
+| `POST /api/mana/symbol` | body `{code, svg}` — `code` = `[A-Z0-9]{1,4}` (pas de séparateur de chemin), `svg` = contenu `<svg…` ≤ 20 Ko | `{ok:true, saved, existed?, file:"assets/icons/mana/<CODE>.svg"}` — écrit le fichier (LF) s'il n'existe pas, servi ensuite en statique ; 400 si params invalides | métadonnée/visuel Scryfall envoyé par le client (`svgs.scryfall.io`) — **jamais un prix** |
+
 ### Decks MTGTop8
 
 | Route | Params | Réponse | Source |
@@ -138,6 +144,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
 | Collection / decks perso / matchs | `/api/state` (SYNC_KEYS) → `js/core/store.js` | — |
 | Métadonnées carte, recherche avancée, autocomplete, images | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) | ne pas s'en servir pour les prix |
+| Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
 
 *Dernière revue : 2026-11-26.*
