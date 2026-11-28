@@ -24,22 +24,31 @@ async function sfPump(){
   }
   sfBusy = false;
 }
-async function sfCardByName(name){       // printing le plus ancien
+/* impression « memorabilia » (Art Series ex. amh3 « X // X », un-sets…) : jamais une
+   carte à jouer -> exclue quand on résout un nom de carte (decks, popup carte) */
+function isMemorabiliaPrint(c){
+  return !!c && (c.set_type === 'memorabilia' || c.set_type === 'funny' || /art series/i.test(c.set_name || ''));
+}
+async function sfCardByName(name){       // printing le plus ancien, hors Art Series/memorabilia
   const k = norm(name);
   if(sfCache[k]) return sfCache[k];
   const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('!"'+name+'"'))}&unique=prints&order=released&dir=asc&include_extras=true`);
-  const c = j.data && j.data.find(x => x.image_status !== 'missing') || j.data[0];
+  const data = (j.data || []).filter(x => !isMemorabiliaPrint(x));
+  const pool = data.length ? data : (j.data || []);
+  const c = pool.find(x => x.image_status !== 'missing') || pool[0];
+  const face = c && c.card_faces && c.card_faces[0];   // face jouée (MDFC/split : face avant)
   const sub = c && {
-    name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at,
+    name: c.name, set: c.set, set_name: c.set_name, set_type: c.set_type, released_at: c.released_at,
     id: c.id,
     image: c.image_uris ? c.image_uris.normal : (c.card_faces && c.card_faces[0].image_uris ? c.card_faces[0].image_uris.normal : null),
     image_lg: c.image_uris ? c.image_uris.large : (c.card_faces && c.card_faces[0].image_uris ? c.card_faces[0].image_uris.large : null),
     art: (c.image_uris && c.image_uris.art_crop) || null,
     eur: c.prices ? (c.prices.eur || c.prices.eur_foil) : null,
     eur_foil: c.prices ? c.prices.eur_foil : null,
-    type_line: c.type_line, mv: c.cmc, colors: c.colors,
-    mana_cost: c.mana_cost || (c.card_faces && c.card_faces[0].mana_cost) || '',
-    produced_mana: c.produced_mana || (c.card_faces && c.card_faces[0].produced_mana) || null,
+    type_line: (face && face.type_line) || c.type_line,
+    mv: c.cmc, colors: (face && face.colors) || c.colors,
+    mana_cost: (face && face.mana_cost) || c.mana_cost || '',
+    produced_mana: (face && face.produced_mana) || c.produced_mana || null,
     oracle: (c.oracle_text || (c.card_faces||[]).map(f=>f.oracle_text).join(' // ')) || '',
     rarity: c.rarity, scryfall_uri: c.scryfall_uri, oracle_id: c.oracle_id,
     reserved: !!c.reserved, legalities: c.legalities || {},
@@ -172,4 +181,4 @@ function entryPrintSync(e){
   return prints.find(p => p.set === e.set && (!e.cn || p.cn === e.cn))
       || prints.find(p => p.set === e.set) || prints[0] || null;
 }
-export { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };
+export { sfFetch, sfPump, sfCardByName, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };

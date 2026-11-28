@@ -143,7 +143,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Top/flop, valeur collection, valeur par set | `/api/market`, `/api/collvalue`, `/api/setvalues` | — |
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
 | Collection / decks perso / matchs | `/api/state` (SYNC_KEYS) → `js/core/store.js` | — |
-| Métadonnées carte, recherche avancée, autocomplete, images | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) | ne pas s'en servir pour les prix |
+| Métadonnées carte, recherche avancée, autocomplete, images | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
 

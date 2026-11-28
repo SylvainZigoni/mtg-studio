@@ -45,6 +45,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 - Ne jamais chercher un prix ou la liste des cartes sur Scryfall : les prix affichés viennent exclusivement de `prices.db` (`/api/prices/last` → `dbPrice()`), la recherche Marché est 100 % locale (`/api/market/cards`). Scryfall = métadonnées/recherche avancée uniquement, toujours avec `game:paper`. Lire `API.md` §0/§3 avant de choisir une source de données.
 - MTGJSON publie avec 1 jour de décalage ; `reserved` n'existe plus dans AllPrintings v5 (seed via Scryfall `is:reserved`) ; **papier uniquement** : `availability` contient `"paper"` (set : `isOnlineOnly` dans SetList/{SET}.json), côté Scryfall `digital=false` / `game:paper`.
+- **Piège Art Series (memorabilia)** : la recherche Scryfall par nom renvoie aussi les impressions « Art Series » (ex. `amh3`, set_type `memorabilia`, nom « Witch Enchanter // Witch Enchanter ») — jamais des cartes à jouer. `sfCardByName` les exclut (`isMemorabiliaPrint`, `js/core/scryfall.js`) et prend la **face avant** (`card_faces[0]`) pour type/coût/couleurs des MDFC/split ; `gatherMeta` recharge une fois les entrées de cache empoisonnées (ou d'avant `set_type`). Conséquence : catégorie, légalité, image de zoom et comparaison collection des decks partent du bon print.
 
 ### Prix
 
