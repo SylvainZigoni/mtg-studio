@@ -42,7 +42,8 @@ def init_db():
     # migration : colonnes metadonnees ajoutees pour la vue Marche
     cols = {r[1] for r in con.execute("PRAGMA table_info(cards)")}
     for col, decl in (("artist","TEXT"),("colors","TEXT"),("type_line","TEXT"),("cmc","REAL"),
-                      ("rarity","TEXT"),("image","TEXT"),("reserved","INTEGER DEFAULT 0"),("lang","TEXT")):
+                      ("rarity","TEXT"),("image","TEXT"),("reserved","INTEGER DEFAULT 0"),("lang","TEXT"),
+                      ("mana_cost","TEXT"),("legalities","TEXT"),("produced_mana","TEXT")):
         if col not in cols:
             con.execute(f"ALTER TABLE cards ADD COLUMN {col} {decl}")
     con.commit()
@@ -172,6 +173,19 @@ class Stream:
             self.pos = 0
             if not self.buf:
                 raise EOFError("chaîne non terminée")
+    def read_str_map(self):
+        """Lit un objet plat {"cle":"valeur"} -> dict (ex. legalities MTGJSON)."""
+        assert self.skip_ws() == b"{", "objet attendu"
+        self.pos += 1
+        d = {}
+        while True:
+            if self.skip_ws() == b"}":
+                self.pos += 1
+                return d
+            k = self.read_string()
+            if self.skip_ws() == b":":
+                self.pos += 1
+            d[k] = self.read_string()
     def skip_value(self):
         """Saute une valeur JSON complète ({}, [], "str", nombre, littéral) au plus vite."""
         c = self.skip_ws()
@@ -400,7 +414,8 @@ def _read_scalar(st):
 
 def seed_cardsmeta():
     """AllPrintings.json.gz -> enrichit la table cards (artiste, couleurs, type, cmc,
-    rarete, image, reserved, lang). Un seul gros fichier telecharge (avec reprise), parse en streaming."""
+    rarete, image, reserved, lang, mana_cost, legalities, produced_mana).
+    Un seul gros fichier telecharge (avec reprise), parse en streaming."""
     os.makedirs(CACHE_DIR, exist_ok=True)
     dest = os.path.join(CACHE_DIR, "AllPrintings.json.gz")
     src = download(f"{BASE_URL}/AllPrintings.json.gz", dest)
@@ -434,10 +449,19 @@ def seed_cardsmeta():
                         k3, key3 = st.key_or_close()
                         if k3 == b"}": break
                         if st.skip_ws() == b":": st.pos += 1
-                        if key3 in ("uuid","name","number","rarity","artist","type","language","releaseDate"):
+                        if key3 in ("uuid","name","number","rarity","artist","type","language","releaseDate","manaCost"):
                             f[key3] = st.read_string()
                         elif key3 in ("manaValue","reserved"):
                             f[key3] = _read_scalar(st)
+                        elif key3 == "producedMana":
+                            assert st.skip_ws() == b"["; st.pos += 1
+                            pm = []
+                            while True:
+                                if st.skip_ws() == b"]": st.pos += 1; break
+                                pm.append(st.read_string())
+                            f[key3] = pm
+                        elif key3 == "legalities":
+                            f[key3] = st.read_str_map()
                         elif key3 == "colors":
                             assert st.skip_ws() == b"["; st.pos += 1
                             cols = []
@@ -467,11 +491,13 @@ def seed_cardsmeta():
                     sfid = f.get("sfid")
                     av = f.get("availability")
                     if sfid and (av is None or "paper" in av):   # que les cartes PAPIER
-                        con.execute("INSERT OR REPLACE INTO cards (scryfall_id, uuid, name, \"set\", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        con.execute("INSERT OR REPLACE INTO cards (scryfall_id, uuid, name, \"set\", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                             (sfid, f.get("uuid"), f.get("name"), code, f.get("number"), f.get("releaseDate"),
                              f.get("artist"), "," + ",".join(f.get("colors") or []) + ",",
                              f.get("type"), f.get("manaValue"), f.get("rarity"),
-                             f.get("img"), 1 if f.get("reserved") else 0, f.get("language")))
+                             f.get("img"), 1 if f.get("reserved") else 0, f.get("language"),
+                             f.get("manaCost"), json.dumps(f.get("legalities") or {}),
+                             "," + ",".join(f.get("producedMana") or []) + ","))
                         n += 1
                     elif sfid:
                         nonpaper.append(sfid)

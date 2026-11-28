@@ -6,6 +6,7 @@ import { registerMkmRoutes } from './mkm.js';
 import { registerScrapeRoutes } from './scrape.js';
 import { registerDecksRoutes } from './decks.js';
 import { registerManaRoutes } from './mana.js';
+import { registerCardsRoutes } from './cards.js';
 
 export function registerRoutes(app) {
   registerHealthRoutes(app);
@@ -15,4 +16,5 @@ export function registerRoutes(app) {
   registerScrapeRoutes(app);
   registerDecksRoutes(app);
   registerManaRoutes(app);
+  registerCardsRoutes(app);
 }

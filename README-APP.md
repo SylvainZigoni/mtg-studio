@@ -142,3 +142,18 @@ prix fonctionnent.
 - Visuels et métadonnées (toutes extensions) : API publique Scryfall, appelée
   directement par le navigateur avec un cache local. **Prix (EUR Cardmarket) :
   `prices.db` uniquement**, jamais Scryfall.
+
+## Mode hors-ligne (sans Internet)
+- **Fonctionnent 100 % en local** : collection, classeurs, matchs, stats, tags,
+  decks perso ; marché (prix, évolutions, sparklines, valeur collection/sets —
+  `prices.db`) ; decks MTGTop8 déjà scrapés + visualiseur complet (les noms sont
+  résolus d'abord dans `prices.db` via `/api/cards/meta`, repli Scryfall sinon) ;
+  symboles de mana (`assets/icons/mana/` locaux).
+- **Inaccessibles hors-ligne** (appellent Internet) :
+  - images des cartes (CDN `cards.scryfall.io`) ;
+  - recherche avancée, autocomplétion, liste des éditions d'une carte, cartes
+    similaires (API Scryfall) ;
+  - scraping MTGTop8 (nouveaux tournois) et mises à jour de prix
+    (`price_seed.py` → MTGJSON) ;
+  - API Cardmarket (MKM) ;
+  - téléchargement d'un symbole de mana encore inconnu du set local.

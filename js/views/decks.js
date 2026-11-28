@@ -1,7 +1,7 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, frDate, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
 import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks } from '../core/model.js';
-import { sfFetch, sfPump, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
+import { sfFetch, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { parseLists, analyzeLists } from '../core/decks.js';
 import { manaCostHTML, costColorCounts } from '../core/mana.js';
 import { chartBars, chartDonut } from './stats.js';
@@ -371,23 +371,35 @@ function analyzeList(main, side, withSide){
   return {need, pct: tot ? own/tot : 1, missingQty: tot-own};
 }
 async function gatherMeta(names){
-  const missing = [...new Set(names)].filter(n => {
+  const stale = n => {
     const c = sfCache[norm(n)];
     // entrées du cache d'avant mana_cost/set_type, ou print "memorabilia" (Art Series) : rechargées une fois
     return !c || c.mana_cost == null || c.set_type == null || isMemorabiliaPrint(c);
-  });
+  };
+  const missing = [...new Set(names)].filter(stale);
   if(!missing.length) return;
-  // 1 requête pour tout le deck (POST /cards/collection, ≤ 250 noms), repli individuel sinon
-  let batch = new Map();
-  try{ batch = await sfNamesBatch(missing); }catch(e){}
-  const todo = [];
-  for(const n of missing){
-    const k = norm(n), c = batch.get(k);
-    if(c){ delete sfCache[k]; sfCache[k] = subFromCard(c); }
-    else todo.push(n);
+  // 1) LOCAL d'abord : prices.db via /api/cards/meta (hors-ligne, 1 requête par paquet de 100)
+  for(let i = 0; i < missing.length; i += 100){
+    const chunk = missing.slice(i, i + 100);
+    try{
+      const j = await (await fetch('/api/cards/meta?names=' + encodeURIComponent(chunk.join('|')))).json();
+      if(j && j.ok) for(const r of j.cards || []){ const k = norm(r.req); delete sfCache[k]; sfCache[k] = subFromDbRow(r); }
+    }catch(e){}
   }
   saveCache();
+  // 2) repli Scryfall (batch POST /cards/collection) pour les noms encore sans meta correcte
+  const todo = missing.filter(stale);
+  if(!todo.length) return;
+  let batch = new Map();
+  try{ batch = await sfNamesBatch(todo); }catch(e){}
+  const todo2 = [];
   for(const n of todo){
+    const k = norm(n), c = batch.get(k);
+    if(c){ delete sfCache[k]; sfCache[k] = subFromCard(c); }
+    else todo2.push(n);
+  }
+  saveCache();
+  for(const n of todo2){
     try{ const k = norm(n); delete sfCache[k]; saveCache(); await sfCardByName(n); }catch(e){}
   }
 }

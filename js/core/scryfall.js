@@ -67,6 +67,28 @@ async function sfCardByName(name){       // printing le plus ancien, hors Art Se
   if(sub){ sfCache[k] = sub; if(Object.keys(sfCache).length % 25 === 0) saveCache(); }
   return sub;
 }
+/* adapte une ligne de prices.db (GET /api/cards/meta) à la forme du cache (subFromCard),
+   pour résoudre les decks 100 % en local / hors-ligne */
+function subFromDbRow(r){
+  let colors = [], produced = null, legalities = {};
+  try{ colors = String(r.colors || '').split(',').filter(Boolean); }catch(e){}
+  try{
+    const pm = String(r.produced_mana || '').split(',').filter(Boolean);
+    produced = pm.length ? pm : null;
+  }catch(e){}
+  try{
+    const lg = JSON.parse(r.legalities || '{}') || {};
+    for(const [k, v] of Object.entries(lg)) legalities[k] = String(v).toLowerCase();   // MTGJSON "Legal" -> Scryfall "legal"
+  }catch(e){}
+  return {
+    name: r.name, set: r.set, set_name: r.set, set_type: 'db', released_at: null,
+    id: r.scryfall_id, image: null, image_lg: null, art: null, eur: null, eur_foil: null,
+    type_line: r.type_line || '', mv: r.cmc, colors,
+    mana_cost: r.mana_cost || '', produced_mana: produced,
+    oracle: '', rarity: r.rarity, scryfall_uri: null, oracle_id: null,
+    reserved: false, legalities,
+  };
+}
 /* POST /cards/collection (≤ 250 noms par requête) : résout un paquet de noms en
    1 requête — utilisé par gatherMeta pour charger tout un deck d'un coup.
    Retourne Map norm(name) -> carte brute ; memorabilia/digital ignorés, les noms
@@ -213,4 +235,4 @@ function entryPrintSync(e){
   return prints.find(p => p.set === e.set && (!e.cn || p.cn === e.cn))
       || prints.find(p => p.set === e.set) || prints[0] || null;
 }
-export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };
+export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };

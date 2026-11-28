@@ -23,7 +23,7 @@ Schémas :
 
 - `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks` ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
 - `prices.db` :
-  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ).
+  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `price_seed.py cardsmeta` (NULL avant la prochaine exécution).
   - `series(uuid PK, normal BLOB, foil BLOB, last_norm, last_foil, last_date)` — lien `cards.uuid = series.uuid`.
   - `meta(k, v)` — `today_done`, `last_weekly`, `run` (pid en cours).
   - **Blob de prix** : `uint32 count` (little-endian) puis `count` paires `(int32 jour_ordinal, float32 prix)` triées par jour. Décodage Node : `server/utils/pricesDb.js` (`blobPoints`, `blobAt`).
@@ -99,6 +99,12 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 |---|---|---|---|
 | `POST /api/mana/symbol` | body `{code, svg}` — `code` = `[A-Z0-9]{1,4}` (pas de séparateur de chemin), `svg` = contenu `<svg…` ≤ 20 Ko | `{ok:true, saved, existed?, file:"assets/icons/mana/<CODE>.svg"}` — écrit le fichier (LF) s'il n'existe pas, servi ensuite en statique ; 400 si params invalides | métadonnée/visuel Scryfall envoyé par le client (`svgs.scryfall.io`) — **jamais un prix** |
 
+### Cartes — métadonnées locales (prices.db, hors-ligne)
+
+| Route | Params | Réponse | Source |
+|---|---|---|---|
+| `GET /api/cards/meta` | `names` (requis, noms séparés par `\|`, max 300) | `{ok, n, cards:[{req, scryfall_id, name, set, type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}` — résout les noms de decks **sans appel Scryfall** ; exclut les Art Series (`rarity NULL` / `type_line 'Card'`) ; « X » matche aussi la face avant de « X // Y » ; 400 si `names` vide, 503 si `prices.db` absent | `prices.db.cards` (readOnly) |
+
 ### Decks MTGTop8
 
 | Route | Params | Réponse | Source |
@@ -145,6 +151,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Collection / decks perso / matchs | `/api/state` (SYNC_KEYS) → `js/core/store.js` | — |
 | Métadonnées carte, recherche avancée, autocomplete, images | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
+| Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis `sfCardByName` (`gatherMeta`, `js/views/decks.js`) | le repli Scryfall reste métadonnées uniquement |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
 
 *Dernière revue : 2026-11-26.*
