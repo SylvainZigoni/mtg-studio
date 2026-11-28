@@ -1,7 +1,7 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, frDate, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
 import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks } from '../core/model.js';
-import { sfFetch, sfPump, sfCardByName, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
+import { sfFetch, sfPump, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { parseLists, analyzeLists } from '../core/decks.js';
 import { manaCostHTML, costColorCounts } from '../core/mana.js';
 import { chartBars, chartDonut } from './stats.js';
@@ -371,12 +371,24 @@ function analyzeList(main, side, withSide){
   return {need, pct: tot ? own/tot : 1, missingQty: tot-own};
 }
 async function gatherMeta(names){
-  for(const n of names){
-    try{
-      const k = norm(n);
-      // entrées du cache d'avant mana_cost/set_type, ou print "memorabilia" (Art Series) : rechargées une fois
-      if(!sfCache[k] || sfCache[k].mana_cost == null || sfCache[k].set_type == null || isMemorabiliaPrint(sfCache[k])){ delete sfCache[k]; saveCache(); await sfCardByName(n); }
-    }catch(e){}
+  const missing = [...new Set(names)].filter(n => {
+    const c = sfCache[norm(n)];
+    // entrées du cache d'avant mana_cost/set_type, ou print "memorabilia" (Art Series) : rechargées une fois
+    return !c || c.mana_cost == null || c.set_type == null || isMemorabiliaPrint(c);
+  });
+  if(!missing.length) return;
+  // 1 requête pour tout le deck (POST /cards/collection, ≤ 250 noms), repli individuel sinon
+  let batch = new Map();
+  try{ batch = await sfNamesBatch(missing); }catch(e){}
+  const todo = [];
+  for(const n of missing){
+    const k = norm(n), c = batch.get(k);
+    if(c){ delete sfCache[k]; sfCache[k] = subFromCard(c); }
+    else todo.push(n);
+  }
+  saveCache();
+  for(const n of todo){
+    try{ const k = norm(n); delete sfCache[k]; saveCache(); await sfCardByName(n); }catch(e){}
   }
 }
 function metaOf(name){ return sfCache[norm(name)] || null; }
@@ -629,10 +641,12 @@ async function showDeckData(d){
   dvLastDeck = d;
   const {main, side} = parseLists(d[10], d[11]);
   const a = analyzeLists(main, side, true);
-  openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><p class="hint">Chargement des métadonnées des cartes…</p></div>`, 'xl');
+  const headHTML = dvHeadT8(d, a);
+  // en-tête (nom/tournoi/KPI) affiché tout de suite, le corps arrive après le chargement des cartes
+  openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><div class="dv-head">${headHTML}</div><p class="hint" style="margin-top:14px">Chargement des cartes…</p></div>`, 'xl');
   $('#mclose2').onclick = closeModal;
   await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
-  renderDeckViewer($('#dvroot'), { headHTML: dvHeadT8(d, a), main, side, need: a.need, isModal: true });
+  renderDeckViewer($('#dvroot'), { headHTML, main, side, need: a.need, isModal: true });
 }
 
 /* ============================================================
