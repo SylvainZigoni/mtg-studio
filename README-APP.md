@@ -64,8 +64,8 @@ du navigateur et le badge affiche « ⚠ hors serveur ».
   (servis localement, hors-ligne ; un nouveau symbole est téléchargé à la volée
   depuis Scryfall puis persisté dans `assets/icons/mana/`), sideboard + légalité par format +
   calculateur hypergéométrique ; en-tête avec % possédé et cartes manquantes ;
-  statistiques en dessous (courbe de mana, répartition des métadonnées,
-  couleurs des coûts, mana produit par les lands). En édition (deck perso),
+  statistiques en dessous (courbe de mana, couleurs des coûts, mana produit
+  par les lands). En édition (deck perso),
   chaque ligne a des boutons − / + / 🗑.
 - **État, langue, signature** : à l'ajout d'une carte, choisissez l'état
   (Near Mint par défaut), la langue (EN par défaut, FR, ou une autre langue

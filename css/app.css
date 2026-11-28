@@ -460,6 +460,4 @@ td.c-deck{color:var(--accent);font-weight:600}
 .dleg{font-size:12px;color:var(--muted);line-height:1.8}
 .dleg i{width:10px;height:10px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-right:5px}
 .dleg b{color:var(--text)}
-.tagh{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}
-.tagh .tbar{height:9px;border-radius:5px;background:var(--accent);flex:0 0 auto}
-.tagh .tn{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+

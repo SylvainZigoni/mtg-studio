@@ -6,7 +6,7 @@ import { parseLists, analyzeLists } from '../core/decks.js';
 import { manaCostHTML, costColorCounts } from '../core/mana.js';
 import { chartBars, chartDonut } from './stats.js';
 import { ordOf, isoOf } from '../core/pricedb.js';
-import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
+import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
 import { openModal, closeModal, setModalBack } from '../ui.js';
 import { R, S } from '../core/registry.js';
 
@@ -536,22 +536,9 @@ function bindHover(root){
   }));
 }
 /* ---- rangée de statistiques ---- */
-function dvMetaDist(list){
-  const dist = new Map();
-  for(const [n] of list){
-    const c = metaOf(n); if(!c) continue;
-    allTags(n, c).forEach(t => dist.set(t, (dist.get(t) || 0) + 1));
-  }
-  const top = [...dist.entries()].sort((a,b) => b[1]-a[1]).slice(0, 12);
-  const max = top[0]?.[1] || 1;
-  return top.length ? top.map(([t,n]) =>
-    `<div class="tagh"><span class="tn" style="width:110px;text-align:right" title="${esc(t)}">${esc(t)}</span><div class="tbar" style="width:${Math.round(n/max*120)}px"></div><span class="tn">${n}</span></div>`).join('')
-    : '<p class="hint">Aucune métadonnée.</p>';
-}
 function dvStatsHTML(ctx){
   return `<div class="dv-stats">
     <div class="stat"><h4>Courbe de mana</h4><canvas class="chart" data-ch="curve"></canvas></div>
-    <div class="stat" data-stat="meta"><h4>Répartition des métadonnées</h4><div class="taghs">${dvMetaDist(ctx.main.concat(ctx.side))}</div></div>
     <div class="stat"><h4>Couleurs des coûts</h4><div class="donut-wrap"><canvas class="chart" data-ch="pie1" style="width:150px;height:150px"></canvas><div class="dleg" data-leg="pie1"></div></div></div>
     <div class="stat"><h4>Mana produit par les lands</h4><div class="donut-wrap"><canvas class="chart" data-ch="pie2" style="width:150px;height:150px"></canvas><div class="dleg" data-leg="pie2"></div></div></div>
   </div>`;
@@ -583,7 +570,7 @@ function dvHeadT8(d, a){
     <div class="dv-kpi">
       <div class="box"><div class="v${a.pct>=1?' ok':''}">${Math.round(a.pct*100)}%</div><div class="l">possédé</div></div>
       <div class="box"><div class="v" style="color:${a.missingQty?'var(--bad)':'var(--ok)'}">${a.missingQty||0}</div><div class="l">cartes manquantes</div></div>
-      <button class="btn ghost" data-dv="meta" title="Afficher/masquer la répartition des métadonnées">🧠 Métadonnées</button>
+
     </div>`;
 }
 function renderDeckViewer(root, ctx){
@@ -630,11 +617,6 @@ function bindDeckViewer(root, ctx){
     }));
   }
   bindHyp(root);
-  const mb = root.querySelector('[data-dv="meta"]');
-  if(mb) mb.addEventListener('click', () => {
-    const p = root.querySelector('[data-stat="meta"]');
-    if(p) p.style.display = p.style.display === 'none' ? '' : 'none';
-  });
   drawDvCharts(root, ctx.main);
 }
 async function showDeckByDid(did){
@@ -760,7 +742,7 @@ async function vArchetypeAnalysis(app){
     <div class="dv-kpi">
       <div class="box"><div class="v">${total}</div><div class="l">decks</div></div>
       <div class="box"><div class="v ok">${rows.length?Math.round(rows[0].pct):0}%</div><div class="l">inclusion max</div></div>
-      <button class="btn ghost" data-dv="meta" title="Afficher/masquer la répartition des métadonnées">🧠 Métadonnées</button>
+
     </div>`;
   renderDeckViewer(app.querySelector('#archdv'), { headHTML, main: list, side: [], need, archPct });
 }

@@ -3,7 +3,7 @@ import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/st
 import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, setMyDecks } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { analyzeList, gatherMeta, renderDeckViewer } from './decks.js';
-import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
+import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
 import { openModal, closeModal } from '../ui.js';
 import { R, S } from '../core/registry.js';
 
@@ -80,7 +80,6 @@ function openMyDeck(id){
       <div class="dv-kpi">
         <div class="box"><div class="v${a.pct>=1?' ok':''}">${Math.round(a.pct*100)}%</div><div class="l">possédé</div></div>
         <div class="box"><div class="v" style="color:${a.missingQty?'var(--bad)':'var(--ok)'}">${a.missingQty||0}</div><div class="l">cartes manquantes</div></div>
-        <button class="btn ghost" data-dv="meta" title="Afficher/masquer la répartition des métadonnées">🧠 Métadonnées</button>
       </div>`;
     renderDeckViewer(body, { headHTML, main: m2, side: s2, need: a.need, editable: { onEdit(n, board, delta){
       const isSide = board === 'side';
