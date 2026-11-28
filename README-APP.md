@@ -150,7 +150,9 @@ prix fonctionnent.
   résolus d'abord dans `prices.db` via `/api/cards/meta`, repli Scryfall sinon) ;
   symboles de mana (`assets/icons/mana/` locaux).
 - **Inaccessibles hors-ligne** (appellent Internet) :
-  - images des cartes (CDN `cards.scryfall.io`) ;
+  - images des cartes **pas encore vues** (CDN `cards.scryfall.io`) — les images
+    déjà consultées sont en cache local (`assets/cards/`, gitignoré) et restent
+    disponibles hors-ligne ;
   - recherche avancée, autocomplétion, liste des éditions d'une carte, cartes
     similaires (API Scryfall) ;
   - scraping MTGTop8 (nouveaux tournois) et mises à jour de prix

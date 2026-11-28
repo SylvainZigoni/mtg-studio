@@ -1,6 +1,7 @@
 import { $, $$, esc, norm, eur, CONDS, COND_LABEL, LANGS, frDate, langFlagHTML } from '../core/util.js';
 import { addEntry, setTags, tags, entries, collection, saveColl, saveTags, ownedQtyMap } from '../core/model.js';
 import { sfAutocomplete, sfCardByName, sfPrints, sfSetPrints, sfSearch, sfCache } from '../core/scryfall.js';
+import { cardImgTag } from '../core/cardimg.js';
 import { dbPrices, dbFoil, lastPoint } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, similarQuery, similarityLabels } from '../core/cards.js';
 import { openModal, closeModal } from '../ui.js';
@@ -118,7 +119,7 @@ async function showCardInfo(name, _box, ctx){
     <div class="cp-top">
       <div class="cp-left">
         <div class="cp-imgwrap">
-          <img id="cp-img" src="${esc(cur.image||'')}" alt="${esc(cur.name)}">
+          ${cardImgTag(cur.id, 'large', '', cur.name, ' id="cp-img"') || `<img id="cp-img" src="${esc(cur.image||'')}" alt="${esc(cur.name)}">`}
           <span class="qtyb cp-qset" title="${qSet} de cette édition dans la collection">×${qSet}</span>
           <span class="qtyb cp-qall" title="${qAll} toutes éditions confondues dans la collection">×${qAll}</span>
         </div>

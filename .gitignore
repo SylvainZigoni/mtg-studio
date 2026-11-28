@@ -21,6 +21,10 @@ price_cache/
 *.log
 *.tmp
 
+# --- Cache local d'images de cartes (téléchargées à la volée depuis cards.scryfall.io,
+#     persistées via POST /api/cards/image) : JAMAIS commitées (gros binaires) ---
+assets/cards/
+
 # --- Statut runtime du scraping MTGTop8 (regénéré à chaque run) ---
 scrape_status.json
 check_report.json

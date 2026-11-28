@@ -4,6 +4,7 @@ import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entr
 import { sfFetch, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { parseLists, analyzeLists } from '../core/decks.js';
 import { manaCostHTML, costColorCounts } from '../core/mana.js';
+import { cardImgTag } from '../core/cardimg.js';
 import { chartBars, chartDonut } from './stats.js';
 import { ordOf, isoOf } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -417,10 +418,6 @@ function typeBucket(m){
   return 'Autre';
 }
 const fmtQty = q => Number.isInteger(q) ? String(q) : q.toFixed(1).replace('.', ',');
-/* grande image d'une carte construite depuis le scryfall_id (1 caractère par dossier) */
-function cardImgURL(id, size){
-  return (id && id.length > 1) ? `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg` : '';
-}
 const DV_CNAMES = {W:'Blanc',U:'Bleu',B:'Noir',R:'Rouge',G:'Vert',C:'Incolore'};
 const DV_CCOL = {W:'#f4e8a6',U:'#6db3f2',B:'#b5a6f4',R:'#f26a6a',G:'#7ec97e',C:'#c8c8c8'};
 /* [[name,qty]] → groupé par type (TYPE_ORDER) puis CMC croissant puis nom */
@@ -548,8 +545,8 @@ function bindHover(root){
     const n = l.dataset.n, q = +l.dataset.q, own = +l.dataset.own;
     const m = metaOf(n);
     const art = hv('art');
-    const src = (m && m.id) ? cardImgURL(m.id, 'large') : (m && (m.image_lg || m.image)) || '';
-    if(src){ art.className = 'cardart'; art.innerHTML = `<img src="${esc(src)}" alt="${esc(n)}">`; }
+    if(m && m.id){ art.className = 'cardart'; art.innerHTML = cardImgTag(m.id, 'large', '', n); }   // cache local d'abord, CDN + persistance sinon
+    else if(m && (m.image_lg || m.image)){ art.className = 'cardart'; art.innerHTML = `<img src="${esc(m.image_lg || m.image)}" alt="${esc(n)}">`; }
     else { art.className = 'cardart empty'; art.textContent = n; }
     hv('name').textContent = n;
     hv('type').textContent = m ? (m.type_line || '') : '';
@@ -778,4 +775,4 @@ R.views.playable = vPlayable;
 R.views.archetypes = a => { ar.arch = null; vArchetypes(a); };
 R.showDeckByDid = showDeckByDid;
 
-export { vDecks, analyzeList, gatherMeta, metaOf, typeBucket, cardImgURL, manaCurve, costColors, landProduces, deckLegalities, renderDeckViewer, showDeckByDid, showDeckData, vPlayable, runPlayable, vArchetypes, vArchetypeAnalysis, TYPE_ORDER, LEGAL_FMTS, pf, ar, archSide };
+export { vDecks, analyzeList, gatherMeta, metaOf, typeBucket, manaCurve, costColors, landProduces, deckLegalities, renderDeckViewer, showDeckByDid, showDeckData, vPlayable, runPlayable, vArchetypes, vArchetypeAnalysis, TYPE_ORDER, LEGAL_FMTS, pf, ar, archSide };

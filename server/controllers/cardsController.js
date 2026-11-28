@@ -4,10 +4,15 @@
    type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}.
    - exclut les Art Series (rarity NULL / type_line 'Card') ;
    - "X" matche aussi la face avant d'une carte double "X // Y" (substr + ' // '). */
+import fs from 'node:fs';
+import path from 'node:path';
 import { sendJson } from '../utils/http.js';
 import { getPricesDb, pricesAvailable } from '../utils/pricesDb.js';
+import { ROOT } from '../utils/paths.js';
 
 const MAX_NAMES = 300;
+const IMG_SIZES = new Set(['small', 'normal', 'large', 'art_crop', 'border_crop']);
+const SFID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function getCardsMeta(req, res) {
   try {
@@ -32,5 +37,38 @@ export function getCardsMeta(req, res) {
     sendJson(res, 200, { ok: true, n: names.length, cards, missing });
   } catch (e) {
     sendJson(res, 500, { ok: false, error: String(e.message || e) });
+  }
+}
+
+/* POST /api/cards/image {sfid, size, b64} — persiste un JPEG de carte téléchargé à la
+   volée par le client dans assets/cards/<size>/<c1>/<c2>/<sfid>.jpg (gitignoré, servi
+   en statique ensuite -> hors-ligne après la 1re consultation). Visuel uniquement. */
+export function postCardImage(req, res) {
+  try {
+    if (req.bodyError) {
+      const e = new Error(req.bodyError); e.status = 400; throw e;
+    }
+    const { sfid, size, b64 } = req.body || {};
+    if (typeof sfid !== 'string' || !SFID_RE.test(sfid)) {
+      return sendJson(res, 400, { ok: false, error: 'sfid invalide (uuid)' });
+    }
+    if (typeof size !== 'string' || !IMG_SIZES.has(size)) {
+      return sendJson(res, 400, { ok: false, error: 'size invalide (small|normal|large|art_crop|border_crop)' });
+    }
+    if (typeof b64 !== 'string' || !b64.length || b64.length > 3000000) {
+      return sendJson(res, 400, { ok: false, error: 'b64 invalide (≤ ~2,2 Mo)' });
+    }
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 100 || buf[0] !== 0xFF || buf[1] !== 0xD8) {
+      return sendJson(res, 400, { ok: false, error: 'image invalide (JPEG attendu)' });
+    }
+    const rel = `assets/cards/${size}/${sfid[0]}/${sfid[1]}/${sfid}.jpg`;   // sfid validé : pas de traversal
+    const file = path.join(ROOT, rel);
+    if (fs.existsSync(file)) return sendJson(res, 200, { ok: true, saved: false, existed: true, file: rel });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, buf);
+    sendJson(res, 200, { ok: true, saved: true, file: rel });
+  } catch (e) {
+    sendJson(res, e.status || 500, { ok: false, error: String(e.message || e) });
   }
 }

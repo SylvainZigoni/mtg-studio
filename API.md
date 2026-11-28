@@ -104,6 +104,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Route | Params | Réponse | Source |
 |---|---|---|---|
 | `GET /api/cards/meta` | `names` (requis, noms séparés par `\|`, max 300) | `{ok, n, cards:[{req, scryfall_id, name, set, type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}` — résout les noms de decks **sans appel Scryfall** ; exclut les Art Series (`rarity NULL` / `type_line 'Card'`) ; « X » matche aussi la face avant de « X // Y » ; 400 si `names` vide, 503 si `prices.db` absent | `prices.db.cards` (readOnly) |
+| `POST /api/cards/image` | body `{sfid, size, b64}` — `sfid` = uuid, `size` ∈ small\|normal\|large\|art_crop\|border_crop, `b64` ≤ ~2,2 Mo et JPEG valide (FFD8) | `{ok:true, saved, existed?, file:"assets/cards/<size>/<c1>/<c2>/<sfid>.jpg"}` — persiste l'image (gitignoré, servie en statique ensuite) ; 400 si params invalides | visuel uniquement, persisté par le client (`js/core/cardimg.js`) |
 
 ### Decks MTGTop8
 
@@ -149,7 +150,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Top/flop, valeur collection, valeur par set | `/api/market`, `/api/collvalue`, `/api/setvalues` | — |
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
 | Collection / decks perso / matchs | `/api/state` (SYNC_KEYS) → `js/core/store.js` | — |
-| Métadonnées carte, recherche avancée, autocomplete, images | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
+| Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
+| Images de cartes (visualiseur deck, popup carte) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`js/core/cardimg.js` `cardImgTag`) ; vignettes collection/marché = CDN direct (cache navigateur) | — |
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
 | Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis `sfCardByName` (`gatherMeta`, `js/views/decks.js`) | le repli Scryfall reste métadonnées uniquement |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
