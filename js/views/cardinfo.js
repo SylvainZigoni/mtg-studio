@@ -253,7 +253,7 @@ async function showCardInfo(name, _box, ctx){
         const d = document.createElement('div');
         d.className = 'cardtile'; d.style.width='110px'; d.style.cursor='pointer';
         d.dataset.sn = x.name; d.dataset.set = x.set || '';
-        d.innerHTML = `<img src="${esc(img)}" loading="lazy" style="width:100%;aspect-ratio:488/680;object-fit:cover"><div class="info" style="font-size:11px">${esc(x.name)}</div>`;
+        d.innerHTML = `${x.id ? cardImgTag(x.id, 'normal', '', x.name, 'loading="lazy" style="width:100%;aspect-ratio:488/680;object-fit:cover"') : `<img src="${esc(img)}" loading="lazy" style="width:100%;aspect-ratio:488/680;object-fit:cover">`}<div class="info" style="font-size:11px">${esc(x.name)}</div>`;
         d.onclick = () => showCardInfo(d.dataset.sn, undefined, d.dataset.set ? {set: d.dataset.set} : null);
         grid.appendChild(d);
       });
