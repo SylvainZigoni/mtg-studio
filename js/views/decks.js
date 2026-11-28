@@ -7,7 +7,7 @@ import { manaCostHTML, costColorCounts } from '../core/mana.js';
 import { chartBars, chartDonut } from './stats.js';
 import { ordOf, isoOf } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
-import { openModal, closeModal } from '../ui.js';
+import { openModal, closeModal, setModalBack } from '../ui.js';
 import { R, S } from '../core/registry.js';
 
 /* ============================================================
@@ -427,7 +427,7 @@ function dvLineHTML(ctx, n, q, board){
   const pct = ctx.archPct ? ctx.archPct.get(k) : null;
   return `<div class="cardline dv" data-n="${esc(n)}" data-q="${q}" data-own="${own}" data-board="${board}">
     <span class="qty">${fmtQty(q)}×</span>
-    <span class="nm" data-ci="${esc(n)}" title="Zoom carte">${esc(n)}</span>
+    <span class="nm" data-ci="${esc(n)}" title="Fiche carte (popup collection)">${esc(n)}</span>
     ${pct != null ? `<span class="hint dv-pct" title="% d'inclusion dans l'archétype">${Math.round(pct)}%</span>` : ''}
     <span class="mc">${m ? manaCostHTML(m.mana_cost) : ''}</span>
     <span class="own ${cls}" title="${esc(title)}">${lab}</span>
@@ -613,21 +613,11 @@ function drawDvCharts(root, main){
 }
 function bindDeckViewer(root, ctx){
   bindHover(root);
-  // clic sur le nom -> zoom carte (zoomer global, épinglé à la position du clic)
-  root.querySelectorAll('.cardline .nm').forEach(el => el.addEventListener('click', e => {
-    const m = metaOf(el.dataset.ci);
-    const src = (m && m.id) ? cardImgURL(m.id, 'large') : (m && (m.image_lg || m.image)) || '';
-    if(!src) return;
-    const z = document.getElementById('zoomer');
-    z.querySelector('img').src = src;
-    z.style.display = 'block';
-    const w = 300, h = 420;
-    let x = e.clientX + 18, y = e.clientY - h/2;
-    if(x + w > innerWidth) x = e.clientX - w - 18;
-    z.style.left = x + 'px';
-    z.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
-    const hide = ev => { if(!ev.target.closest('.cardline .nm')){ z.style.display = 'none'; document.removeEventListener('mousedown', hide); } };
-    document.addEventListener('mousedown', hide);
+  // clic sur le nom -> popup fiche carte (identique collection / recherche avancée) ;
+  // depuis la modale deck, la fermeture de la fiche restaure le deck (setModalBack)
+  root.querySelectorAll('.cardline .nm').forEach(el => el.addEventListener('click', () => {
+    R.showCardInfo(el.dataset.ci);   // openModal est appelé en tête de showCardInfo (synchrone)
+    if(ctx.isModal) setModalBack(() => { closeModal(); if(dvLastDeck) showDeckData(dvLastDeck); });
   }));
   if(ctx.editable){
     root.querySelectorAll('.dv-mq').forEach(b => b.addEventListener('click', () => {
@@ -652,13 +642,15 @@ async function showDeckByDid(did){
   try{ j = await (await fetch('/api/decks/deck?did=' + encodeURIComponent(did))).json(); }catch(e){ return; }
   if(j && j.ok && j.deck) showDeckData(j.deck);
 }
+let dvLastDeck = null;   // dernier deck MTGTop8 ouvert en modale (retour depuis la popup carte)
 async function showDeckData(d){
+  dvLastDeck = d;
   const {main, side} = parseLists(d[10], d[11]);
   const a = analyzeLists(main, side, true);
   openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><p class="hint">Chargement des métadonnées des cartes…</p></div>`, 'xl');
   $('#mclose2').onclick = closeModal;
   await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
-  renderDeckViewer($('#dvroot'), { headHTML: dvHeadT8(d, a), main, side, need: a.need });
+  renderDeckViewer($('#dvroot'), { headHTML: dvHeadT8(d, a), main, side, need: a.need, isModal: true });
 }
 
 /* ============================================================

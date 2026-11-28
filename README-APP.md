@@ -58,7 +58,8 @@ du navigateur et le badge affiche « ⚠ hors serveur ».
   historique automatique des modifications (changelog daté), comparaison
   avec votre collection.
 - **Visualiseur de decks** (MTGTop8, perso et archétype) : grande fenêtre en
-  3 colonnes — aperçu de la carte survolée (clic sur le nom = zoom carte),
+  3 colonnes — aperçu de la carte survolée (clic sur le nom = fiche carte, même
+  popup que la collection ; depuis la popup deck, fermer la fiche revient au deck),
   maindeck groupé par type puis coût de mana avec les vrais symboles de mana
   (servis localement, hors-ligne ; un nouveau symbole est téléchargé à la volée
   depuis Scryfall puis persisté dans `assets/icons/mana/`), sideboard + légalité par format +

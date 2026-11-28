@@ -1,12 +1,19 @@
 import { $, eur } from './core/util.js';
+/* retour de modale imbriquée (ex. popup carte ouverte depuis le visualiseur de
+   deck) : setModalBack(fn) ; closeModal exécute fn au lieu de fermer si posé */
+let modalBack = null;
+function setModalBack(fn){ modalBack = fn; }
 function openModal(html, cls){
   const m = $('#modal'); m.classList.remove('wide'); m.classList.remove('xl');
   if(cls) cls.split(' ').forEach(c => c && m.classList.add(c));
   m.innerHTML = html;
   $('#modalbg').classList.add('open');
-  $('#modalbg').onclick = e => { if(e.target.id==='modalbg'){ e.target.classList.remove('open'); m.classList.remove('wide'); m.classList.remove('xl'); } };
+  $('#modalbg').onclick = e => { if(e.target.id==='modalbg') closeModal(); };
 }
-function closeModal(){ $('#modalbg').classList.remove('open'); $('#modal').classList.remove('wide'); $('#modal').classList.remove('xl'); }
+function closeModal(){
+  if(modalBack){ const fn = modalBack; modalBack = null; fn(); return; }
+  $('#modalbg').classList.remove('open'); $('#modal').classList.remove('wide'); $('#modal').classList.remove('xl');
+}
 
 /* ---- jauge de prix à deux poignées (échelle logarithmique) ----
    Bornes initiales : /api/pricerange (min/max de prices.db), repli 0,01 €..1000 €.
@@ -105,4 +112,4 @@ if(!window.__zoomInit){
   });
 }
 
-export { openModal, closeModal, priceRangeHTML, wirePriceRange, fetchPriceRange, setPriceBounds };
+export { openModal, closeModal, setModalBack, priceRangeHTML, wirePriceRange, fetchPriceRange, setPriceBounds };

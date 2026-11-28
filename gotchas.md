@@ -40,6 +40,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - `.rarity-dot` est partagée (collection, marché, popup) : ne jamais modifier sa taille globalement → scoper (ex. `.cp-right h2 .rarity-dot` dans la popup).
 - **Symboles de mana servis localement** : `/assets/icons/mana/<CODE>.svg` (SVG officiels Scryfall, téléchargés via `price_cache/fetch_symbols.py` — métadonnées/visuels uniquement, **aucun prix**). Si un nouveau code apparaît dans un coût, le client le télécharge à la volée (`svgs.scryfall.io`, `fetchManaSym` dans `js/core/mana.js` : cache localStorage en data URL + persistance dans `assets/` via `POST /api/mana/symbol`) ; repli texte `{CODE}` si introuvable (hors-ligne). Les fichiers ainsi ajoutés sont à committer. Le cache scryfall antérieur à l'ajout de `mana_cost` est rechargé une fois dans `gatherMeta` (`js/views/decks.js`).
 - **Visualiseur de deck partagé** (`renderDeckViewer(root, ctx)`, `js/views/decks.js`) : modale `.xl` pour les decks MTGTop8, rendu en page pour decks perso / archétypes. Sélecteurs toujours scopés au conteneur (`root.querySelector`), jamais de `$` global sur les id/attributes du visualiseur (`data-hv`, `data-hp`, `data-ch`…).
+- **Modales imbriquées** : `setModalBack(fn)` (`js/ui.js`) — `closeModal()` (bouton ✕ ou clic sur le fond) exécute `fn` au lieu de fermer si un retour est posé. Utilisé par le visualiseur de deck en modale : clic sur une carte → `R.showCardInfo`, et la fermeture de la fiche ré-ouvre le deck (`showDeckData(dvLastDeck)`).
 
 ### Données externes (MTGJSON / Scryfall)
 
