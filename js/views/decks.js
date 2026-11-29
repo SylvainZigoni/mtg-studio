@@ -499,7 +499,7 @@ function deckLegalities(list){
     let legal = true, known = false;
     for(const [n] of list){
       const lg = metaOf(n)?.legalities;
-      if(!lg) continue;
+      if(!lg || !Object.keys(lg).length) continue;   // legalities vide (cardsmeta pas encore relancé) = inconnu, PAS illégal
       known = true;
       if(lg[fk] !== 'legal' && lg[fk] !== 'restricted'){ legal = false; break; }
     }

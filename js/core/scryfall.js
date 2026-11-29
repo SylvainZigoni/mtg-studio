@@ -34,6 +34,10 @@ async function sfPump(){
 function isMemorabiliaPrint(c){
   return !!c && (c.set_type === 'memorabilia' || c.set_type === 'funny' || /art series/i.test(c.set_name || ''));
 }
+/* MTGTop8 écrit les cartes splittées « Wear / Tear » alors que Scryfall les nomme
+   « Wear // Tear » : variante à réessayer quand la recherche par nom échoue.
+   norm() les ramène de toute façon à la même clé de cache. */
+const splitAlt = name => (!name.includes('//') && name.includes(' / ')) ? name.replace(/ \/ /g, ' // ') : null;
 /* sous-ensemble compact d'une carte Scryfall, partagé sfCardByName / sfNamesBatch.
    MDFC/split : on garde la face avant (card_faces[0]) pour type/coût/couleurs. */
 function subFromCard(c){
@@ -59,13 +63,18 @@ function subFromCard(c){
 async function sfCardByName(name){       // printing le plus ancien, hors Art Series/memorabilia
   const k = norm(name);
   if(sfCache[k]) return sfCache[k];
-  const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('!"'+name+'"'))}&unique=prints&order=released&dir=asc&include_extras=true`);
-  const data = (j.data || []).filter(x => !isMemorabiliaPrint(x));
-  const pool = data.length ? data : (j.data || []);
-  const c = pool.find(x => x.image_status !== 'missing') || pool[0];
-  const sub = c && subFromCard(c);
-  if(sub){ sfCache[k] = sub; if(Object.keys(sfCache).length % 25 === 0) saveCache(); }
-  return sub;
+  const alts = [name]; const alt = splitAlt(name); if(alt) alts.push(alt);
+  for(const nm of alts){
+    let j = null;
+    try{ j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('!"'+nm+'"'))}&unique=prints&order=released&dir=asc&include_extras=true`); }
+    catch(e){ continue; }   // 404 Scryfall (ex. « Wear / Tear ») -> on essaie la variante « // »
+    const data = (j.data || []).filter(x => !isMemorabiliaPrint(x));
+    const pool = data.length ? data : (j.data || []);
+    const c = pool.find(x => x.image_status !== 'missing') || pool[0];
+    const sub = c && subFromCard(c);
+    if(sub){ sfCache[k] = sub; if(Object.keys(sfCache).length % 25 === 0) saveCache(); return sub; }
+  }
+  return null;
 }
 /* adapte une ligne de prices.db (GET /api/cards/meta) à la forme du cache (subFromCard),
    pour résoudre les decks 100 % en local / hors-ligne */
@@ -95,11 +104,13 @@ function subFromDbRow(r){
    absents (not_found) restent à résoudre individuellement (sfCardByName). */
 async function sfNamesBatch(names){
   const out = new Map();
-  for(let i = 0; i < names.length; i += 250){
-    const chunk = names.slice(i, i + 250);
+  const ids = [];
+  for(const n of names){ ids.push({ name: n }); const a = splitAlt(n); if(a) ids.push({ name: a }); }   // « Wear / Tear » -> aussi « Wear // Tear »
+  for(let i = 0; i < ids.length; i += 250){
+    const chunk = ids.slice(i, i + 250);
     let j = null;
     try{
-      j = await sfPost('https://api.scryfall.com/cards/collection', { identifiers: chunk.map(n => ({ name: n })) });
+      j = await sfPost('https://api.scryfall.com/cards/collection', { identifiers: chunk });
     }catch(e){ continue; }
     for(const c of (j && j.data) || []){
       if(!c || isMemorabiliaPrint(c) || c.digital) continue;
@@ -235,4 +246,4 @@ function entryPrintSync(e){
   return prints.find(p => p.set === e.set && (!e.cn || p.cn === e.cn))
       || prints.find(p => p.set === e.set) || prints[0] || null;
 }
-export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };
+export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };

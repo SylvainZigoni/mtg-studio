@@ -3,7 +3,8 @@
    names séparés par |, max 300. Réponse : {ok, n, cards:[{req, scryfall_id, name, set,
    type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}.
    - exclut les Art Series (rarity NULL / type_line 'Card') ;
-   - "X" matche aussi la face avant d'une carte double "X // Y" (substr + ' // '). */
+   - "X" matche aussi la face avant d'une carte double "X // Y" (substr + ' // ') ;
+   - les cartes splittées écrites "A / B" (MTGTop8) sont aussi cherchées en "A // B". */
 import fs from 'node:fs';
 import path from 'node:path';
 import { sendJson } from '../utils/http.js';
@@ -30,7 +31,10 @@ export function getCardsMeta(req, res) {
     );
     const cards = [], missing = [];
     for (const n of names) {
-      const rows = q.all(n, n, n);
+      // MTGTop8 écrit les cartes splittées « Wear / Tear » (Scryfall : « Wear // Tear ») : on essaie les 2 formes
+      const cands = (n.includes('//') || !n.includes(' / ')) ? [n] : [n, n.replace(/ \/ /g, ' // ')];
+      let rows = [];
+      for (const c of cands) { rows = q.all(c, c, c); if (rows.length) break; }
       if (rows.length) cards.push({ req: n, ...rows[0] });
       else missing.push(n);
     }
