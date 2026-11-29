@@ -30,7 +30,8 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 ### Client (DOM, canvas, images)
 
-- Un `<canvas>` ne résout pas `var(--…)` dans `strokeStyle`/`fillStyle` (affectation ignorée, couleur parasite héritée) : résoudre la couleur via `getComputedStyle(document.documentElement).getPropertyValue('--accent')`.
+- Un `<canvas>` ne résout pas `var(--…)` dans `strokeStyle`/`fillStyle` (affectation ignorée, couleur parasite héritée) : résoudre la couleur via `getComputedStyle(document.documentElement).getPropertyValue('--accent')` (et ne JAMAIS écrire `fillStyle = 'var(--…)'`, pattern interdit par la CI). Ne pas hardcoder non plus les couleurs du thème sombre (`#e8eaf0`, `#232838`…) : en thème clair elles deviennent illisibles — toujours passer par `--text`/`--muted`/`--panel2` résolus.
+- Un `<canvas>` est étiré si ses attributs `width`/`height` n'ont pas le même ratio que sa boîte CSS : un donut dessiné en 320×200 puis affiché dans une boîte 150×150 ressort en ellipse. `chartDonut` dessine donc dans un canvas **carré** (300×300) ; ne pas y remettre un ratio 16:10.
 - Image d'une carte depuis son `scryfall_id` : `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` avec **1 seul caractère par dossier** (`cards.image` est NULL pour certaines lignes).
 - Dans un template literal HTML (js/views), `// ...` n'est PAS un commentaire JS : c'est du texte rendu dans le DOM — ne jamais en placer entre des balises.
 - `index.html` et `js/` doivent rester cohérents (js récent + index ancien = boot bloqué avant tout fetch ; guard dans `js/main.js`).

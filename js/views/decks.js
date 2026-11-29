@@ -465,10 +465,11 @@ function dvListHTML(ctx, list){
       items.map(([n,q]) => dvLineHTML(ctx, n, q, 'main')).join('') + '</div>';
   }).join('');
 }
-function manaCurve(list){            // nb de cartes par CMC (main uniquement)
+function manaCurve(list){            // nb de cartes par CMC (main uniquement, terrains exclus)
   const cur = [0,0,0,0,0,0,0,0];
   for(const [n,q] of list){
     const m = metaOf(n); if(!m) continue;
+    if(/land/i.test(m.type_line||'')) continue;
     cur[Math.min(7, m.mv ?? 0)] += q;
   }
   return cur;
