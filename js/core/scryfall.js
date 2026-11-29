@@ -90,9 +90,17 @@ function subFromDbRow(r){
     const lg = JSON.parse(r.legalities || '{}') || {};
     for(const [k, v] of Object.entries(lg)) legalities[k] = String(v).toLowerCase();   // MTGJSON "Legal" -> Scryfall "legal"
   }catch(e){}
-  // identité de couleur depuis prices.db : couleurs + produced_mana (pas d'oracle en base)
-  const cid = new Set(colors);
-  for(const p of produced || []) if('WUBRG'.includes(p)) cid.add(p);
+  // identité de couleur depuis prices.db : colonne color_identity (MTGJSON colorIdentity, JSON)
+  // si remplie, sinon repli couleurs + produced_mana (pas d'oracle en base)
+  let cid = null;
+  try{
+    const ci = JSON.parse(r.color_identity || 'null');
+    if(Array.isArray(ci) && ci.length) cid = new Set(ci);
+  }catch(e){}
+  if(!cid){
+    cid = new Set(colors);
+    for(const p of produced || []) if('WUBRG'.includes(p)) cid.add(p);
+  }
   return {
     name: r.name, set: r.set, set_name: r.set, set_type: 'db', released_at: null,
     id: r.scryfall_id, image: null, image_lg: null, art: null, eur: null, eur_foil: null,

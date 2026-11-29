@@ -1,7 +1,7 @@
 /* GET /api/cards/meta?names=A|B|C — métadonnées de cartes lues dans prices.db (local,
    hors-ligne, AUCUN appel Scryfall) pour résoudre les noms des decks MTGTop8.
    names séparés par |, max 300. Réponse : {ok, n, cards:[{req, scryfall_id, name, set,
-   type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}.
+   type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity}], missing:[...]}.
    - exclut les Art Series (rarity NULL / type_line 'Card') ;
    - "X" matche aussi la face avant d'une carte double "X // Y" (substr + ' // ') ;
    - les cartes splittées écrites "A / B" (MTGTop8) sont aussi cherchées en "A // B". */
@@ -24,7 +24,7 @@ export function getCardsMeta(req, res) {
     if (!names.length) return sendJson(res, 400, { ok: false, error: 'param names requis (noms séparés par |)' });
     const db = getPricesDb();
     const q = db.prepare(
-      'SELECT scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana ' +
+      'SELECT scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity ' +
       'FROM cards WHERE rarity IS NOT NULL AND type_line <> \'Card\' ' +
       'AND (name = ? COLLATE NOCASE OR substr(name, 1, length(?)+4) = ? || \' // \') ' +
       'ORDER BY released_at ASC LIMIT 3'
