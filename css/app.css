@@ -403,7 +403,7 @@ td.c-deck{color:var(--accent);font-weight:600}
 
 /* ===== visualiseur de deck (dev-showDeck) : en-tête KPI + 3 colonnes + stats ===== */
 .modal.xl{max-width:1240px}
-.dv-head{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px}
+.dv-head{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;padding-right:44px}   /* padding-right : le KPI ne chevauche plus le bouton ✕ (absolute top-right) */
 .dv-head .col{flex:1;min-width:300px}
 .dv-h2{margin:0 0 2px;font-size:20px}
 .dv-kpi{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -414,7 +414,6 @@ td.c-deck{color:var(--accent);font-weight:600}
 .dv-body{display:grid;grid-template-columns:250px 1fr 330px;gap:16px;align-items:start}
 @media(max-width:1080px){.dv-body{grid-template-columns:1fr}}
 .dv-hover{position:sticky;top:10px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
-.dv-hover h4{margin:0 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;text-align:left}
 .cardart{width:100%;aspect-ratio:488/680;border-radius:10px;display:block;margin:0 auto 10px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .cardart img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
 .cardart.empty{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;background:var(--panel);border:1px dashed var(--border);box-shadow:none}

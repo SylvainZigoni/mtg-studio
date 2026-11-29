@@ -617,7 +617,7 @@ function dvSideHTML(ctx){
 }
 /* ---- encart gauche : dernière carte survolée ---- */
 function dvHoverHTML(){
-  return `<aside class="dv-hover"><h4>Dernière carte survolée</h4>
+  return `<aside class="dv-hover">
     <div class="cardart empty" data-hv="art">Survolez une carte…</div>
     <div data-hv="info" style="display:none">
       <div class="cname" data-hv="name"></div>
