@@ -440,8 +440,9 @@ td.c-deck{color:var(--accent);font-weight:600}
 .own.full{background:rgba(62,207,111,.15);color:var(--ok)}
 .own.part{background:rgba(255,91,106,.15);color:var(--bad)}
 .own.none{background:rgba(154,161,181,.18);color:var(--muted)}
-.dv-side{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px}
-.dv-side h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between}
+/* colonne de droite du visualiseur = le groupe Sideboard directement (plus de div .dv-side) */
+.dv-body>.dvh-group{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px}
+.dv-body>.dvh-group>h4{margin-top:0}
 .dv-legal{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
 .dv-legal h4{margin:0 0 6px;font-size:12.5px;color:var(--muted)}
 .hyp{margin-top:14px;border-top:1px solid var(--border);padding-top:10px}
