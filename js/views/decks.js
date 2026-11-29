@@ -519,7 +519,7 @@ function landProduces(list){        // couleurs produites par les lands (produce
   return c;
 }
 const LEGAL_FMTS = [['standard','Standard'],['pioneer','Pioneer'],['modern','Modern'],['legacy','Legacy'],
-  ['vintage','Vintage'],['pauper','Pauper'],['premodern','Premodern'],['commander','Commander'],['duel','Duel Commander']];
+  ['vintage','Vintage'],['pauper','Pauper'],['premodern','Premodern'],['duel','Duel Commander']];   // Commander volontairement absent (non suivi)
 /* ---- règles de construction des decks ----
    - lands de base (y compris snow-covered et Wastes) : nombre illimité ;
    - formats 60 cartes (standard, pioneer, pauper, modern, premodern, legacy, vintage) :
