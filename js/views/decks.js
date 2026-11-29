@@ -498,17 +498,30 @@ function landProduces(list){        // couleurs produites par les lands (produce
 const LEGAL_FMTS = [['standard','Standard'],['pioneer','Pioneer'],['modern','Modern'],['legacy','Legacy'],
   ['vintage','Vintage'],['pauper','Pauper'],['premodern','Premodern'],['commander','Commander'],['duel','Duel Commander']];
 /* ---- règles de construction des decks ----
-   - lands de base (y compris snow-covered) : nombre illimité ;
-   - formats 60 cartes (pauper, modern, premodern, legacy, vintage) : main >= 60,
-     sideboard <= 15, max 4 copies d'une carte (main + side confondus) hors lands de base ;
+   - lands de base (y compris snow-covered et Wastes) : nombre illimité ;
+   - formats 60 cartes (standard, pioneer, pauper, modern, premodern, legacy, vintage) :
+     main >= 60, sideboard <= 15, max 4 copies d'une carte (main + side confondus) hors lands de base ;
    - vintage : les cartes « restricted » (legalities.vintage === 'restricted', liste Scryfall)
      sont limitées à 1 exemplaire ;
    - duel commander : 100 cartes au total (commandant inclus), singleton hors lands de base,
-     cartes légales en 'duel'. */
+     cartes légales en 'duel', et identité de couleur du commandant respectée ;
+   - commander (EDH) : volontairement NON implémenté (légalité carte seule). */
 const BASIC_LANDS = new Set(['Island','Snow-Covered Island','Forest','Snow-Covered Forest','Mountain','Snow-Covered Mountain',
-  'Swamp','Snow-Covered Swamp','Plains','Snow-Covered Plains'].map(norm));
-const SIXTY_FMTS = new Set(['pauper','modern','premodern','legacy','vintage']);
+  'Swamp','Snow-Covered Swamp','Plains','Snow-Covered Plains','Wastes','Snow-Covered Wastes'].map(norm));
+const SIXTY_FMTS = new Set(['standard','pioneer','pauper','modern','premodern','legacy','vintage']);
 function isBasicLand(n, m){ return BASIC_LANDS.has(norm(n)) || (!!m && /basic/i.test(m.type_line || '')); }
+/* identité de couleur d'une carte = ses couleurs + symboles de mana de son oracle + produced_mana
+   (proxy oracle pour les lignes prices.db, qui n'ont pas l'oracle) */
+function colorIdentity(m){
+  const s = new Set(m?.colors || []);
+  for(const t of (m?.oracle || '').match(/\{[^}]+\}/g) || []) for(const ch of t) if('WUBRG'.includes(ch)) s.add(ch);
+  for(const p of m?.produced_mana || []) if('WUBRG'.includes(p)) s.add(p);
+  return s;
+}
+function canBeCommander(m){
+  const t = (m?.type_line || '').toLowerCase();
+  return /legendary/.test(t) && /creature/.test(t) || /can be your commander/i.test(m?.oracle || '');
+}
 function deckLegalities(main, side){
   const list = main.concat(side);
   const qty = new Map();   // norm(nom) -> [nom, total main+side]
@@ -538,6 +551,16 @@ function deckLegalities(main, side){
       if(mainN + sideN !== 100){ construct = false; reasons.push(`${mainN + sideN} cartes au total (100 requis, commandant inclus)`); }
       for(const [, [n, q]] of qty){
         if(q > 1 && !isBasicLand(n, metaOf(n))){ construct = false; reasons.push(`${q}x ${n} (singleton)`); }
+      }
+      // identité de couleur : chaque carte doit être dans l'identité du commandant
+      const cmds = list.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
+      if(!cmds.length){ construct = false; reasons.push('aucun commandant détecté (créature légendaire)'); }
+      else{
+        const okId = cmds.some(cn => {
+          const id = colorIdentity(metaOf(cn));
+          return list.every(([n]) => [...colorIdentity(metaOf(n))].every(c => id.has(c)));
+        });
+        if(!okId){ construct = false; reasons.push(`hors identité de couleur du commandant (${cmds.join(', ')})`); }
       }
     }
     status[fk] = !construct ? 'not' : (known ? (legal ? 'legal' : 'not') : 'unknown');
