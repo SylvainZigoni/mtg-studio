@@ -390,7 +390,7 @@ def seed_cards():
                 sfid = (c.get("identifiers") or {}).get("scryfallId")
                 if sfid:
                     rows.append((sfid, c.get("uuid"), c.get("name"), code,
-                                 c.get("number"), c.get("releaseDate")))
+                                 c.get("number"), c.get("releaseDate") or data.get("releaseDate")))   # releaseDate au niveau set
             con.executemany('INSERT OR REPLACE INTO cards (scryfall_id, uuid, name, "set", cn, released_at) VALUES(?,?,?,?,?,?)', rows)
             con.commit()
             if i % 25 == 0:
@@ -438,10 +438,12 @@ def seed_cardsmeta():
             if kind == b"}": break
             if st.skip_ws() == b":": st.pos += 1
             assert st.skip_ws() == b"{"; st.pos += 1   # objet du set
+            set_rel = None   # releaseDate est au niveau du SET (les cartes n'ont pas ce champ)
             while True:
                 k2, what = st.key_or_close()
                 if k2 == b"}": break
                 if st.skip_ws() == b":": st.pos += 1
+                if what == "releaseDate": set_rel = st.read_string(); continue
                 if what not in ("cards", "tokens"): st.skip_value(); continue
                 assert st.skip_ws() == b"["; st.pos += 1
                 while True:   # chaque carte du tableau
@@ -495,7 +497,7 @@ def seed_cardsmeta():
                     av = f.get("availability")
                     if sfid and (av is None or "paper" in av):   # que les cartes PAPIER
                         con.execute("INSERT OR REPLACE INTO cards (scryfall_id, uuid, name, \"set\", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, color_identity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                            (sfid, f.get("uuid"), f.get("name"), code, f.get("number"), f.get("releaseDate"),
+                            (sfid, f.get("uuid"), f.get("name"), code, f.get("number"), f.get("releaseDate") or set_rel,
                              f.get("artist"), "," + ",".join(f.get("colors") or []) + ",",
                              f.get("type"), f.get("manaValue"), f.get("rarity"),
                              f.get("img"), 1 if f.get("reserved") else 0, f.get("language"),

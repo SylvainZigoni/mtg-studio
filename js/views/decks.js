@@ -380,6 +380,10 @@ async function gatherMeta(names){
     // (les vraies cartes sans coût — lands, suspend — ont un type_line Land ou sont rares : on les garde)
     return c.mana_cost === '' && !/land/i.test(c.type_line || '');
   };
+  // bump de version : les entrées cachées d'avant le backfill de cards.released_at peuvent
+  // porter l'id d'une impression quelconque -> on force un re-résolve local une fois
+  // (ensuite set_type 'db' + released_at min = 1ère impression, et ce n'est plus stale)
+  if(store.get('mtg_sf_cache_v', 0) < 2){ for(const k of Object.keys(sfCache)) delete sfCache[k]; store.set('mtg_sf_cache_v', 2); saveCache(); }
   const missing = [...new Set(names)].filter(stale);
   if(!missing.length) return;
   // 1) LOCAL d'abord : prices.db via /api/cards/meta (hors-ligne, 1 requête par paquet de 100)
