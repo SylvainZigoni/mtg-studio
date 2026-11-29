@@ -446,7 +446,7 @@ td.c-deck{color:var(--accent);font-weight:600}
 .dv-side{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px}
 .dv-side .dv-legal{margin-top:0;border-top:none;padding-top:0}
 .dv-legal{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
-.dv-legal h4{margin:0 0 6px;font-size:12.5px;color:var(--muted)}
+.dv-legal h4{margin:0 0 8px;font-size:13.5px}   /* même rendu que .hyp h4 (Calculateur hypergéométrique) */
 .hyp{margin-top:14px;border-top:1px solid var(--border);padding-top:10px}
 .hyp h4{margin:0 0 8px;font-size:13.5px}
 .hyp .hr{display:grid;grid-template-columns:1fr 60px;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin:4px 0}
