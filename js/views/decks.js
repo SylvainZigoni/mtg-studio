@@ -383,11 +383,14 @@ async function gatherMeta(names){
   const missing = [...new Set(names)].filter(stale);
   if(!missing.length) return;
   // 1) LOCAL d'abord : prices.db via /api/cards/meta (hors-ligne, 1 requête par paquet de 100)
+  //    localHit = noms résolus en local : leur impression (released_at min = 1ère impression)
+  //    est conservée quoi qu'il arrive -> l'image du survol reste celle de la 1ère impression.
+  const localHit = new Set();
   for(let i = 0; i < missing.length; i += 100){
     const chunk = missing.slice(i, i + 100);
     try{
       const j = await (await fetch('/api/cards/meta?names=' + encodeURIComponent(chunk.join('|')))).json();
-      if(j && j.ok) for(const r of j.cards || []){ const k = norm(r.req); delete sfCache[k]; sfCache[k] = subFromDbRow(r); }
+      if(j && j.ok) for(const r of j.cards || []){ const k = norm(r.req); localHit.add(k); delete sfCache[k]; sfCache[k] = subFromDbRow(r); }
     }catch(e){}
   }
   saveCache();
@@ -399,12 +402,28 @@ async function gatherMeta(names){
   const todo2 = [];
   for(const n of todo){
     const k = norm(n), c = batch.get(k);
-    if(c){ delete sfCache[k]; sfCache[k] = subFromCard(c); }
+    if(c){
+      const sub = subFromCard(c);
+      const prev = sfCache[k];
+      if(localHit.has(k) && prev){
+        // hit local : garde l'id (1ère impression) et ne complète que les champs manquants
+        sfCache[k] = { ...sub, id: prev.id, set: prev.set, name: prev.name,
+          image: prev.image, image_lg: prev.image_lg, art: prev.art,
+          mana_cost: prev.mana_cost ?? sub.mana_cost,
+          legalities: (prev.legalities && Object.keys(prev.legalities).length) ? prev.legalities : sub.legalities,
+          produced_mana: prev.produced_mana || sub.produced_mana,
+          color_identity: (prev.color_identity && prev.color_identity.length) ? prev.color_identity : sub.color_identity };
+      }else{ delete sfCache[k]; sfCache[k] = sub; }
+    }
     else todo2.push(n);
   }
   saveCache();
   for(const n of todo2){
-    try{ const k = norm(n); delete sfCache[k]; saveCache(); await sfCardByName(n); }catch(e){}
+    try{
+      const k = norm(n), prev = sfCache[k], keepId = (localHit.has(k) && prev) ? prev.id : null;
+      delete sfCache[k]; saveCache(); await sfCardByName(n);
+      if(keepId && sfCache[k]) sfCache[k].id = keepId;   // idem : l'image du survol reste la 1ère impression locale
+    }catch(e){}
   }
 }
 function metaOf(name){ return sfCache[norm(name)] || null; }
