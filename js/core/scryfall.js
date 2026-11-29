@@ -93,7 +93,7 @@ function subFromDbRow(r){
     name: r.name, set: r.set, set_name: r.set, set_type: 'db', released_at: null,
     id: r.scryfall_id, image: null, image_lg: null, art: null, eur: null, eur_foil: null,
     type_line: r.type_line || '', mv: r.cmc, colors,
-    mana_cost: r.mana_cost || '', produced_mana: produced,
+    mana_cost: r.mana_cost ?? null, produced_mana: produced,   // NULL préservé : gatherMeta traite null comme « stale » et bascule sur Scryfall ('' = coût vide légitime, ex. land)
     oracle: '', rarity: r.rarity, scryfall_uri: null, oracle_id: null,
     reserved: false, legalities,
   };
