@@ -375,7 +375,10 @@ async function gatherMeta(names){
   const stale = n => {
     const c = sfCache[norm(n)];
     // entrées du cache d'avant mana_cost/set_type, ou print "memorabilia" (Art Series) : rechargées une fois
-    return !c || c.mana_cost == null || c.set_type == null || isMemorabiliaPrint(c);
+    if(!c || c.mana_cost == null || c.set_type == null || isMemorabiliaPrint(c)) return true;
+    // '' sur une non-land = entrée empoisonnée par l'ancien subFromDbRow (NULL -> '') : à recharger
+    // (les vraies cartes sans coût — lands, suspend — ont un type_line Land ou sont rares : on les garde)
+    return c.mana_cost === '' && !/land/i.test(c.type_line || '');
   };
   const missing = [...new Set(names)].filter(stale);
   if(!missing.length) return;
