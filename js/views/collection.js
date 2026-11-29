@@ -2,6 +2,7 @@ import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TY
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
 import { loadEntries, rebuildIndex, addEntry, setEntries, setTags, setMatches, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, ownedQtyMap } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
+import { cardImgTag } from '../core/cardimg.js';
 
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
 import { openModal, closeModal, priceRangeHTML, wirePriceRange, setPriceBounds } from '../ui.js';
@@ -213,7 +214,7 @@ function collTableHTML(list){
     const rdot = rarityDotHTML(p);
     return `<tr class="entryrow" data-id="${esc(e.id)}">
       <td><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></td>
-      <td>${p?.image ? `<img class="collthumb cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" src="${p.image}" data-zoom="${p.image_lg || p.image}" alt="">` : '<span class="hint">…</span>'}</td>
+      <td>${p?.id ? cardImgTag(p.id, 'normal', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}"`) : '<span class="hint">…</span>'}</td>
       <td><div class="cellname">${rdot}<span class="link cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${esc(e.name)}</span></div><div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${p?.reserved?'<span class="rl-badge" title="Reserved List">RL</span>':''}</div></td>
       <td class="hint">${p ? `${esc(p.set_name||'')} <b>(${p.set?.toUpperCase()})</b> <span class="pill">${p.released_at?.slice(0,4)||''}</span>` : '…'}</td>
       <td><div class="qty-ctl"><button data-a="dec">−</button><b>${e.qty}</b><button data-a="inc">+</button></div></td>
@@ -234,7 +235,7 @@ function collGridHTML(list){
     return `<div class="colltile" data-id="${esc(e.id)}">
       <span class="qtyb">×${e.qty}${e.foil?' ✦':''}</span>
       <label class="chkb"><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></label>
-      ${p?.image ? `<img class="gridthumb cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" src="${p.image}" data-zoom="${p.image_lg || p.image}" loading="lazy" alt="">` : '<div style="padding:20px" class="hint">chargement…</div>'}
+      ${p?.id ? cardImgTag(p.id, 'normal', 'gridthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}" loading="lazy"`) : '<div style="padding:20px" class="hint">chargement…</div>'}
       <div class="info">
         <div class="name cinfo" title="${esc(e.name)}" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${rdot}${esc(e.name)}</div>
         <div class="setline">${p ? `${esc(p.set_name||'')} <b>(${p.set?.toUpperCase()})</b> ${p.released_at?.slice(0,4)||''}` : '…'}</div>

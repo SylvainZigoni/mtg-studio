@@ -3,6 +3,7 @@ import { esc, eur, norm, frDate, TYPES_LIST } from '../core/util.js';
 import { store } from '../core/store.js';
 
 import { sfSets, sfFetch, sfAutocomplete, sfArtists } from '../core/scryfall.js';
+import { cardImgTag } from '../core/cardimg.js';
 
 import { R } from '../core/registry.js';
 
@@ -340,7 +341,7 @@ function tableHTML(j){
   </tr></thead><tbody id="mk-body">
   ${j.rows.map(r => { const setLabel = esc(r.set_name || setNameMap[(r.set||'').toLowerCase()] || (r.set||'').toUpperCase());
     return `<tr data-sf="${r.sfid||''}" data-nm="${esc(r.name)}">
-    <td><img class="collthumb mkimg cinfo" data-name="${esc(r.name)}" data-set="${esc(r.set||'')}" data-cn="${esc(r.cn??'')}" data-sf="${r.sfid||''}" data-zoom="${esc(r.img_lg||r.img||'')}" src="${esc(r.img||'')}" alt=""></td>
+    <td>${r.sfid ? cardImgTag(r.sfid, 'normal', 'collthumb mkimg cinfo', '', `data-name="${esc(r.name)}" data-set="${esc(r.set||'')}" data-cn="${esc(r.cn??'')}" data-sf="${esc(r.sfid||'')}" data-zoom="${esc(r.img_lg||r.img||'')}"`) : `<img class="collthumb mkimg cinfo" src="${esc(r.img||'')}" alt="">`}</td>
     <td><div class="cellname">${rarityDotHTML(r.rarity)}<span class="link cinfo" data-name="${esc(r.name)}" data-set="${esc(r.set||'')}" data-cn="${esc(r.cn??'')}">${esc(r.name)}</span></div>
         <div class="pillrow">${r.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}</div></td>
     <td><div>${setLabel}</div>${r.cn?`<div class="hint">n°${esc(String(r.cn))}</div>`:''}</td>

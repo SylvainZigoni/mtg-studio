@@ -14,6 +14,7 @@ Règles générales : `AGENTS.md` racine + `gotchas.md`. Qui lit quoi côté cli
 - `store.set` (`js/core/store.js`) ne fait `pushState` que si `window.__booted` (posé une seule fois dans `main.js`, après le boot).
 - Index DECKS (tableaux 13 champs) : d[3]=nom, d[4]=archétype, d[5]=joueur, d[9]=eid, d[10]/d[11]=main/side, d[12]=players.
 - Decks MTGTop8 servis **à la demande** : `/api/decks/search|deck|meta|stats|playable|arch|topcards` — plus de dataset complet au boot, `decks.json` abandonné.
-- Popup carte unique : `R.showCardInfo(name, _, ctx)` (`js/views/cardinfo.js`, modale `.wide`) ; helpers : dropdown langue `.langdd`, `R.drawSpark` multi-séries, `R.rarityDotHTML` (toujours scopée, ex. `.cp-right h2 .rarity-dot`).
+- Popup carte unique : `R.showCardInfo(name, _, ctx)` (`js/views/cardinfo.js`, modale `.wide`) ; helpers : dropdown langue `.langdd`, `R.drawSpark` multi-séries, `R.rarityDotHTML` (toujours scopée, ex. `.cp-right h2 .rarity-dot`). Retour de modale imbriquée : `setModalBack(fn)` (`js/ui.js`, ex. fiche carte ouverte depuis le visualiseur de deck).
+- Visualiseur de decks partagé (MTGTop8 en modale `.xl`, decks perso et archétypes en page) : `renderDeckViewer(root, ctx)` dans `js/views/decks.js` ; symboles de mana locaux `/assets/icons/mana/<CODE>.svg` via `js/core/mana.js` (`manaCostHTML` ; repli à la volée `fetchManaSym` + `POST /api/mana/symbol` pour les nouveaux codes).
 - Thèmes UI : `css/themes.css` (sélecteurs `html[data-theme="…"]`, chargé après `app.css`), liste/apply dans `js/core/themes.js`, persistance localStorage `mtg_theme`, défaut `darkmode`.
 - Avant de livrer : skill `test-smoke` ; `index.html` + `js/` cohérents (CI vérifie aussi les patterns interdits).

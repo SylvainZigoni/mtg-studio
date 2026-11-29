@@ -11,12 +11,17 @@ let sfQueue = [], sfBusy = false;
 function sfFetch(url){
   return new Promise((res, rej) => { sfQueue.push({url, res, rej}); sfPump(); });
 }
+function sfPost(url, body){
+  return new Promise((res, rej) => { sfQueue.push({url, body, res, rej}); sfPump(); });
+}
 async function sfPump(){
   if(sfBusy) return; sfBusy = true;
   while(sfQueue.length){
-    const {url, res, rej} = sfQueue.shift();
+    const {url, body, res, rej} = sfQueue.shift();
     try{
-      const r = await fetch(url, {headers:{'Accept':'application/json'}});
+      const r = await fetch(url, body
+        ? {method:'POST', headers:{'Accept':'application/json','Content-Type':'application/json'}, body: JSON.stringify(body)}
+        : {headers:{'Accept':'application/json'}});
       if(!r.ok) throw new Error(r.status);
       res(await r.json());
     }catch(e){ rej(e); }
@@ -24,25 +29,110 @@ async function sfPump(){
   }
   sfBusy = false;
 }
-async function sfCardByName(name){       // printing le plus ancien
-  const k = norm(name);
-  if(sfCache[k]) return sfCache[k];
-  const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('!"'+name+'"'))}&unique=prints&order=released&dir=asc&include_extras=true`);
-  const c = j.data && j.data.find(x => x.image_status !== 'missing') || j.data[0];
-  const sub = c && {
-    name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at,
+/* impression « memorabilia » (Art Series ex. amh3 « X // X », un-sets…) : jamais une
+   carte à jouer -> exclue quand on résout un nom de carte (decks, popup carte) */
+function isMemorabiliaPrint(c){
+  return !!c && (c.set_type === 'memorabilia' || c.set_type === 'funny' || /art series/i.test(c.set_name || ''));
+}
+/* MTGTop8 écrit les cartes splittées « Wear / Tear » alors que Scryfall les nomme
+   « Wear // Tear » : variante à réessayer quand la recherche par nom échoue.
+   norm() les ramène de toute façon à la même clé de cache. */
+const splitAlt = name => (!name.includes('//') && name.includes(' / ')) ? name.replace(/ \/ /g, ' // ') : null;
+/* sous-ensemble compact d'une carte Scryfall, partagé sfCardByName / sfNamesBatch.
+   MDFC/split : on garde la face avant (card_faces[0]) pour type/coût/couleurs. */
+function subFromCard(c){
+  const face = c.card_faces && c.card_faces[0];
+  return {
+    name: c.name, set: c.set, set_name: c.set_name, set_type: c.set_type, released_at: c.released_at,
     id: c.id,
-    image: c.image_uris ? c.image_uris.normal : (c.card_faces && c.card_faces[0].image_uris ? c.card_faces[0].image_uris.normal : null),
+    image: c.image_uris ? c.image_uris.normal : (face && face.image_uris ? face.image_uris.normal : null),
+    image_lg: c.image_uris ? c.image_uris.large : (face && face.image_uris ? face.image_uris.large : null),
     art: (c.image_uris && c.image_uris.art_crop) || null,
     eur: c.prices ? (c.prices.eur || c.prices.eur_foil) : null,
     eur_foil: c.prices ? c.prices.eur_foil : null,
-    type_line: c.type_line, mv: c.cmc, colors: c.colors,
+    type_line: (face && face.type_line) || c.type_line,
+    mv: (face && face.cmc != null) ? face.cmc : c.cmc,
+    colors: (face && face.colors) || c.colors,
+    mana_cost: (face && face.mana_cost) || c.mana_cost || '',
+    produced_mana: (face && face.produced_mana) || c.produced_mana || null,
+    color_identity: c.color_identity || (face && face.colors) || c.colors || [],   // champ Scryfall (autoritaire) : l'oracle brut sur-compte (« Add {W}, {U}, {B}, {R}, or {G} »)
     oracle: (c.oracle_text || (c.card_faces||[]).map(f=>f.oracle_text).join(' // ')) || '',
     rarity: c.rarity, scryfall_uri: c.scryfall_uri, oracle_id: c.oracle_id,
     reserved: !!c.reserved, legalities: c.legalities || {},
   };
-  if(sub){ sfCache[k] = sub; if(Object.keys(sfCache).length % 25 === 0) saveCache(); }
-  return sub;
+}
+async function sfCardByName(name){       // printing le plus ancien, hors Art Series/memorabilia
+  const k = norm(name);
+  if(sfCache[k]) return sfCache[k];
+  const alts = [name]; const alt = splitAlt(name); if(alt) alts.push(alt);
+  for(const nm of alts){
+    let j = null;
+    try{ j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('!"'+nm+'"'))}&unique=prints&order=released&dir=asc&include_extras=true`); }
+    catch(e){ continue; }   // 404 Scryfall (ex. « Wear / Tear ») -> on essaie la variante « // »
+    const data = (j.data || []).filter(x => !isMemorabiliaPrint(x));
+    const pool = data.length ? data : (j.data || []);
+    const c = pool.find(x => x.image_status !== 'missing') || pool[0];
+    const sub = c && subFromCard(c);
+    if(sub){ sfCache[k] = sub; if(Object.keys(sfCache).length % 25 === 0) saveCache(); return sub; }
+  }
+  return null;
+}
+/* adapte une ligne de prices.db (GET /api/cards/meta) à la forme du cache (subFromCard),
+   pour résoudre les decks 100 % en local / hors-ligne */
+function subFromDbRow(r){
+  let colors = [], produced = null, legalities = {};
+  try{ colors = String(r.colors || '').split(',').filter(Boolean); }catch(e){}
+  try{
+    const pm = String(r.produced_mana || '').split(',').filter(Boolean);
+    produced = pm.length ? pm : null;
+  }catch(e){}
+  try{
+    const lg = JSON.parse(r.legalities || '{}') || {};
+    for(const [k, v] of Object.entries(lg)) legalities[k] = String(v).toLowerCase();   // MTGJSON "Legal" -> Scryfall "legal"
+  }catch(e){}
+  // identité de couleur depuis prices.db : colonne color_identity (MTGJSON colorIdentity, JSON)
+  // si remplie, sinon repli couleurs + produced_mana (pas d'oracle en base)
+  let cid = null;
+  try{
+    const ci = JSON.parse(r.color_identity || 'null');
+    if(Array.isArray(ci) && ci.length) cid = new Set(ci);
+  }catch(e){}
+  if(!cid){
+    cid = new Set(colors);
+    for(const p of produced || []) if('WUBRG'.includes(p)) cid.add(p);
+  }
+  return {
+    name: r.name, set: r.set, set_name: r.set, set_type: 'db', released_at: null,
+    id: r.scryfall_id, image: null, image_lg: null, art: null, eur: null, eur_foil: null,
+    type_line: r.type_line || '', mv: r.cmc, colors,
+    color_identity: [...cid],
+    mana_cost: r.mana_cost ?? null, produced_mana: produced,   // NULL préservé : gatherMeta traite null comme « stale » et bascule sur Scryfall ('' = coût vide légitime, ex. land)
+    oracle: '', rarity: r.rarity, scryfall_uri: null, oracle_id: null,
+    reserved: false, legalities,
+  };
+}
+/* POST /cards/collection (≤ 250 noms par requête) : résout un paquet de noms en
+   1 requête — utilisé par gatherMeta pour charger tout un deck d'un coup.
+   Retourne Map norm(name) -> carte brute ; memorabilia/digital ignorés, les noms
+   absents (not_found) restent à résoudre individuellement (sfCardByName). */
+async function sfNamesBatch(names){
+  const out = new Map();
+  const ids = [];
+  for(const n of names){ ids.push({ name: n }); const a = splitAlt(n); if(a) ids.push({ name: a }); }   // « Wear / Tear » -> aussi « Wear // Tear »
+  for(let i = 0; i < ids.length; i += 250){
+    const chunk = ids.slice(i, i + 250);
+    let j = null;
+    try{
+      j = await sfPost('https://api.scryfall.com/cards/collection', { identifiers: chunk });
+    }catch(e){ continue; }
+    for(const c of (j && j.data) || []){
+      if(!c || isMemorabiliaPrint(c) || c.digital) continue;
+      const k = norm(c.name);
+      const prev = out.get(k);
+      if(!prev || (c.image_status !== 'missing' && prev.image_status === 'missing')) out.set(k, c);
+    }
+  }
+  return out;
 }
 async function sfAutocomplete(q){       // anglais d'abord, puis FR/DE/ES/IT/PT (cache des alias)
   const k = norm(q); if(!k) return [];
@@ -81,7 +171,7 @@ async function sfPrints(name){   // toutes les éditions d'une carte, triées de
     image:(c.image_uris && c.image_uris.normal) || (c.card_faces && c.card_faces[0].image_uris && c.card_faces[0].image_uris.normal) || null,
     image_lg:(c.image_uris && c.image_uris.large) || (c.card_faces && c.card_faces[0].image_uris && c.card_faces[0].image_uris.large) || null,
     eur:c.prices ? c.prices.eur : null, eur_foil:c.prices ? c.prices.eur_foil : null,
-    type_line:c.type_line, mv:c.cmc, colors:c.colors, rarity:c.rarity, artist:c.artist,
+    type_line:c.type_line, mv:c.cmc, colors:c.colors, mana_cost:c.mana_cost || (c.card_faces && c.card_faces[0].mana_cost) || '', produced_mana:c.produced_mana || (c.card_faces && c.card_faces[0].produced_mana) || null, rarity:c.rarity, artist:c.artist,
     oracle_id:c.oracle_id, id:c.id, scryfall_uri:c.scryfall_uri, lang:c.lang, printed_name:c.printed_name || null,
     finishes:c.finishes || [], reserved:!!c.reserved, legalities:c.legalities || {},
     oracle:(c.oracle_text || (c.card_faces||[]).map(f=>f.oracle_text).join(' // ')) || '',
@@ -115,7 +205,7 @@ async function sfSetPrints(name, setCode){
     image:(c.image_uris && c.image_uris.normal) || (c.card_faces && c.card_faces[0].image_uris && c.card_faces[0].image_uris.normal) || null,
     image_lg:(c.image_uris && c.image_uris.large) || (c.card_faces && c.card_faces[0].image_uris && c.card_faces[0].image_uris.large) || null,
     eur:c.prices ? c.prices.eur : null, eur_foil:c.prices ? c.prices.eur_foil : null,
-    lang:c.lang, finishes:c.finishes || [], type_line:c.type_line, mv:c.cmc, colors:c.colors, rarity:c.rarity, artist:c.artist,
+    lang:c.lang, finishes:c.finishes || [], type_line:c.type_line, mv:c.cmc, colors:c.colors, mana_cost:c.mana_cost || (c.card_faces && c.card_faces[0].mana_cost) || '', produced_mana:c.produced_mana || (c.card_faces && c.card_faces[0].produced_mana) || null, rarity:c.rarity, artist:c.artist,
     oracle_id:c.oracle_id, id:c.id, scryfall_uri:c.scryfall_uri, reserved:!!c.reserved, legalities:c.legalities || {},
     oracle:(c.oracle_text || (c.card_faces||[]).map(f=>f.oracle_text).join(' // ')) || '',
   }));
@@ -169,4 +259,4 @@ function entryPrintSync(e){
   return prints.find(p => p.set === e.set && (!e.cn || p.cn === e.cn))
       || prints.find(p => p.set === e.set) || prints[0] || null;
 }
-export { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };
+export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };

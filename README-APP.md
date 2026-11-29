@@ -57,9 +57,16 @@ du navigateur et le badge affiche « ⚠ hors serveur ».
 - **Decks perso** : création, ajout de cartes (main/side), commentaires,
   historique automatique des modifications (changelog daté), comparaison
   avec votre collection.
-- **Visualiseur de decks** (MTGTop8 et perso) : groupement par type ou par
-  coût de mana, onglets main/side, courbe de mana, colorpie des coûts,
-  colorpie du mana produit par les lands, legalité par format.
+- **Visualiseur de decks** (MTGTop8, perso et archétype) : grande fenêtre en
+  3 colonnes — aperçu de la carte survolée (clic sur le nom = fiche carte, même
+  popup que la collection ; depuis la popup deck, fermer la fiche revient au deck),
+  maindeck groupé par type puis coût de mana avec les vrais symboles de mana
+  (servis localement, hors-ligne ; un nouveau symbole est téléchargé à la volée
+  depuis Scryfall puis persisté dans `assets/icons/mana/`), sideboard + légalité par format +
+  calculateur hypergéométrique ; en-tête avec % possédé et cartes manquantes ;
+  statistiques en dessous (courbe de mana, couleurs des coûts, mana produit
+  par les lands). En édition (deck perso),
+  chaque ligne a des boutons − / + / 🗑.
 - **État, langue, signature** : à l'ajout d'une carte, choisissez l'état
   (Near Mint par défaut), la langue (EN par défaut, FR, ou une autre langue
   disponible), foil et signée. Badges dans la collection ; badge **RL** pour
@@ -135,3 +142,20 @@ prix fonctionnent.
 - Visuels et métadonnées (toutes extensions) : API publique Scryfall, appelée
   directement par le navigateur avec un cache local. **Prix (EUR Cardmarket) :
   `prices.db` uniquement**, jamais Scryfall.
+
+## Mode hors-ligne (sans Internet)
+- **Fonctionnent 100 % en local** : collection, classeurs, matchs, stats, tags,
+  decks perso ; marché (prix, évolutions, sparklines, valeur collection/sets —
+  `prices.db`) ; decks MTGTop8 déjà scrapés + visualiseur complet (les noms sont
+  résolus d'abord dans `prices.db` via `/api/cards/meta`, repli Scryfall sinon) ;
+  symboles de mana (`assets/icons/mana/` locaux).
+- **Inaccessibles hors-ligne** (appellent Internet) :
+  - images des cartes **pas encore vues** (CDN `cards.scryfall.io`) — les images
+    déjà consultées sont en cache local (`assets/cards/`, gitignoré) et restent
+    disponibles hors-ligne ;
+  - recherche avancée, autocomplétion, liste des éditions d'une carte, cartes
+    similaires (API Scryfall) ;
+  - scraping MTGTop8 (nouveaux tournois) et mises à jour de prix
+    (`price_seed.py` → MTGJSON) ;
+  - API Cardmarket (MKM) ;
+  - téléchargement d'un symbole de mana encore inconnu du set local.

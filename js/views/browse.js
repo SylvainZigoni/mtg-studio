@@ -2,6 +2,7 @@ import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TY
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
 import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, ownedQtyMap } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
+import { cardImgTag } from '../core/cardimg.js';
 
 import { dbPrice } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -532,7 +533,7 @@ function cardTileHTML(c, cardLangs, ownMap){
   const langs = [...(cardLangs[c.set+'|'+k] || [c.lang])].map(l=>(l||'en').toUpperCase()).join('/');
   return `<div class="cardtile" data-name="${esc(c.name)}" data-set="${esc(c.set||'')}" data-cn="${esc(c.collector_number||'')}" style="cursor:pointer" title="Cliquez pour ouvrir la fiche carte (édition, prix, collection…)">
     ${q?`<span class="qtyb">×${q}</span>`:''}
-    <img src="${esc(img)}" loading="lazy" alt="${esc(c.name)}" data-zoom="${esc(c.image_uris?.large || img)}">
+    ${c.id ? cardImgTag(c.id, 'normal', '', c.name, `loading="lazy" data-zoom="${esc(c.image_uris?.large || img)}"`) : `<img src="${esc(img)}" loading="lazy" alt="${esc(c.name)}" data-zoom="${esc(c.image_uris?.large || img)}">`}
     <div class="info">
       <div class="name">${esc(c.name)}</div>
       <div class="pill">${esc(c.set?.toUpperCase()||'')} · ${c.released_at?.slice(0,4)||''} · ${c.rarity||''} · ${langs}</div>
