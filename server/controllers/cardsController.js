@@ -14,6 +14,13 @@ import { ROOT } from '../utils/paths.js';
 const MAX_NAMES = 300;
 const IMG_SIZES = new Set(['small', 'normal', 'large', 'art_crop', 'border_crop']);
 const SFID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* « 1ère impression » : on préfère une extension régulière (core/expansion/draft_innovation/…)
+   à toute date, PUIS la released_at min. Sinon les sets récurrents type SLD (date du 1er drop
+   2019 pour toutes leurs cartes, ex. Scion of Draco sorti en SLD en 2025) battraient à tort
+   les vraies premières impressions (MH2 2021). */
+const REGULAR_SETS = ['core','expansion','draft_innovation','commander'];   // masters/FTV/promo/box = reprints ou produits spéciaux : jamais une « 1ère impression »
+const REGULAR_SQL = REGULAR_SETS.map(s => `'${s}'`).join(',');
+const rankOf = r => (REGULAR_SETS.includes(r.set_type) ? '0' : '1') + '|' + String(r.released_at || '9999');
 
 export function getCardsMeta(req, res) {
   try {
@@ -23,7 +30,7 @@ export function getCardsMeta(req, res) {
     const names = [...new Set(String(req.query.names || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);
     if (!names.length) return sendJson(res, 400, { ok: false, error: 'param names requis (noms séparés par |)' });
     const db = getPricesDb();
-    const COLS = 'scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity, released_at';
+    const COLS = 'scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity, released_at, set_type';
     // MTGTop8 écrit les cartes splittées « Wear / Tear » (Scryfall : « Wear // Tear ») : on essaie les 2 formes
     const candsOf = n => (n.includes('//') || !n.includes(' / ')) ? [n] : [n, n.replace(/ \/ /g, ' // ')];
     const all = [], byLower = new Map();   // nom en minuscules -> nom demandé
@@ -36,18 +43,18 @@ export function getCardsMeta(req, res) {
     const qAll = db.prepare(
       `SELECT ${COLS} FROM cards WHERE rarity IS NOT NULL AND type_line <> 'Card' AND name COLLATE NOCASE IN (${uniq.map(() => '?').join(',')})`
     );
-    const best = new Map();   // nom demandé -> ligne (released_at le plus ancien)
+    const best = new Map();   // nom demandé -> ligne (set régulier préféré, puis released_at min)
     for (const r of qAll.all(...uniq)) {
       const req = byLower.get(r.name.toLowerCase());
       if (!req) continue;
       const prev = best.get(req);
-      if (!prev || String(r.released_at || '') < String(prev.released_at || '')) best.set(req, r);
+      if (!prev || rankOf(r) < rankOf(prev)) best.set(req, r);
     }
     // repli face avant « X // Y » pour les noms non trouvés en exact (LIKE, cas rare)
     const missing = names.filter(n => !best.has(n));
     if (missing.length) {
       const qLike = db.prepare(
-        `SELECT ${COLS} FROM cards WHERE rarity IS NOT NULL AND type_line <> 'Card' AND name LIKE ? || ' // %' ORDER BY released_at ASC LIMIT 1`
+        `SELECT ${COLS} FROM cards WHERE rarity IS NOT NULL AND type_line <> 'Card' AND name LIKE ? || ' // %' ORDER BY CASE WHEN set_type IN (${REGULAR_SQL}) THEN 0 ELSE 1 END, released_at ASC LIMIT 1`
       );
       for (const n of missing) for (const c of candsOf(n)) {
         const rows = qLike.all(c);
