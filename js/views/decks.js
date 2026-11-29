@@ -375,7 +375,7 @@ async function gatherMeta(names){
   const stale = n => {
     const c = sfCache[norm(n)];
     // entrées du cache d'avant mana_cost/set_type, ou print "memorabilia" (Art Series) : rechargées une fois
-    if(!c || c.mana_cost == null || c.set_type == null || isMemorabiliaPrint(c)) return true;
+    if(!c || c.mana_cost == null || c.set_type == null || c.color_identity == null || isMemorabiliaPrint(c)) return true;   // color_identity ajouté après coup : entrées sans le champ rechargées une fois
     // '' sur une non-land = entrée empoisonnée par l'ancien subFromDbRow (NULL -> '') : à recharger
     // (les vraies cartes sans coût — lands, suspend — ont un type_line Land ou sont rares : on les garde)
     return c.mana_cost === '' && !/land/i.test(c.type_line || '');
@@ -510,9 +510,11 @@ const BASIC_LANDS = new Set(['Island','Snow-Covered Island','Forest','Snow-Cover
   'Swamp','Snow-Covered Swamp','Plains','Snow-Covered Plains','Wastes','Snow-Covered Wastes'].map(norm));
 const SIXTY_FMTS = new Set(['standard','pioneer','pauper','modern','premodern','legacy','vintage']);
 function isBasicLand(n, m){ return BASIC_LANDS.has(norm(n)) || (!!m && /basic/i.test(m.type_line || '')); }
-/* identité de couleur d'une carte = ses couleurs + symboles de mana de son oracle + produced_mana
-   (proxy oracle pour les lignes prices.db, qui n'ont pas l'oracle) */
+/* identité de couleur d'une carte : champ Scryfall color_identity quand présent (autoritaire) ;
+   sinon repli = couleurs + symboles de mana de l'oracle + produced_mana. Ne PAS se fier à
+   l'oracle seul : « Add {W}, {U}, {B}, {R}, or {G} » (Birds of Paradise) ferait croire 5 couleurs. */
 function colorIdentity(m){
+  if(m && m.color_identity) return new Set(m.color_identity);
   const s = new Set(m?.colors || []);
   for(const t of (m?.oracle || '').match(/\{[^}]+\}/g) || []) for(const ch of t) if('WUBRG'.includes(ch)) s.add(ch);
   for(const p of m?.produced_mana || []) if('WUBRG'.includes(p)) s.add(p);

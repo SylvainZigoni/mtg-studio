@@ -55,6 +55,7 @@ function subFromCard(c){
     colors: (face && face.colors) || c.colors,
     mana_cost: (face && face.mana_cost) || c.mana_cost || '',
     produced_mana: (face && face.produced_mana) || c.produced_mana || null,
+    color_identity: c.color_identity || (face && face.colors) || c.colors || [],   // champ Scryfall (autoritaire) : l'oracle brut sur-compte (« Add {W}, {U}, {B}, {R}, or {G} »)
     oracle: (c.oracle_text || (c.card_faces||[]).map(f=>f.oracle_text).join(' // ')) || '',
     rarity: c.rarity, scryfall_uri: c.scryfall_uri, oracle_id: c.oracle_id,
     reserved: !!c.reserved, legalities: c.legalities || {},
@@ -89,10 +90,14 @@ function subFromDbRow(r){
     const lg = JSON.parse(r.legalities || '{}') || {};
     for(const [k, v] of Object.entries(lg)) legalities[k] = String(v).toLowerCase();   // MTGJSON "Legal" -> Scryfall "legal"
   }catch(e){}
+  // identité de couleur depuis prices.db : couleurs + produced_mana (pas d'oracle en base)
+  const cid = new Set(colors);
+  for(const p of produced || []) if('WUBRG'.includes(p)) cid.add(p);
   return {
     name: r.name, set: r.set, set_name: r.set, set_type: 'db', released_at: null,
     id: r.scryfall_id, image: null, image_lg: null, art: null, eur: null, eur_foil: null,
     type_line: r.type_line || '', mv: r.cmc, colors,
+    color_identity: [...cid],
     mana_cost: r.mana_cost ?? null, produced_mana: produced,   // NULL préservé : gatherMeta traite null comme « stale » et bascule sur Scryfall ('' = coût vide légitime, ex. land)
     oracle: '', rarity: r.rarity, scryfall_uri: null, oracle_id: null,
     reserved: false, legalities,
