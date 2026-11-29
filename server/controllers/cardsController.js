@@ -23,22 +23,40 @@ export function getCardsMeta(req, res) {
     const names = [...new Set(String(req.query.names || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);
     if (!names.length) return sendJson(res, 400, { ok: false, error: 'param names requis (noms séparés par |)' });
     const db = getPricesDb();
-    const q = db.prepare(
-      'SELECT scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity ' +
-      'FROM cards WHERE rarity IS NOT NULL AND type_line <> \'Card\' ' +
-      'AND (name = ? COLLATE NOCASE OR substr(name, 1, length(?)+4) = ? || \' // \') ' +
-      'ORDER BY released_at ASC LIMIT 3'
+    const COLS = 'scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity, released_at';
+    // MTGTop8 écrit les cartes splittées « Wear / Tear » (Scryfall : « Wear // Tear ») : on essaie les 2 formes
+    const candsOf = n => (n.includes('//') || !n.includes(' / ')) ? [n] : [n, n.replace(/ \/ /g, ' // ')];
+    const all = [], byLower = new Map();   // nom en minuscules -> nom demandé
+    for (const n of names) for (const c of candsOf(n)) { all.push(c); const k = c.toLowerCase(); if (!byLower.has(k)) byLower.set(k, n); }
+    const uniq = [...new Set(all)];
+    // 1 requête batchée indexée (name COLLATE NOCASE IN (...)) : ~1 ms pour 100 noms, contre
+    // ~90 ms/nom en balayage complet avec l'ancien OR substr(...). Le 'COLLATE NOCASE' à gauche
+    // est indispensable pour utiliser l'index cards_name_nocase (IN (...) COLLATE NOCASE utiliserait
+    // l'index BINARY et raterait les casses différentes).
+    const qAll = db.prepare(
+      `SELECT ${COLS} FROM cards WHERE rarity IS NOT NULL AND type_line <> 'Card' AND name COLLATE NOCASE IN (${uniq.map(() => '?').join(',')})`
     );
-    const cards = [], missing = [];
-    for (const n of names) {
-      // MTGTop8 écrit les cartes splittées « Wear / Tear » (Scryfall : « Wear // Tear ») : on essaie les 2 formes
-      const cands = (n.includes('//') || !n.includes(' / ')) ? [n] : [n, n.replace(/ \/ /g, ' // ')];
-      let rows = [];
-      for (const c of cands) { rows = q.all(c, c, c); if (rows.length) break; }
-      if (rows.length) cards.push({ req: n, ...rows[0] });
-      else missing.push(n);
+    const best = new Map();   // nom demandé -> ligne (released_at le plus ancien)
+    for (const r of qAll.all(...uniq)) {
+      const req = byLower.get(r.name.toLowerCase());
+      if (!req) continue;
+      const prev = best.get(req);
+      if (!prev || String(r.released_at || '') < String(prev.released_at || '')) best.set(req, r);
     }
-    sendJson(res, 200, { ok: true, n: names.length, cards, missing });
+    // repli face avant « X // Y » pour les noms non trouvés en exact (LIKE, cas rare)
+    const missing = names.filter(n => !best.has(n));
+    if (missing.length) {
+      const qLike = db.prepare(
+        `SELECT ${COLS} FROM cards WHERE rarity IS NOT NULL AND type_line <> 'Card' AND name LIKE ? || ' // %' ORDER BY released_at ASC LIMIT 1`
+      );
+      for (const n of missing) for (const c of candsOf(n)) {
+        const rows = qLike.all(c);
+        if (rows.length) { best.set(n, rows[0]); break; }
+      }
+    }
+    const cards = [];
+    for (const n of names) if (best.has(n)) { const { released_at, ...row } = best.get(n); cards.push({ req: n, ...row }); }
+    sendJson(res, 200, { ok: true, n: names.length, cards, missing: names.filter(n => !best.has(n)) });
   } catch (e) {
     sendJson(res, 500, { ok: false, error: String(e.message || e) });
   }
