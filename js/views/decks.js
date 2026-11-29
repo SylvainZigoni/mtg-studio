@@ -497,19 +497,53 @@ function landProduces(list){        // couleurs produites par les lands (produce
 }
 const LEGAL_FMTS = [['standard','Standard'],['pioneer','Pioneer'],['modern','Modern'],['legacy','Legacy'],
   ['vintage','Vintage'],['pauper','Pauper'],['premodern','Premodern'],['commander','Commander'],['duel','Duel Commander']];
-function deckLegalities(list){
-  const out = {};
+/* ---- règles de construction des decks ----
+   - lands de base (y compris snow-covered) : nombre illimité ;
+   - formats 60 cartes (pauper, modern, premodern, legacy, vintage) : main >= 60,
+     sideboard <= 15, max 4 copies d'une carte (main + side confondus) hors lands de base ;
+   - vintage : les cartes « restricted » (legalities.vintage === 'restricted', liste Scryfall)
+     sont limitées à 1 exemplaire ;
+   - duel commander : 100 cartes au total (commandant inclus), singleton hors lands de base,
+     cartes légales en 'duel'. */
+const BASIC_LANDS = new Set(['Island','Snow-Covered Island','Forest','Snow-Covered Forest','Mountain','Snow-Covered Mountain',
+  'Swamp','Snow-Covered Swamp','Plains','Snow-Covered Plains'].map(norm));
+const SIXTY_FMTS = new Set(['pauper','modern','premodern','legacy','vintage']);
+function isBasicLand(n, m){ return BASIC_LANDS.has(norm(n)) || (!!m && /basic/i.test(m.type_line || '')); }
+function deckLegalities(main, side){
+  const list = main.concat(side);
+  const qty = new Map();   // norm(nom) -> [nom, total main+side]
+  for(const [n,q] of list){ const k = norm(n); const e = qty.get(k) || [n, 0]; e[1] += q; qty.set(k, e); }
+  const mainN = main.reduce((a,[,q]) => a+q, 0);
+  const sideN = side.reduce((a,[,q]) => a+q, 0);
+  const status = {}, why = {};
   for(const [fk, fl] of LEGAL_FMTS){
     let legal = true, known = false;
+    const reasons = [];
     for(const [n] of list){
       const lg = metaOf(n)?.legalities;
       if(!lg || !Object.keys(lg).length) continue;   // legalities vide (cardsmeta pas encore relancé) = inconnu, PAS illégal
       known = true;
-      if(lg[fk] !== 'legal' && lg[fk] !== 'restricted'){ legal = false; break; }
+      if(lg[fk] !== 'legal' && lg[fk] !== 'restricted'){ legal = false; reasons.push(`${n} : ${lg[fk] || 'non légal'} en ${fl}`); break; }
     }
-    out[fk] = known ? (legal ? 'legal' : 'not') : 'unknown';
+    let construct = true;
+    if(SIXTY_FMTS.has(fk)){
+      if(mainN < 60){ construct = false; reasons.push(`maindeck ${mainN} cartes < 60`); }
+      if(sideN > 15){ construct = false; reasons.push(`sideboard ${sideN} cartes > 15`); }
+      for(const [, [n, q]] of qty){
+        const m = metaOf(n);
+        if(q > 4 && !isBasicLand(n, m)){ construct = false; reasons.push(`${q}x ${n} (max 4)`); }
+        if(fk === 'vintage' && q > 1 && m?.legalities?.vintage === 'restricted'){ construct = false; reasons.push(`${q}x ${n} (restreint en Vintage : max 1)`); }
+      }
+    }else if(fk === 'duel'){
+      if(mainN + sideN !== 100){ construct = false; reasons.push(`${mainN + sideN} cartes au total (100 requis, commandant inclus)`); }
+      for(const [, [n, q]] of qty){
+        if(q > 1 && !isBasicLand(n, metaOf(n))){ construct = false; reasons.push(`${q}x ${n} (singleton)`); }
+      }
+    }
+    status[fk] = !construct ? 'not' : (known ? (legal ? 'legal' : 'not') : 'unknown');
+    why[fk] = reasons;
   }
-  return out;
+  return { status, why };
 }
 /* ---- colonne droite : sideboard + légalité + calculateur hypergéométrique ---- */
 function hypHTML(){
@@ -523,9 +557,11 @@ function hypHTML(){
 }
 function dvSideHTML(ctx){
   const tot = ctx.side.reduce((a,[,q]) => a+q, 0);
-  const lg = deckLegalities(ctx.main.concat(ctx.side));
-  const legal = Object.entries(lg).map(([k,v]) =>
-    `<span class="pill" style="margin:2px;color:${v==='legal'?'var(--ok)':v==='not'?'var(--bad)':'var(--muted)'}">${LEGAL_FMTS.find(x=>x[0]===k)[1]} : ${v==='legal'?'✔':v==='not'?'✘':'?'}</span>`).join('');
+  const { status: lg, why } = deckLegalities(ctx.main, ctx.side);
+  const legal = Object.entries(lg).map(([k,v]) => {
+    const w = (why[k] || []).join(' ; ');
+    return `<span class="pill" style="margin:2px;color:${v==='legal'?'var(--ok)':v==='not'?'var(--bad)':'var(--muted)'}"${w ? ` title="${esc(w)}"` : ''}>${LEGAL_FMTS.find(x=>x[0]===k)[1]} : ${v==='legal'?'✔':v==='not'?'✘':'?'}</span>`;
+  }).join('');
   return `<h4>Sideboard <span class="hint">${fmtQty(tot)} cartes</span></h4>
     ${ctx.side.map(([n,q]) => dvLineHTML(ctx, n, q, 'side')).join('')}
     <div class="dv-legal"><h4>Légalité du deck</h4><div>${legal}</div></div>
