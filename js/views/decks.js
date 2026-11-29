@@ -610,8 +610,8 @@ function dvSideHTML(ctx){
     const w = (why[k] || []).join(' ; ');
     return `<span class="pill" style="margin:2px;color:${v==='legal'?'var(--ok)':v==='not'?'var(--bad)':'var(--muted)'}"${w ? ` title="${esc(w)}"` : ''}>${LEGAL_FMTS.find(x=>x[0]===k)[1]} : ${v==='legal'?'✔':v==='not'?'✘':'?'}</span>`;
   }).join('');
-  return `<h4>Sideboard <span class="hint">${fmtQty(tot)} cartes</span></h4>
-    ${ctx.side.map(([n,q]) => dvLineHTML(ctx, n, q, 'side')).join('')}
+  return `<div class="dvh-group"><h4>Sideboard <span class="cnt">(${fmtQty(tot)})</span><span class="rule"></span></h4>
+    ${ctx.side.map(([n,q]) => dvLineHTML(ctx, n, q, 'side')).join('')}</div>
     <div class="dv-legal"><h4>Légalité du deck</h4><div>${legal}</div></div>
     ${hypHTML()}`;
 }
