@@ -18,6 +18,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 ### Fichiers servis en HTTP
 
 - Le middleware statique bloque les bases par **extension** : `.db`, `.sqlite`, `.sqlite3` + sidecars `-wal`/`-shm`/`-journal` (regex dans `server/middleware/staticFiles.js`). Avant 2026-11-27, seul `.db` était bloqué → `mtgtop8.sqlite` (197 Mo) et `mtg_data.db-wal` étaient servis en clair (200). Tester avec `curl -o /dev/null -w '%{http_code}' http://localhost:PORT/mtgtop8.sqlite` → attendu 404.
+- **Cache + compression des statiques** (perf 2026-11-30) : `Cache-Control` — HTML `no-cache`, `/assets/*` `immutable` 1 an (noms UUID), autres statiques 1 jour, tous avec revalidation `Last-Modified`/304 ; les ressources texte ≥ 1 Ko (html/css/js/svg/json) sont gzippées à la volée si `Accept-Encoding: gzip` (`Vary: Accept-Encoding` ; JPEG/PNG jamais). Ne pas remettre un TTL 0 sur les statiques : pénalisé par l'insight `cache-insight` de Lighthouse. Les réponses JSON (`sendJson`) étaient déjà gzippées (niveau 9 au-delà de 1 Mo, ex. `/api/prices/last` ~5 Mo → ~2,5 Mo).
 
 ### Python sqlite3 (scraper)
 
@@ -48,6 +49,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - Image d'une carte depuis son `scryfall_id` : `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` avec **1 seul caractère par dossier** (`cards.image` est NULL pour certaines lignes).
 - Dans un template literal HTML (js/views), `// ...` n'est PAS un commentaire JS : c'est du texte rendu dans le DOM — ne jamais en placer entre des balises.
 - `index.html` et `js/` doivent rester cohérents (js récent + index ancien = boot bloqué avant tout fetch ; guard dans `js/main.js`).
+- **CLS au boot (score perf Lighthouse)** : ne jamais peindre une vue « Chargement… » puis la remplacer par les données arrivées en async — layout shift massif (CLS ~0.93 → score perf ~0.75). Pattern retenu : la 1re vue attend sa 1re réponse API avant le 1er `innerHTML` (`vCollection` async + `fetchCollPage()` dans `js/views/collection.js`), et le loader pleine page n'est masqué qu'après ce 1er rendu (`await render()` dans `js/main.js`).
 - `$`/`$$` (`js/core/util.js`) sont des `querySelector` **globaux** : si un même id existe dans deux vues (ex. `#newtag` dans la vue collection ET dans la popup carte), le binding se pose sur le mauvais élément → toujours scoper au conteneur (`$('#modal #newtag')`).
 - `sfSetPrints` doit renvoyer le print **complet** (id, oracle, image_lg, scryfall_uri…) comme `sfPrints` : sinon prix (`dbPrices(cur.id)`), sparkline (`/api/price?sfid=`) et oracle de la popup carte tombent silencieusement.
 - Les `<option>` d'un `<select>` natif ne rendent pas les `<img>` → pour un choix « langue + drapeau », passer par un dropdown custom (`.langdd` dans la popup carte).

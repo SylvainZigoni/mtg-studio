@@ -19,6 +19,7 @@ let collF = {q:'', tags:[], colors:[], types:[], cmc:'', pmin:'', pmax:'', set:'
 let collSort = '', collView = 'list', collChecked = new Set();
 let collPageN = 1, collPageSize = 100;   // pagination serveur
 let collResp = null;                     // dernière réponse /api/collection {total,page,limit,pages,filteredValue,stats,rows}
+let collErr = null;                      // dernière erreur de fetchCollPage (affichée si le 1er fetch du boot échoue)
 function setCollSort(v){ collSort = v; }
 
 /* mêmes tris que la recherche avancée (cf. ADV_SORTS dans browse.js) */
@@ -42,10 +43,12 @@ function rarityDotHTML(p){
   return '';
 }
 
-function vCollection(app){
+async function vCollection(app){
   // conserve le focus si on est en train de taper dans une barre de recherche (le re-rendu recrée le DOM)
   const ae = document.activeElement;
   const refocus = ae && (ae.id === 'fq' || ae.id === 'fartist') ? { id: ae.id, pos: ae.selectionStart } : null;
+  const firstPaint = !collResp;
+  if(firstPaint) await fetchCollPage();   // boot : 1re page dispo AVANT le 1er paint du panneau (évite le layout shift CLS)
   const st = collResp && collResp.stats;
   const tagCounts = (st && st.tagCounts) || {};
   const checked = collChecked;
@@ -133,19 +136,18 @@ function vCollection(app){
       </label>
     </div>
 
-    <div id="collrows"><p class="hint">Chargement…</p></div>
+    <div id="collrows">${collResp ? (collView === 'grid' ? collGridHTML(collResp.rows) : collTableHTML(collResp.rows)) : `<p class="hint">${collErr ? '⚠ ' + esc(collErr.message) : 'Chargement…'}</p>`}</div>
     <div id="collpager"></div>
     <p class="hint" style="margin-top:10px" id="collvalue">Valeur des cartes affichées : calcul…</p>
   </div>`;
   if(refocus){ const el = app.querySelector('#' + refocus.id); if(el){ el.focus(); if(refocus.pos != null){ try{ el.setSelectionRange(refocus.pos, refocus.pos); }catch(e){} } } }
   bindShell(app);
-  loadPage(app);
+  if(collResp){ renderRows(app); fillSetSelect(app, collResp); }
+  if(!firstPaint || !collResp) loadPage(app);   // hors 1er rendu : re-fetch serveur de la page (données fraîches, comme avant)
 }
 
-/* recharge la page courante auprès du serveur puis réaffiche lignes + pager + KPIs */
-async function loadPage(app){
-  const rowsEl0 = app.querySelector('#collrows');
-  if(rowsEl0) rowsEl0.innerHTML = '<p class="hint">Chargement…</p>';
+/* fetch la page courante auprès du serveur (SANS toucher au DOM) et met à jour collResp */
+async function fetchCollPage(){
   const params = {
     page: String(collPageN), limit: String(collPageSize), sort: collSort || 'name-asc',
     q: collF.q, tags: collF.tags.join(','), set: collF.set, foil: collF.foil,
@@ -154,23 +156,35 @@ async function loadPage(app){
     artist: collF.artist, pmin: collF.pmin, pmax: collF.pmax,
   };
   let j;
-  try{ j = await collPage(params); }
-  catch(e){ const el = app.querySelector('#collrows'); if(el) el.innerHTML = `<p class="hint">⚠ ${esc(e.message)}</p>`; return; }
-  if(!app.querySelector('#collrows')) return;   // l'utilisateur a changé de vue entre-temps
-  if(j.page > j.pages && j.pages >= 1){ collPageN = j.pages; return loadPage(app); }
+  try{ j = await collPage(params); collErr = null; }
+  catch(e){ collErr = e; return null; }
+  if(j.page > j.pages && j.pages >= 1){ collPageN = j.pages; return fetchCollPage(); }
   collResp = j;
+  return j;
+}
+
+/* recharge la page courante puis réaffiche lignes + pager + KPIs */
+async function loadPage(app){
+  const rowsEl0 = app.querySelector('#collrows');
+  if(rowsEl0) rowsEl0.innerHTML = '<p class="hint">Chargement…</p>';
+  const j = await fetchCollPage();
+  if(!app.querySelector('#collrows')) return;   // l'utilisateur a changé de vue entre-temps
+  if(!j){ const el = app.querySelector('#collrows'); if(el) el.innerHTML = `<p class="hint">⚠ ${esc((collErr && collErr.message) || 'erreur')}</p>`; return; }
   renderRows(app);
-  // select des éditions possédées (depuis stats.perSet, noms via le cache sfSets)
+  fillSetSelect(app, j);
+}
+
+/* select des éditions possédées (depuis stats.perSet, noms via le cache sfSets) */
+async function fillSetSelect(app, j){
   const sel = app.querySelector('#fset');
-  if(sel){
-    let setNames = {};
-    try{ for(const s of await sfSets()) setNames[String(s.code).toUpperCase()] = s.name; }catch(e){}
-    const codes = Object.keys(j.stats.perSet || {})
-      .sort((a,b) => String(setNames[a]||a).localeCompare(String(setNames[b]||b), 'fr', {sensitivity:'base'}));
-    sel.innerHTML = `<option value="">Extension : toutes</option>` +
-      codes.map(c => `<option value="${esc(c)}" ${String(collF.set).toUpperCase()===c?'selected':''}>${esc(setNames[c] || c)}</option>`).join('');
-    sel.onchange = e => { collF.set = e.target.value; collPageN = 1; loadPage(app); };
-  }
+  if(!sel) return;
+  let setNames = {};
+  try{ for(const s of await sfSets()) setNames[String(s.code).toUpperCase()] = s.name; }catch(e){}
+  const codes = Object.keys(j.stats.perSet || {})
+    .sort((a,b) => String(setNames[a]||a).localeCompare(String(setNames[b]||b), 'fr', {sensitivity:'base'}));
+  sel.innerHTML = `<option value="">Extension : toutes</option>` +
+    codes.map(c => `<option value="${esc(c)}" ${String(collF.set).toUpperCase()===c?'selected':''}>${esc(setNames[c] || c)}</option>`).join('');
+  sel.onchange = e => { collF.set = e.target.value; collPageN = 1; loadPage(app); };
 }
 
 function renderRows(app){

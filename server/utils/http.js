@@ -17,7 +17,8 @@ export function sendJson(res, code, obj) {
   };
   const accept = String((res.req && res.req.headers['accept-encoding']) || '');
   if (body.length >= GZIP_MIN && /\bgzip\b/.test(accept)) {
-    body = zlib.gzipSync(body, { level: 6 });
+    // niveau 9 pour les gros JSON (ex. /api/prices/last ~5 Mo), 6 sinon
+    body = zlib.gzipSync(body, { level: body.length >= 1024 * 1024 ? 9 : 6 });
     headers['Content-Encoding'] = 'gzip';
   }
   headers['Content-Length'] = body.length;

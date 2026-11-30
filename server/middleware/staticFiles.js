@@ -1,9 +1,13 @@
 /* Sert les fichiers statiques de l'app depuis la racine du projet
    (équivalent SimpleHTTPRequestHandler de server.py, avec les mêmes idées :
    / -> index.html, Last-Modified + If-Modified-Since -> 304, no-cache sur le HTML).
-   Les *.db ne sont PAS servis (données personnelles). */
+   Les *.db ne sont PAS servis (données personnelles).
+   Perf : Cache-Control différencié (HTML revalidé, /assets/* immutable 1 an — noms UUID/icônes
+   qui ne changent jamais, css/js 1 jour) + compression gzip à la volée (zlib) des ressources
+   texte (html/css/js/svg/json >= 1 Ko) quand le client accepte gzip. */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { ROOT } from '../utils/paths.js';
 import { sendJson } from '../utils/http.js';
 
@@ -19,6 +23,10 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 };
+
+/* extensions texte compressibles à la volée (les JPEG/PNG ne gagnent rien au gzip) */
+const GZIP_TYPES = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const GZIP_MIN = 1024;
 
 export function staticFiles(req, res) {
   let p;
@@ -38,18 +46,36 @@ export function staticFiles(req, res) {
   }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return sendJson(res, 404, { ok: false, error: 'not found' });
+    const ext = path.extname(file).toLowerCase();
     const headers = {
-      'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': st.size,
+      'Content-Type': MIME[ext] || 'application/octet-stream',
       'Last-Modified': st.mtime.toUTCString(),
     };
-    // l'app est une page vivante : pas de cache agressif sur le HTML
-    if (p === '/' || p === '/index.html' || p.endsWith('.html')) headers['Cache-Control'] = 'no-cache';
+    // cache navigateur : le HTML reste revalidé à chaque visite (page vivante), les assets
+    // (cartes adressées par UUID scryfall_id, icônes, logo) sont immutables, le reste 1 jour
+    if (p === '/' || p === '/index.html' || ext === '.html') headers['Cache-Control'] = 'no-cache';
+    else if (p.startsWith('/assets/')) headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+    else headers['Cache-Control'] = 'public, max-age=86400';
     const ims = req.headers['if-modified-since'];
     if (ims && Math.floor(st.mtimeMs / 1000) <= Math.floor(new Date(ims).getTime() / 1000)) {
       res.writeHead(304, headers);
       return res.end();
     }
+    // compression gzip à la volée des ressources texte (document, css, js, svg, json)
+    const gzOk = GZIP_TYPES.has(ext) && st.size >= GZIP_MIN && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+    if (GZIP_TYPES.has(ext)) headers['Vary'] = 'Accept-Encoding';
+    if (gzOk) {
+      headers['Content-Encoding'] = 'gzip';
+      fs.readFile(file, (e2, buf) => {
+        if (e2) return sendJson(res, 404, { ok: false, error: 'not found' });
+        const gz = zlib.gzipSync(buf, { level: 6 });
+        res.writeHead(200, { ...headers, 'Content-Length': gz.length });
+        if (req.method === 'HEAD') return res.end();
+        res.end(gz);
+      });
+      return;
+    }
+    headers['Content-Length'] = st.size;
     res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);

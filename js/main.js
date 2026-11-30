@@ -72,7 +72,7 @@ if(window.ResizeObserver && $('#topbar')) new ResizeObserver(syncTopbarH).observ
 function render(){
   const app = $('#app');
   document.querySelectorAll('.side-link').forEach(b => b.classList.toggle('active', !b.dataset.grp && b.dataset.view === S.view));
-  (R.views[S.view] || R.views.collection)(app);
+  return (R.views[S.view] || R.views.collection)(app);   // promesse si la vue est async (await au boot)
 }
 /* ---- recherche globale (sidebar) : cartes, decks MTGTop8, archétypes, decks perso ---- */
 if($('#globsearch') && $('#gsugg')){
@@ -133,9 +133,9 @@ pullState().then(async () => {
   await Promise.all([loadLastPrices(), loadPriceDays()]);   // prix affichés = prices.db (map scryfall_id + jours historisés)
   // Decks MTGTop8 servis à la demande (/api/decks/search|deck|playable|arch|topcards) :
   // plus de chargement du dataset complet au boot -> le navigateur ne garde plus les 200k+ decks en RAM.
+  await render();   // 1er rendu APRÈS la 1re page de la vue : le panneau n'est peint qu'une fois, avec ses données (évite le layout shift CLS au boot)
   const l = document.getElementById('loader');
   if(l) l.style.display = 'none';
-  render();
 });
 // mise à jour quotidienne des prix (AllPricesToday → prices.db), 1×/jour côté serveur
 fetch('/api/price/today', {method:'POST'}).catch(() => {});
