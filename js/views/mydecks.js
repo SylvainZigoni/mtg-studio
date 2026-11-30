@@ -81,7 +81,7 @@ function openMyDeck(id){
         <div class="box"><div class="v${a.pct>=1?' ok':''}">${Math.round(a.pct*100)}%</div><div class="l">possédé</div></div>
         <div class="box"><div class="v" style="color:${a.missingQty?'var(--bad)':'var(--ok)'}">${a.missingQty||0}</div><div class="l">cartes manquantes</div></div>
       </div>`;
-    renderDeckViewer(body, { headHTML, main: m2, side: s2, need: a.need, editable: { onEdit(n, board, delta){
+    renderDeckViewer(body, { headHTML, main: m2, side: s2, need: a.need, qtyMap: a.qtyMap, editable: { onEdit(n, board, delta){
       const isSide = board === 'side';
       const it = d.list.find(c => c.name === n && !!c.side === isSide);
       if(!it) return;

@@ -65,12 +65,18 @@ async function apiPost(path, body){
 /* page filtrée/triée de la collection, métadonnées+prix joints côté serveur */
 const collPage = params => apiGet('/api/collection?' + new URLSearchParams(params).toString());
 const collStats = () => apiGet('/api/collection/stats');
-/* qté totale par nom de carte -> Map(norm -> qty) (analyse des decks, badges « possédées ») */
+/* qté totale par nom de carte -> Map(norm -> qty) (analyse des decks, badges « possédées »).
+   Paquets de 500 côté client (le serveur plafonne à 500 noms/requête) : un archétype
+   peut dépasser 600 cartes. */
 const collQtyNames = async names => {
-  const uniq = [...new Set((names || []).filter(Boolean))].slice(0, 500);
-  if(!uniq.length) return new Map();
-  const j = await apiGet('/api/collection/qty?names=' + encodeURIComponent(uniq.join('|')));
-  return new Map(Object.entries(j.qty));
+  const uniq = [...new Set((names || []).filter(Boolean))];
+  const out = new Map();
+  for(let i = 0; i < uniq.length; i += 500){
+    const chunk = uniq.slice(i, i + 500);
+    const j = await apiGet('/api/collection/qty?names=' + encodeURIComponent(chunk.join('|')));
+    for(const [k, v] of Object.entries(j.qty)) out.set(k, v);
+  }
+  return out;
 };
 /* qté par paire {name, set} -> tableau aligné (badges ×N des tuiles carte+édition) */
 const collQtyPairs = async pairs => {

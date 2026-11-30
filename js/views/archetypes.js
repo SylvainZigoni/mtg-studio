@@ -175,12 +175,13 @@ async function renderDV(app){
   if(!root || !agg || !tbl) return;
   root.innerHTML = '<p class="hint">Chargement…</p>';
   const edh = ar.fmt === 'EDH';   // Duel Commander : la section side s'appelle « Commander » et passe avant les lands
-  let headHTML, list, sideList = [], need, cardStats = null;
+  let headHTML, list, sideList = [], need, cardStats = null, qtyMap = null;
   if(ar.deck){
     const d = ar.deck;
     const { main, side } = parseLists(d[10], d[11]);
     await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
     const a = await analyzeList(main, side, true);
+    qtyMap = a.qtyMap;
     headHTML = dvHeadT8(d, a);          // titre mode deck : nom, joueur, tournoi… (comme la popup MTGTop8)
     list = main; sideList = side;       // sideboard en section dédiée de la liste (colonne droite = tableau des decks)
     need = a.need;
@@ -193,7 +194,7 @@ async function renderDV(app){
     });
     need = new Map();
     cardStats = new Map();
-    const qtyMap = await collQtyNames(agg.rows.map(r => r.n));   // pastille « possédée » via /api/collection/qty
+    qtyMap = await collQtyNames(agg.rows.map(r => r.n));   // pastille « possédée » via /api/collection/qty
     agg.rows.forEach(r => {
       const k = norm(r.n);   // nb carte total (main + side) pour la pastille collection
       need.set(k, [r.n, r.nb, Math.min(qtyMap.get(k) || 0, r.nb)]);
@@ -208,7 +209,7 @@ async function renderDV(app){
     <div class="dvh-group"><h4><span class="link" data-archback title="Retour à l’archétype (liste agrégée)">${esc(ar.arch)}</span> <span class="cnt">(${tbl.total.toLocaleString('fr-FR')} decks)</span><span class="rule"></span></h4>
     <div id="archtbl">${tableHTML()}</div>
     </div>`;
-  renderDeckViewer(root, { headHTML, main: list, side: sideList, need, cardStats, sideInList: true,
+  renderDeckViewer(root, { headHTML, main: list, side: sideList, need, cardStats, qtyMap, sideInList: true,
     sideLabel: edh ? 'Commander' : 'Sideboard', sideFirst: edh, rightHTML });
 }
 

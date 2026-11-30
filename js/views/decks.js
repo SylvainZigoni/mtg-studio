@@ -454,7 +454,7 @@ function dvGroups(list, ctx){
    de la ligne (maindeck, ou sideboard pour la section Sideboard). */
 function dvLineHTML(ctx, n, q, board){
   const k = norm(n);
-  const collQty = collection[k]?.qty || 0;
+  const collQty = (ctx.qtyMap && ctx.qtyMap.get(k)) || 0;   // qté possédée (qtyMap fournie par analyzeList via /api/collection/qty)
   const v = ctx.need.get(k) || [n, q, Math.min(collQty, q)];
   const need = v[1], own = v[2];
   let cls, lab, title;
@@ -755,7 +755,7 @@ async function showDeckData(d){
   openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><div class="dv-head">${headHTML}</div><p class="hint" style="margin-top:14px">Chargement des cartes…</p></div>`, 'xl');
   $('#mclose2').onclick = closeModal;
   await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
-  renderDeckViewer($('#dvroot'), { headHTML, main, side, need: a.need, isModal: true, sideLabel: d[1] === 'EDH' ? 'Commander' : 'Sideboard' });
+  renderDeckViewer($('#dvroot'), { headHTML, main, side, need: a.need, qtyMap: a.qtyMap, isModal: true, sideLabel: d[1] === 'EDH' ? 'Commander' : 'Sideboard' });
 }
 
 /* ============================================================

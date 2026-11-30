@@ -23,7 +23,7 @@ function analyzeLists(main, side, withSide, qtyMap){
   if(withSide) side.forEach(([n,q]) => add(n,q));
   let tot=0, own=0;
   need.forEach(v => {tot += v[1]; own += v[2];});
-  return {need, pct: tot ? own/tot : 1, missingQty: tot-own};
+  return {need, pct: tot ? own/tot : 1, missingQty: tot-own, qtyMap: qm};
 }
 
 export { parseLists, analyzeLists };

@@ -114,6 +114,10 @@ function cachedCounts(c, key, build) {
   return data;
 }
 
+/* cache des résultats agrégés de /api/decks/arch : clé = paramètres, invalidé par
+   decksVersion (la base ne change qu'au scraping) ; plafond 100 entrées */
+const archResultCache = new Map(); // cle -> { ver, data: { total, cards } }
+
 /* Filtres decks. q >= 3 caractères -> FTS5 trigram (decks_fts, LIKE insensible à la casse
    grâce au tokenizeur trigram) ; q < 3 caractères -> LIKE classique sur decks.
    card= (view=decks) : filtre exact, casse ignorée — ne garde que les decks dont
@@ -396,11 +400,20 @@ export function apiDecksArch(req, res) {
   if (dateFrom) { dateSql += ' AND e.event_date >= ?'; dateArgs.push(dateFrom); }
   if (dateTo)   { dateSql += ' AND e.event_date <= ?'; dateArgs.push(dateTo); }
   const boards = side ? "('main','side')" : "('main')";
-  const total = c.prepare('SELECT COUNT(*) n FROM decks d JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? ' + archSql + dateSql).get(fmt, ...archArgs, ...dateArgs).n;
-  const cards = c.prepare("SELECT c.card card, COUNT(DISTINCT c.did) decks, SUM(c.qty) qty, COUNT(DISTINCT CASE WHEN c.board = 'main' THEN c.did END) decksMain, SUM(CASE WHEN c.board = 'main' THEN c.qty ELSE 0 END) qtyMain, COUNT(DISTINCT CASE WHEN c.board = 'side' THEN c.did END) decksSide, SUM(CASE WHEN c.board = 'side' THEN c.qty ELSE 0 END) qtySide FROM deck_cards c JOIN decks d ON d.did = c.did JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? AND c.board IN " + boards + ' ' + archSql + dateSql + ' GROUP BY c.card ORDER BY decks DESC, qty DESC LIMIT ?')
-    .all(fmt, ...archArgs, ...dateArgs, limit)
-    .map(r => ({ card: r.card, decks: r.decks, qty: r.qty, decksMain: r.decksMain || 0, qtyMain: r.qtyMain || 0, decksSide: r.decksSide || 0, qtySide: r.qtySide || 0 }));
-  sendJson(res, 200, { ok: true, fmt, arch: arch || null, side, total, limit, dateFrom: dateFrom || null, dateTo: dateTo || null, cards });
+  // cache du résultat agrégé : la base de decks ne change qu'au scraping, invalidation
+  // par decksVersion (même mécanisme que searchCountCache)
+  const ck = ['arch', fmt, arch, side, limit, dateFrom, dateTo].join('|');
+  let payload = archResultCache.get(ck);
+  if (!payload || payload.ver !== decksVersion(c)) {
+    const total = c.prepare('SELECT COUNT(*) n FROM decks d JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? ' + archSql + dateSql).get(fmt, ...archArgs, ...dateArgs).n;
+    const cards = c.prepare("SELECT c.card card, COUNT(DISTINCT c.did) decks, SUM(c.qty) qty, COUNT(DISTINCT CASE WHEN c.board = 'main' THEN c.did END) decksMain, SUM(CASE WHEN c.board = 'main' THEN c.qty ELSE 0 END) qtyMain, COUNT(DISTINCT CASE WHEN c.board = 'side' THEN c.did END) decksSide, SUM(CASE WHEN c.board = 'side' THEN c.qty ELSE 0 END) qtySide FROM deck_cards c JOIN decks d ON d.did = c.did JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? AND c.board IN " + boards + ' ' + archSql + dateSql + ' GROUP BY c.card ORDER BY decks DESC, qty DESC LIMIT ?')
+      .all(fmt, ...archArgs, ...dateArgs, limit)
+      .map(r => ({ card: r.card, decks: r.decks, qty: r.qty, decksMain: r.decksMain || 0, qtyMain: r.qtyMain || 0, decksSide: r.decksSide || 0, qtySide: r.qtySide || 0 }));
+    payload = { ver: decksVersion(c), data: { total, cards } };
+    if (archResultCache.size > 100) archResultCache.delete(archResultCache.keys().next().value);
+    archResultCache.set(ck, payload);
+  }
+  sendJson(res, 200, { ok: true, fmt, arch: arch || null, side, total: payload.data.total, limit, dateFrom: dateFrom || null, dateTo: dateTo || null, cards: payload.data.cards });
 }
 
 export function apiDecksTopCards(req, res) {
