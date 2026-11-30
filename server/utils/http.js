@@ -17,7 +17,8 @@ export function sendJson(res, code, obj) {
   };
   const accept = String((res.req && res.req.headers['accept-encoding']) || '');
   if (body.length >= GZIP_MIN && /\bgzip\b/.test(accept)) {
-    body = zlib.gzipSync(body, { level: 6 });
+    // niveau 9 pour les gros JSON (ex. /api/prices/last ~5 Mo), 6 sinon
+    body = zlib.gzipSync(body, { level: body.length >= 1024 * 1024 ? 9 : 6 });
     headers['Content-Encoding'] = 'gzip';
   }
   headers['Content-Length'] = body.length;
@@ -25,8 +26,10 @@ export function sendJson(res, code, obj) {
   res.end(body);
 }
 
-/** Plafond du body requêté (évite un OOM sur un gros POST). */
-export const MAX_BODY = 10 * 1024 * 1024;   // 10 Mo
+/** Plafond du body requêté (évite un OOM sur un gros POST). 40 Mo : un POST /api/state
+ *  avec toute la collection fait ~12 Mo de JSON (plafond 10 Mo -> 413, toute sauvegarde
+ *  bloquée). App locale 127.0.0.1 uniquement, jamais exposée. */
+export const MAX_BODY = 40 * 1024 * 1024;   // 40 Mo
 
 /** Lit le body brut de la requête, plafond maxBytes (reject avec code '413' si dépassé). */
 export function readBody(req, maxBytes = MAX_BODY) {

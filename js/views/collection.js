@@ -1,24 +1,28 @@
-import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TYPES_LIST, langFlagHTML } from '../core/util.js';
-import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, setEntries, setTags, setMatches, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, ownedQtyMap } from '../core/model.js';
-import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
-import { cardImgTag } from '../core/cardimg.js';
-
-import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
-import { openModal, closeModal, priceRangeHTML, wirePriceRange, setPriceBounds } from '../ui.js';
-import { R, S } from '../core/registry.js';
-import { dbPrices, dbFoil } from '../core/pricedb.js';
+import { $, esc, norm, eur, CONDS, COND_LABEL, LANGS, TYPES_LIST, langFlagHTML } from '../core/util.js';
+import { tags, saveTags, setTags,
+         collPage, collQtyPairs, collAdd, collPatch, collRemove, collBulk, collImport, collExport } from '../core/model.js';
+import { sfAutocomplete, sfArtists, sfPrints, sfSetPrints, getPrintCache, sfSets } from '../core/scryfall.js';
+import { cardImgTag, cardImgCDN } from '../core/cardimg.js';
+import { openModal, closeModal, priceRangeHTML, wirePriceRange } from '../ui.js';
+import { R } from '../core/registry.js';
+import { dbFoil, loadLastPrices } from '../core/pricedb.js';
 
 /* ============================================================
-   VUE COLLECTION
+   VUE COLLECTION — 100 % pilotée par l'API (/api/collection/*) :
+   la collection n'est PAS chargée en mémoire au boot. Le serveur
+   renvoie une page filtrée/triée avec les métadonnées+prix joints
+   depuis prices.db ; les mutations sont unitaires (entry/patch/
+   remove/bulk) puis la page courante est rechargée.
    ============================================================ */
 /* état de la vue collection */
 let collF = {q:'', tags:[], colors:[], types:[], cmc:'', pmin:'', pmax:'', set:'', artist:'', reserved:false, foil:'', signed:false};
-if (typeof collF.foil === 'boolean') collF.foil = collF.foil ? '1' : '';   // migration ancienne checkbox
-let collSort = '', collView = 'list', collChecked = new Set(), collPending = false;
+let collSort = '', collView = 'list', collChecked = new Set();
+let collPageN = 1, collPageSize = 100;   // pagination serveur
+let collResp = null;                     // dernière réponse /api/collection {total,page,limit,pages,filteredValue,stats,rows}
+let collErr = null;                      // dernière erreur de fetchCollPage (affichée si le 1er fetch du boot échoue)
 function setCollSort(v){ collSort = v; }
 
-/* mêmes tris que la recherche avancée (cf. ADV_SORTS dans browse.js), adaptés aux groupes de la collection */
+/* mêmes tris que la recherche avancée (cf. ADV_SORTS dans browse.js) */
 const COLL_SORTS = [
   ['','Par défaut (nom A → Z)'],
   ['name-asc','Nom A → Z'], ['name-desc','Nom Z → A'],
@@ -39,79 +43,19 @@ function rarityDotHTML(p){
   return '';
 }
 
-function collFilterAndSort(){
-  let list = entries.slice();
-  const F = collF;
-  const q = norm(F.q);
-  const base = collSort.replace(/-(asc|desc)$/, '');
-  const dir = /-desc$/.test(collSort) ? -1 : 1;
-
-  // filtres nécessitant les métadonnées (print data) — inconnu => à charger
-  const needMeta = F.colors.length || F.types.length || F.cmc !== '' || F.pmin !== '' || F.pmax !== '' ||
-    !!F.artist.trim() || F.reserved || ['cmc','price','date','type','set','val'].includes(base);
-  const unknown = [];
-
-  list = list.filter(e => {
-    const p = entryPrintSync(e);
-    if((needMeta || q) && !p) unknown.push(e);
-    // nom recherché dans TOUTES les langues : nom anglais + noms imprimés (printed_name) des éditions connues
-    if(q && !norm(e.name).includes(q)){
-      const pr = getPrintCache()[e.norm] || [];
-      if(!pr.some(x => x.printed_name && norm(x.printed_name).includes(q))) return false;
-    }
-    if(F.tags.length && !F.tags.every(t => (e.tags||[]).includes(t))) return false;
-    if(F.set && e.set !== F.set) return false;
-    if(F.foil === '1' && !e.foil) return false;   // Foil seulement
-    if(F.foil === '0' && e.foil) return false;     // Non foil
-    if(F.signed && !e.signed) return false;
-    if(!needMeta) return true;
-    if(!p) return false;
-    if(F.colors.length && !F.colors.some(c => (p.colors||[]).includes(c))) return false;
-    if(F.types.length && !F.types.some(t => (p.type_line||'').toLowerCase().includes(t.toLowerCase()))) return false;
-    if(F.cmc !== ''){ const mv = p.mv ?? 0;
-      if(F.cmc === '7+' ? mv < 7 : mv !== +F.cmc) return false; }
-    if(F.artist && !(p.artist||'').toLowerCase().includes(F.artist.trim().toLowerCase())) return false;
-    if(F.reserved && !p.reserved) return false;
-    const pr = entryPrice(e, p);
-    if(F.pmin !== '' && (pr == null || pr < +F.pmin)) return false;
-    if(F.pmax !== '' && (pr == null || pr > +F.pmax)) return false;
-    return true;
-  });
-  const val = e => entryPrice(e, entryPrintSync(e)) ?? -1;
-  list.sort((a,b) => {
-    let r = 0;
-    switch(base){
-      case 'name': r = norm(a.name).localeCompare(norm(b.name)); break;
-      case 'type': r = (entryPrintSync(a)?.type_line || 'zzz').localeCompare(entryPrintSync(b)?.type_line || 'zzz'); break;
-      case 'cmc': r = (entryPrintSync(a)?.mv ?? 99) - (entryPrintSync(b)?.mv ?? 99); break;
-      case 'date': r = (entryPrintSync(a)?.released_at || '').localeCompare(entryPrintSync(b)?.released_at || ''); break;
-      case 'set': r = (entryPrintSync(a)?.set_name || '').localeCompare(entryPrintSync(b)?.set_name || ''); break;
-      case 'price': r = val(a) - val(b); break;
-      case 'val': r = val(a) * a.qty - val(b) * b.qty; break;
-    }
-    return r * dir || norm(a.name).localeCompare(norm(b.name));
-  });
-  return {list, unknown, needMeta};
-}
-
-
-function vCollection(app){
+async function vCollection(app){
   // conserve le focus si on est en train de taper dans une barre de recherche (le re-rendu recrée le DOM)
   const ae = document.activeElement;
   const refocus = ae && (ae.id === 'fq' || ae.id === 'fartist') ? { id: ae.id, pos: ae.selectionStart } : null;
-  const {list, unknown, needMeta} = collFilterAndSort();
-  // stats globales de la collection (hors filtres) : exemplaires, cartes différentes, valeur totale
-  const gQty = entries.reduce((a,e) => a + e.qty, 0);
-  const gDiff = new Set(entries.map(e => e.norm)).size;
-  const gVal = entries.reduce((a,e) => { const pr = entryPrice(e, entryPrintSync(e)); return a + (pr!=null ? pr*e.qty : 0); }, 0);
-  const checked = list.filter(e => collChecked.has(e.id));
-  const tagCounts = {};
-  entries.forEach(e => (e.tags||[]).forEach(t => tagCounts[t] = (tagCounts[t]||0) + e.qty));
-
+  const firstPaint = !collResp;
+  if(firstPaint) await fetchCollPage();   // boot : 1re page dispo AVANT le 1er paint du panneau (évite le layout shift CLS)
+  const st = collResp && collResp.stats;
+  const tagCounts = (st && st.tagCounts) || {};
+  const checked = collChecked;
   app.innerHTML = `
   <div class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:6px">
-      <h3>Ma collection — ${gQty} exemplaires · ${gDiff} cartes différentes · ${eur(gVal)}${list.length!==entries.length?` · ${list.length}/${entries.length} groupes affichés`:''}</h3>
+      <h3 id="collhead">${st ? `Ma collection — ${st.qty} exemplaires · ${st.distinct} cartes différentes · ${eur(st.value)}${collResp.total!==st.entries?` · ${collResp.total}/${st.entries} groupes affichés`:''}` : 'Ma collection — chargement…'}</h3>
       <div class="row">
         <button class="btn ghost" id="viewbtn">${collView==='list'?'▦ Vue vignettes':'☰ Vue liste'}</button>
         <button class="btn ghost" id="expbtn">Exporter</button>
@@ -142,14 +86,14 @@ function vCollection(app){
         ${[0,1,2,3,4,5,6,'7+'].map(v => `<option value="${v}" ${String(collF.cmc)===String(v)?'selected':''}>CMC ${v}${v==='7+'?'+':''}</option>`).join('')}
       </select>
       ${priceRangeHTML()}
-      <select id="fset"><option value="">Extension : toutes</option>${collF.set?`<option value="${esc(collF.set)}" selected>${esc(collF.set.toUpperCase())}</option>`:''}</select>
+      <select id="fset"><option value="">Extension : toutes</option></select>
       <select id="fsort" title="Trier la collection">
         ${COLL_SORTS.map(([v,l]) => `<option value="${v}" ${collSort===v?'selected':''}>Tri : ${l}</option>`).join('')}
       </select>
       <label class="row" style="gap:6px" title="Ne garder que les cartes de la Reserved List">
         <input type="checkbox" id="freserved" ${collF.reserved?'checked':''}> Reserved List
       </label>
-            <select id="ffoil" title="Finition foil">
+      <select id="ffoil" title="Finition foil">
         <option value="0" ${collF.foil==='0'?'selected':''}>Non foil</option>
         <option value="1" ${collF.foil==='1'?'selected':''}>Foil seulement</option>
         <option value="" ${collF.foil===''?'selected':''}>Foil et non foil</option>
@@ -161,13 +105,13 @@ function vCollection(app){
     </div>
 
     <div class="row" style="margin:8px 0">
-      <span class="binderchip ${collF.tags.length?'':'active'}" data-t="__all">Tous (${entries.reduce((a,e)=>a+e.qty,0)})</span>
+      <span class="binderchip ${collF.tags.length?'':'active'}" data-t="__all">Tous${st?` (${st.qty})`:''}</span>
       ${tags.map(t => `<span class="binderchip ${collF.tags.includes(t)?'active':''}" data-t="${esc(t)}" title="Filtrer">${esc(t)} (${tagCounts[t]||0}) <span class="x" data-deltag="${esc(t)}" title="Supprimer ce tag partout">✕</span></span>`).join('')}
       <button class="btn ghost" id="newtag" style="padding:4px 10px">+ tag</button>
     </div>
 
-    ${checked.length ? `<div class="bulkbar">
-      <b>${checked.length} sélectionné(s)</b>
+    ${checked.size ? `<div class="bulkbar">
+      <b id="bulkcount">${checked.size} sélectionné(s)</b>
       <button class="btn ghost" id="selall">Tout (dé)sélectionner</button>
       <button class="btn ghost" id="selnone">Aucun</button>
       <select id="bulktags">${tags.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
@@ -175,7 +119,7 @@ function vCollection(app){
       <button class="btn ghost" id="bulkdel">− tag</button>
       <button class="btn ghost" id="bulkedit">✏ Modifier</button>
       <button class="btn danger" id="bulkrm">Supprimer de la collection</button>
-      ${checked.length === 1 ? (() => { const e = checked[0]; return `
+      ${checked.size === 1 && collResp && collResp.rows.length ? (() => { const e = collResp.rows.find(r => r.id === [...checked][0]); return e ? `
       <span class="hint">·</span>
       <select id="eb-set" title="Édition"></select>
       <select id="eb-lang" title="Langue"></select>
@@ -183,40 +127,127 @@ function vCollection(app){
       <label class="row" style="gap:4px" title="Foil"><input type="checkbox" id="eb-foil" ${e.foil?'checked':''}> Foil</label>
       <label class="row" style="gap:4px" title="Signée"><input type="checkbox" id="eb-signed" ${e.signed?'checked':''}> Signée</label>
       <select id="eb-tags" multiple size="3" style="min-width:130px" title="Tags">${tags.map(t=>`<option ${((e.tags||[]).includes(t))?'selected':''}>${esc(t)}</option>`).join('')}</select>
-      <button class="btn" id="eb-save" title="Enregistrer les modifications sur cette carte">💾 Enregistrer</button>`; })() : ''}
+      <button class="btn" id="eb-save" title="Enregistrer les modifications sur cette carte">💾 Enregistrer</button>` : ''; })() : ''}
     </div>` : ''}
 
     <div class="row" style="margin:6px 0">
-      <label class="row" style="gap:6px;cursor:pointer" title="Cocher toutes les cartes affichées">
-        <input type="checkbox" id="selallchk" ${list.length && checked.length===list.length ? 'checked' : ''}> Sélectionner tout (${list.length} affiché${list.length>1?'s':''})
+      <label class="row" style="gap:6px;cursor:pointer" title="Cocher toutes les cartes affichées (page courante)">
+        <input type="checkbox" id="selallchk"> <span id="selalllab">Sélectionner tout</span>
       </label>
     </div>
 
-    ${unknown.length ? `<p class="hint" id="metawait">Chargement des métadonnées des cartes (${unknown.length})…</p>` : ''}
-    ${collView === 'grid' ? collGridHTML(list) : collTableHTML(list)}
-
+    <div id="collrows">${collResp ? (collView === 'grid' ? collGridHTML(collResp.rows) : collTableHTML(collResp.rows)) : `<p class="hint">${collErr ? '⚠ ' + esc(collErr.message) : 'Chargement…'}</p>`}</div>
+    <div id="collpager"></div>
     <p class="hint" style="margin-top:10px" id="collvalue">Valeur des cartes affichées : calcul…</p>
   </div>`;
   if(refocus){ const el = app.querySelector('#' + refocus.id); if(el){ el.focus(); if(refocus.pos != null){ try{ el.setSelectionRange(refocus.pos, refocus.pos); }catch(e){} } } }
-  bindCollection(app, {list, unknown, needMeta, checked});
-  hydrateColl(list, app, unknown);
+  bindShell(app);
+  if(collResp){ renderRows(app); fillSetSelect(app, collResp); }
+  if(!firstPaint || !collResp) loadPage(app);   // hors 1er rendu : re-fetch serveur de la page (données fraîches, comme avant)
 }
 
-function collTableHTML(list){
-  if(!list.length) return `<p class="hint">Aucune carte ne correspond aux filtres. Collection vide ? Ajoutez des cartes depuis une tuile (recherche avancée, extensions…).</p>`;
+/* fetch la page courante auprès du serveur (SANS toucher au DOM) et met à jour collResp */
+async function fetchCollPage(){
+  const params = {
+    page: String(collPageN), limit: String(collPageSize), sort: collSort || 'name-asc',
+    q: collF.q, tags: collF.tags.join(','), set: collF.set, foil: collF.foil,
+    signed: collF.signed ? '1' : '', reserved: collF.reserved ? '1' : '',
+    colors: collF.colors.join(','), types: collF.types.join(','), cmc: collF.cmc,
+    artist: collF.artist, pmin: collF.pmin, pmax: collF.pmax,
+  };
+  let j;
+  try{ j = await collPage(params); collErr = null; }
+  catch(e){ collErr = e; return null; }
+  if(j.page > j.pages && j.pages >= 1){ collPageN = j.pages; return fetchCollPage(); }
+  collResp = j;
+  return j;
+}
+
+/* recharge la page courante puis réaffiche lignes + pager + KPIs */
+async function loadPage(app){
+  const rowsEl0 = app.querySelector('#collrows');
+  if(rowsEl0) rowsEl0.innerHTML = '<p class="hint">Chargement…</p>';
+  const j = await fetchCollPage();
+  if(!app.querySelector('#collrows')) return;   // l'utilisateur a changé de vue entre-temps
+  if(!j){ const el = app.querySelector('#collrows'); if(el) el.innerHTML = `<p class="hint">⚠ ${esc((collErr && collErr.message) || 'erreur')}</p>`; return; }
+  renderRows(app);
+  fillSetSelect(app, j);
+}
+
+/* select des éditions possédées (depuis stats.perSet, noms via le cache sfSets) */
+async function fillSetSelect(app, j){
+  const sel = app.querySelector('#fset');
+  if(!sel) return;
+  let setNames = {};
+  try{ for(const s of await sfSets()) setNames[String(s.code).toUpperCase()] = s.name; }catch(e){}
+  const codes = Object.keys(j.stats.perSet || {})
+    .sort((a,b) => String(setNames[a]||a).localeCompare(String(setNames[b]||b), 'fr', {sensitivity:'base'}));
+  sel.innerHTML = `<option value="">Extension : toutes</option>` +
+    codes.map(c => `<option value="${esc(c)}" ${String(collF.set).toUpperCase()===c?'selected':''}>${esc(setNames[c] || c)}</option>`).join('');
+  sel.onchange = e => { collF.set = e.target.value; collPageN = 1; loadPage(app); };
+}
+
+/* vignettes de la collection : lazy MANUEL (IntersectionObserver, rootMargin étroit) —
+   le loading="lazy" natif charge ~3 000 px d'avance, ce qui alourdit le Speed Index au boot */
+const thumbIO = ('IntersectionObserver' in window) ? new IntersectionObserver(es => {
+  for(const en of es){
+    if(!en.isIntersecting) continue;
+    const im = en.target;
+    if(im.dataset.src){ im.src = im.dataset.src; delete im.dataset.src; }
+    thumbIO.unobserve(im);
+  }
+}, { rootMargin: '160px' }) : null;
+function armLazyThumbs(box){
+  if(!thumbIO || !box) return;
+  box.querySelectorAll('img[data-cardimg]').forEach(im => {
+    if(im.getAttribute('src') && !im.dataset.src){ im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); thumbIO.observe(im); }
+  });
+}
+
+function renderRows(app){
+  const j = collResp; if(!j) return;
+  const rows = j.rows;
+  const head = app.querySelector('#collhead');
+  if(head) head.innerHTML = `Ma collection — ${j.stats.qty} exemplaires · ${j.stats.distinct} cartes différentes · ${eur(j.stats.value)}${j.total!==j.stats.entries?` · ${j.total}/${j.stats.entries} groupes affichés`:''}`;
+  const rowsEl = app.querySelector('#collrows');
+  if(rowsEl){ rowsEl.innerHTML = collView === 'grid' ? collGridHTML(rows) : collTableHTML(rows); armLazyThumbs(rowsEl); }
+  const pg = app.querySelector('#collpager');
+  if(pg) pg.innerHTML = j.pages > 1 ? `<div class="row" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <span class="hint">Page ${j.page}/${j.pages} — ${j.total} groupe(s) filtré(s)</span>
+    <div class="row" style="gap:6px">
+      <button class="btn ghost" id="pgprev" ${j.page<=1?'disabled':''}>‹ Précédente</button>
+      <button class="btn ghost" id="pgnext" ${j.page>=j.pages?'disabled':''}>Suivante ›</button>
+      <select id="pgsize" title="Groupes par page">${[50,100,200,500].map(n=>`<option value="${n}" ${collPageSize===n?'selected':''}>${n} / page</option>`).join('')}</select>
+    </div></div>` : '';
+  const lab = app.querySelector('#selalllab');
+  if(lab) lab.textContent = `Sélectionner tout (${rows.length} affiché${rows.length>1?'s':''})`;
+  const cv = app.querySelector('#collvalue');
+  if(cv) cv.textContent = `Valeur des groupes filtrés : ${eur(j.filteredValue)} — page ${j.page}/${j.pages} (${rows.length} lignes)`;
+  // bornes de la jauge de prix élargies aux prix de la page (jamais resserrées)
+  let pmn = null, pmx = null;
+  for(const e of rows){ if(e.price != null){ if(pmn==null || e.price<pmn) pmn=e.price; if(pmx==null || e.price>pmx) pmx=e.price; } }
+  wirePriceRange(app, collF, () => { collPageN = 1; loadPage(app); }, (pmx != null && pmx > 0) ? [pmn || 0, pmx] : null);
+  const pgprev = app.querySelector('#pgprev'), pgnext = app.querySelector('#pgnext'), pgsize = app.querySelector('#pgsize');
+  if(pgprev) pgprev.onclick = () => { if(j.page > 1){ collPageN = j.page - 1; loadPage(app); } };
+  if(pgnext) pgnext.onclick = () => { collPageN = j.page + 1; loadPage(app); };
+  if(pgsize) pgsize.onchange = e => { collPageSize = +e.target.value || 100; collPageN = 1; loadPage(app); };
+  bindRows(app, rows);
+}
+
+function collTableHTML(rows){
+  if(!rows.length) return `<p class="hint">Aucune carte ne correspond aux filtres. Collection vide ? Ajoutez des cartes depuis une tuile (recherche avancée, extensions…).</p>`;
   return `<table class="coll-list"><thead><tr>
     <th style="width:3%"></th><th style="width:8%"></th><th style="width:18%">Carte</th><th style="width:12%">Édition</th>
     <th style="width:12%">Qté</th><th style="width:12%">Prix</th><th style="width:16%">Valeur</th><th style="width:15%">Tags</th><th style="width:4%"></th>
   </tr></thead><tbody id="collbody">
-  ${list.map(e => {
-    const p = entryPrintSync(e);
-    const pr = p ? entryPrice(e, p) : null;
-    const rdot = rarityDotHTML(p);
+  ${rows.map(e => {
+    const pr = e.price;   // prix de la finition possédée, calculé côté serveur (prices.db)
+    const rdot = rarityDotHTML(e);
     return `<tr class="entryrow" data-id="${esc(e.id)}">
       <td><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></td>
-      <td>${p?.id ? cardImgTag(p.id, 'normal', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}"`) : '<span class="hint">…</span>'}</td>
-      <td><div class="cellname">${rdot}<span class="link cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${esc(e.name)}</span></div><div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${p?.reserved?'<span class="rl-badge" title="Reserved List">RL</span>':''}</div></td>
-      <td class="hint">${p ? `${esc(p.set_name||'')} <b>(${p.set?.toUpperCase()})</b> <span class="pill">${p.released_at?.slice(0,4)||''}</span>` : '…'}</td>
+      <td>${e.sfid ? cardImgTag(e.sfid, 'small', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${cardImgCDN(e.sfid, 'large')}" loading="lazy"`) : '<span class="hint">…</span>'}</td>
+      <td><div class="cellname">${rdot}<span class="link cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${esc(e.name)}</span></div><div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${e.reserved?'<span class="rl-badge" title="Reserved List">RL</span>':''}</div></td>
+      <td class="hint">${e.set ? `${esc(String(e.set).toUpperCase())} <span class="pill">${(e.released_at||'').slice(0,4)||''}</span>` : '…'}</td>
       <td><div class="qty-ctl"><button data-a="dec">−</button><b>${e.qty}</b><button data-a="inc">+</button></div></td>
       <td class="p">${pr!=null?eur(pr):'…'}</td>
       <td class="p" style="font-weight:600">${pr!=null?eur(pr*e.qty):'…'}</td>
@@ -226,20 +257,19 @@ function collTableHTML(list){
     </tr>`;}).join('')}
   </tbody></table>`;
 }
-function collGridHTML(list){
-  if(!list.length) return `<p class="hint">Aucune carte ne correspond aux filtres.</p>`;
-  return `<div class="collgrid">${list.map(e => {
-    const p = entryPrintSync(e);
-    const rdot = rarityDotHTML(p);
-    const pr = p ? entryPrice(e, p) : null;
+function collGridHTML(rows){
+  if(!rows.length) return `<p class="hint">Aucune carte ne correspond aux filtres.</p>`;
+  return `<div class="collgrid">${rows.map(e => {
+    const pr = e.price;
+    const rdot = rarityDotHTML(e);
     return `<div class="colltile" data-id="${esc(e.id)}">
       <span class="qtyb">×${e.qty}${e.foil?' ✦':''}</span>
       <label class="chkb"><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></label>
-      ${p?.id ? cardImgTag(p.id, 'normal', 'gridthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}" loading="lazy"`) : '<div style="padding:20px" class="hint">chargement…</div>'}
+      ${e.sfid ? cardImgTag(e.sfid, 'normal', 'gridthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${cardImgCDN(e.sfid, 'large')}" loading="lazy"`) : '<div style="padding:20px" class="hint">chargement…</div>'}
       <div class="info">
         <div class="name cinfo" title="${esc(e.name)}" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${rdot}${esc(e.name)}</div>
-        <div class="setline">${p ? `${esc(p.set_name||'')} <b>(${p.set?.toUpperCase()})</b> ${p.released_at?.slice(0,4)||''}` : '…'}</div>
-        <div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${p?.reserved?'<span class="rl-badge">RL</span>':''}</div>
+        <div class="setline">${e.set ? `${esc(String(e.set).toUpperCase())} ${(e.released_at||'').slice(0,4)}` : '…'}</div>
+        <div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${e.reserved?'<span class="rl-badge">RL</span>':''}</div>
         <div class="pricerow">${pr!=null?`PU : <b>${eur(pr)}</b>`:'…'}</div>
         <div class="pricerow">${pr!=null?`∑ : <b>${eur(pr*e.qty)}</b>`:'…'}</div>
         <div class="tilerow">
@@ -251,26 +281,56 @@ function collGridHTML(list){
     </div>`;}).join('')}</div>`;
 }
 
-/* hydratation progressive : prints manquants + prix + valeur affichée */
-async function hydrateColl(list, app, extra){
-  const todo = list.concat(extra || []).filter(e => !getPrintCache()[e.norm]);
-  for(const e of todo){ try{ await sfPrints(e.name); }catch(err){} }
-  if(todo.length){ if(S.view === 'collection') vCollection(app); return; }
-  let sum = 0, known = 0;
-  list.forEach(e => { const p = entryPrintSync(e); const pr = p ? entryPrice(e,p) : null; if(pr!=null){ sum += pr * e.qty; known++; } });
-  const el = document.getElementById('collvalue');
-  if(el) el.textContent = `Valeur des cartes affichées : ${eur(sum)}${known < list.length ? ` (${list.length - known} carte(s) sans prix connu)` : ''}`;
+/* bindings des lignes de la page courante (re-posés à chaque renderRows) */
+function bindRows(app, rows){
+  const box = app.querySelector('#collrows'); if(!box) return;
+  box.querySelectorAll('.rowchk').forEach(cb => cb.onchange = () => {
+    const id = cb.closest('[data-id]').dataset.id;
+    cb.checked ? collChecked.add(id) : collChecked.delete(id);
+    const lbl = app.querySelector('#bulkcount');
+    if(!lbl || collChecked.size === 0) vCollection(app);
+    else lbl.textContent = `${collChecked.size} sélectionné(s)`;
+  });
+  box.querySelectorAll('.qty-ctl button').forEach(b => b.onclick = async () => {
+    const host = b.closest('[data-id]'); const row = rows.find(x => x.id === host.dataset.id); if(!row) return;
+    const q = b.dataset.a === 'inc' ? row.qty + 1 : row.qty - 1;   // qty <= 0 -> suppression côté serveur
+    try{ await collPatch(row.id, { qty: q }); }catch(e){ alert(e.message); return; }
+    collChecked.delete(row.id);
+    refreshTileOwned(row.name, row.set);
+    loadPage(app);
+  });
+  box.querySelectorAll('.trash').forEach(tr => tr.onclick = async () => {
+    const row = rows.find(x => x.id === tr.closest('[data-id]').dataset.id); if(!row) return;
+    if(!confirm(`Retirer les ${row.qty} × ${row.name} de la collection ?`)) return;
+    try{ await collRemove([row.id]); }catch(e){ alert(e.message); return; }
+    collChecked.delete(row.id);
+    refreshTileOwned(row.name, row.set);
+    loadPage(app);
+  });
+  box.querySelectorAll('[data-xtag]').forEach(x => x.onclick = async () => {
+    const row = rows.find(en => en.id === x.dataset.xid); if(!row) return;
+    try{ await collPatch(row.id, { tags: (row.tags||[]).filter(t => t !== x.dataset.xtag) }); }catch(e){ alert(e.message); return; }
+    loadPage(app);
+  });
+  box.querySelectorAll('[data-addtagid]').forEach(bt => bt.onclick = () => {
+    const row = rows.find(en => en.id === bt.dataset.addtagid); if(row) promptTagsFor(row, app);
+  });
+  box.querySelectorAll('.cinfo').forEach(el => el.onclick = () =>
+    R.showCardInfo(el.dataset.name, undefined, el.dataset.set ? {set: el.dataset.set, cn: el.dataset.cn} : null));
+  box.querySelectorAll('.editic[data-edite]').forEach(el => el.onclick = () => {
+    const row = rows.find(x => x.id === el.dataset.edite); if(row) openEntryEditor(row, app);
+  });
 }
 
-function bindCollection(app, ctx){
-  app.querySelector('#viewbtn').onclick = () => { collView = collView==='list'?'grid':'list'; vCollection(app); };
+/* bindings du shell (filtres, chips, barre de sélection, export/import) — posés une fois par vCollection */
+function bindShell(app){
+  app.querySelector('#viewbtn').onclick = () => { collView = collView==='list'?'grid':'list'; app.querySelector('#viewbtn').textContent = collView==='list'?'▦ Vue vignettes':'☰ Vue liste'; renderRows(app); };
 
-  // ---- filtres ----
-  const upd = () => { collChecked = new Set(); vCollection(app); };
+  const reload = () => { collPageN = 1; loadPage(app); };
   const fq = app.querySelector('#fq');
   const fsugg = app.querySelector('#fqsugg');
   let fitems = [];
-  const applyQ = () => { collF.q = fq.value; collChecked = new Set(); vCollection(app); };
+  const applyQ = () => { collF.q = fq.value; reload(); };
   fq.oninput = () => {
     clearTimeout(fq._t); clearTimeout(fq._s);
     const v = fq.value.trim();
@@ -289,7 +349,6 @@ function bindCollection(app, ctx){
   };
   fq.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); fsugg.style.display='none'; applyQ(); } };
   fq.addEventListener('blur', () => setTimeout(() => fsugg.style.display='none', 150));
-  // filtre artiste (autocomplétion catalogue Scryfall + application à la saisie)
   const ainp = app.querySelector('#fartist'), asugg = app.querySelector('#fartistsugg');
   ainp.oninput = () => {
     collF.artist = ainp.value;
@@ -303,45 +362,30 @@ function bindCollection(app, ctx){
         asugg.innerHTML = hits.map((a,i)=>`<div data-i="${i}">🎨 ${esc(a)}</div>`).join('');
         asugg.style.display='block';
         asugg.querySelectorAll('div').forEach(el => el.onmousedown = ev => {
-          ev.preventDefault(); ainp.value = hits[el.dataset.i]; collF.artist = ainp.value; asugg.style.display='none'; upd();
+          ev.preventDefault(); ainp.value = hits[el.dataset.i]; collF.artist = ainp.value; asugg.style.display='none'; reload();
         });
       }, 250);
     } else asugg.style.display='none';
-    ainp._t = setTimeout(upd, 400);
+    ainp._t = setTimeout(reload, 400);
   };
-  ainp.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); asugg.style.display='none'; upd(); } };
+  ainp.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); asugg.style.display='none'; reload(); } };
   ainp.addEventListener('blur', () => setTimeout(() => asugg.style.display='none', 150));
   app.querySelectorAll('#fpick-colors span').forEach(s => s.onclick = () => {
     s.classList.toggle('on');
-    collF.colors = [...app.querySelectorAll('#fpick-colors span.on')].map(x => x.dataset.c); collChecked=new Set(); vCollection(app);
+    collF.colors = [...app.querySelectorAll('#fpick-colors span.on')].map(x => x.dataset.c); reload();
   });
   const ms = app.querySelector('#fpick-types');
   ms.querySelector('button').onclick = e => { e.stopPropagation(); ms.classList.toggle('open'); };
   ms.querySelectorAll('.opts input').forEach(cb => cb.onchange = () => {
-    collF.types = [...ms.querySelectorAll('.opts input:checked')].map(x=>x.value); upd();
+    collF.types = [...ms.querySelectorAll('.opts input:checked')].map(x=>x.value); reload();
   });
   document.body.addEventListener('click', ev => { if(!ms.contains(ev.target)) ms.classList.remove('open'); });
-  app.querySelector('#fcmc').onchange = e => { collF.cmc = e.target.value; upd(); };
-  // bornes de la liste filtrée : élargissent la jauge si le cache de bornes est froid, sans jamais la resserrer
-  let pmn = null, pmx = null;
-  for(const e of ctx.list){ const p = entryPrintSync(e); const pr = p ? entryPrice(e, p) : null;
-    if(pr != null){ if(pmn==null || pr<pmn) pmn=pr; if(pmx==null || pr>pmx) pmx=pr; } }
-  wirePriceRange(app, collF, upd, (pmx != null && pmx > 0) ? [pmn || 0, pmx] : null);
-  { const sel = app.querySelector('#fset');   // uniquement les extensions possédées dans la collection
-    const owned = [...new Set(entries.map(e => e.set).filter(Boolean))];
-    const nameOf = code => { const en = entries.find(x => x.set === code);
-      const pr = en ? (getPrintCache()[en.norm]||[]).find(x => x.set === code) : null;
-      return (pr && pr.set_name) || code.toUpperCase(); };
-    const sorted = owned.map(code => ({code, name:nameOf(code)})).sort((a,b) => a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
-    sel.innerHTML = `<option value="">Extension : toutes</option>` +
-      sorted.map(s => `<option value="${s.code}" ${collF.set===s.code?'selected':''}>${esc(s.name)}</option>`).join('');
-  }
-  app.querySelector('#fset').onchange = e => { collF.set = e.target.value; upd(); };
-  app.querySelector('#fsort').onchange = e => { collSort = e.target.value; vCollection(app); };
-  app.querySelector('#freserved').onchange = e => { collF.reserved = e.target.checked; upd(); };
-  app.querySelector('#ffoil').onchange = e => { collF.foil = e.target.value; upd(); };
-  app.querySelector('#fsigned').onchange = e => { collF.signed = e.target.checked; upd(); };
-  app.querySelector('#freset').onclick = () => { collF = {q:'', tags:[], colors:[], types:[], cmc:'', pmin:'', pmax:'', set:'', artist:'', reserved:false, foil:'', signed:false}; upd(); };
+  app.querySelector('#fcmc').onchange = e => { collF.cmc = e.target.value; reload(); };
+  app.querySelector('#fsort').onchange = e => { collSort = e.target.value; collPageN = 1; loadPage(app); };
+  app.querySelector('#freserved').onchange = e => { collF.reserved = e.target.checked; reload(); };
+  app.querySelector('#ffoil').onchange = e => { collF.foil = e.target.value; reload(); };
+  app.querySelector('#fsigned').onchange = e => { collF.signed = e.target.checked; reload(); };
+  app.querySelector('#freset').onclick = () => { collF = {q:'', tags:[], colors:[], types:[], cmc:'', pmin:'', pmax:'', set:'', artist:'', reserved:false, foil:'', signed:false}; vCollection(app); };
 
   // ---- chips de tags ----
   app.querySelectorAll('.binderchip[data-t]').forEach(ch => ch.onclick = e => {
@@ -349,90 +393,69 @@ function bindCollection(app, ctx){
     const t = ch.dataset.t;
     if(t === '__all') collF.tags = [];
     else collF.tags = collF.tags.includes(t) ? collF.tags.filter(x=>x!==t) : [...collF.tags, t];
-    collChecked = new Set(); vCollection(app);
+    reload();
   });
-  app.querySelectorAll('[data-deltag]').forEach(x => x.onclick = e => {
+  app.querySelectorAll('[data-deltag]').forEach(x => x.onclick = async e => {
     e.stopPropagation();
     const t = x.dataset.deltag;
     if(!confirm(`Supprimer le tag « ${t} » de toutes les cartes ?`)) return;
-    setTags(tags.filter(y => y !== t));
-    entries.forEach(en => en.tags = (en.tags||[]).filter(y => y !== t));
-    saveTags(); saveColl(); collF.tags = collF.tags.filter(y=>y!==t); vCollection(app);
+    try{ await collBulk({ tag: t }, { delTag: t }); }catch(err){ alert(err.message); return; }
+    setTags(tags.filter(y => y !== t)); saveTags();
+    collF.tags = collF.tags.filter(y=>y!==t); vCollection(app);
   });
   app.querySelector('#newtag').onclick = () => {
     const n = prompt('Nom du tag ? (ex: a vendre, staple commander)'); if(!n) return;
     setTags([...new Set([...tags, n.trim()])]); saveTags(); vCollection(app);
   };
 
-  // ---- actions ligne : quantités, tags, suppression ----
-  app.querySelectorAll('.qty-ctl button').forEach(b => b.onclick = () => {
-    const host = b.closest('[data-id]'); const e = entries.find(x=>x.id===host.dataset.id); if(!e) return;
-    if(b.dataset.a==='inc') e.qty++;
-    else { e.qty--; if(e.qty<=0){ setEntries(entries.filter(x=>x.id!==e.id)); collChecked.delete(e.id); } }
-    saveColl(); vCollection(app);
-  });
-  app.querySelectorAll('.trash').forEach(tr => tr.onclick = () => {
-    const e = entries.find(x=>x.id===tr.closest('[data-id]').dataset.id); if(!e) return;
-    if(!confirm(`Retirer les ${e.qty} × ${e.name} de la collection ?`)) return;
-    setEntries(entries.filter(x=>x.id!==e.id)); collChecked.delete(e.id); saveColl(); vCollection(app);
-  });
-  app.querySelectorAll('[data-xtag]').forEach(x => x.onclick = () => {
-    const e = entries.find(en=>en.id===x.dataset.xid); if(!e) return;
-    e.tags = (e.tags||[]).filter(t => t !== x.dataset.xtag); saveColl(); vCollection(app);
-  });
-  app.querySelectorAll('[data-addtagid]').forEach(bt => bt.onclick = () => {
-    const e = entries.find(en=>en.id===bt.dataset.addtagid); if(!e) return;
-    promptTagsFor(e);
-  });
-  app.querySelectorAll('.cinfo').forEach(el => el.onclick = () =>
-    R.showCardInfo(el.dataset.name, undefined, el.dataset.set ? {set: el.dataset.set, cn: el.dataset.cn} : null));
-  app.querySelectorAll('.editic[data-edite]').forEach(el => el.onclick = () => {
-    const e = entries.find(x=>x.id===el.dataset.edite); if(e) openEntryEditor(e);
-  });
-
-  // ---- checkboxes & actions en masse ----
-  app.querySelectorAll('.rowchk').forEach(cb => cb.onchange = () => {
-    const id = cb.closest('[data-id]').dataset.id;
-    cb.checked ? collChecked.add(id) : collChecked.delete(id);
-    const lbl = app.querySelector('.bulkbar b');
-    if(!lbl || collChecked.size === 0) vCollection(app);
-    else lbl.textContent = `${collChecked.size} sélectionné(s)`;
-  });
+  // ---- sélection (page courante) & actions en masse ----
   const selallchk = app.querySelector('#selallchk');
   if(selallchk) selallchk.onchange = () => {
-    if(selallchk.checked) ctx.list.forEach(e => collChecked.add(e.id));
-    else ctx.list.forEach(e => collChecked.delete(e.id));
+    const rows = (collResp && collResp.rows) || [];
+    if(selallchk.checked) rows.forEach(e => collChecked.add(e.id));
+    else rows.forEach(e => collChecked.delete(e.id));
     vCollection(app);
   };
   const selall = app.querySelector('#selall');
   if(selall) selall.onclick = () => {
-    const allSel = ctx.list.length > 0 && ctx.list.every(e => collChecked.has(e.id));
-    ctx.list.forEach(e => allSel ? collChecked.delete(e.id) : collChecked.add(e.id));
+    const rows = (collResp && collResp.rows) || [];
+    const allSel = rows.length > 0 && rows.every(e => collChecked.has(e.id));
+    rows.forEach(e => allSel ? collChecked.delete(e.id) : collChecked.add(e.id));
     vCollection(app);
   };
   const selnone = app.querySelector('#selnone');
   if(selnone) selnone.onclick = () => { collChecked = new Set(); vCollection(app); };
   const bulkAdd = app.querySelector('#bulkadd');
-  if(bulkAdd) bulkAdd.onclick = () => {
+  if(bulkAdd) bulkAdd.onclick = async () => {
     const t = app.querySelector('#bulktags').value;
-    entries.forEach(e => { if(collChecked.has(e.id)) e.tags = [...new Set([...(e.tags||[]), t])]; });
-    saveColl(); vCollection(app);
+    try{ await collBulk([...collChecked], { addTag: t }); }catch(e){ alert(e.message); return; }
+    collChecked = new Set(); vCollection(app);
   };
   const bulkDel = app.querySelector('#bulkdel');
-  if(bulkDel) bulkDel.onclick = () => {
+  if(bulkDel) bulkDel.onclick = async () => {
     const t = app.querySelector('#bulktags').value;
-    entries.forEach(e => { if(collChecked.has(e.id)) e.tags = (e.tags||[]).filter(x=>x!==t); });
-    saveColl(); vCollection(app);
+    try{ await collBulk([...collChecked], { delTag: t }); }catch(e){ alert(e.message); return; }
+    collChecked = new Set(); vCollection(app);
   };
   const bulkEdit = app.querySelector('#bulkedit');
-  if(bulkEdit) bulkEdit.onclick = () => openBulkEditor(ctx.list.filter(e => collChecked.has(e.id)));
+  if(bulkEdit) bulkEdit.onclick = () => {
+    const rows = ((collResp && collResp.rows) || []).filter(e => collChecked.has(e.id));
+    openBulkEditor(rows, app);
+  };
+  const bulkRm = app.querySelector('#bulkrm');
+  if(bulkRm) bulkRm.onclick = async () => {
+    if(!confirm(`Supprimer ${collChecked.size} groupe(s) de cartes de la collection ?`)) return;
+    try{ await collRemove([...collChecked]); }catch(e){ alert(e.message); return; }
+    collChecked = new Set(); vCollection(app);
+  };
+  // édition inline d'une seule entrée cochée
   const ebSave = app.querySelector('#eb-save');
-  if(ebSave && ctx.checked && ctx.checked.length === 1){
-    const e = entries.find(x => x.id === ctx.checked[0].id);
+  if(ebSave && checked.size === 1 && collResp){
+    const e = collResp.rows.find(r => r.id === [...checked][0]);
     if(e){
       let pool = null;
       (async () => {
-        let prints = getPrintCache()[e.norm] || [];
+        let prints = getPrintCache()[norm(e.name)] || [];
         if(!prints.length){ try{ prints = await sfPrints(e.name); }catch(err){} }
         pool = prints;
         const setSel = app.querySelector('#eb-set');
@@ -450,71 +473,59 @@ function bindCollection(app, ctx){
         setSel.onchange = fillLangs;
         fillLangs();
       })();
-      ebSave.onclick = () => {
+      ebSave.onclick = async () => {
         const setSel = app.querySelector('#eb-set');
-        if(setSel.value) e.set = setSel.value;
-        e.lang = app.querySelector('#eb-lang').value || 'en';
-        e.cond = app.querySelector('#eb-cond').value;
-        e.foil = app.querySelector('#eb-foil').checked;
-        e.signed = app.querySelector('#eb-signed').checked;
-        e.tags = [...app.querySelector('#eb-tags').selectedOptions].map(o=>o.value);
-        const pr = pool || getPrintCache()[e.norm] || [];
-        const alt = pr.find(p => p.set === e.set && p.lang === e.lang) || pr.find(p => p.set === e.set);
-        if(alt) e.cn = alt.cn;
-        const same = entries.find(x => x.id !== e.id && x.norm === e.norm && (x.set||null)===(e.set||null)
-          && (x.cn||null)===(e.cn||null) && !!x.foil===!!e.foil && !!x.signed===!!e.signed
-          && (x.cond||'NM')===e.cond && (x.lang||'en')===e.lang
-          && JSON.stringify([...(x.tags||[])].sort())===JSON.stringify([...(e.tags||[])].sort()));
-        if(same){ same.qty += e.qty; setEntries(entries.filter(x=>x.id!==e.id)); collChecked.delete(e.id); }
-        saveColl(); vCollection(app);
+        const patch = {};
+        if(setSel.value) patch.set = setSel.value;
+        patch.lang = app.querySelector('#eb-lang').value || 'en';
+        patch.cond = app.querySelector('#eb-cond').value;
+        patch.foil = app.querySelector('#eb-foil').checked;
+        patch.signed = app.querySelector('#eb-signed').checked;
+        patch.tags = [...app.querySelector('#eb-tags').selectedOptions].map(o=>o.value);
+        try{ await collPatch(e.id, patch); }catch(err){ alert(err.message); return; }
+        collChecked = new Set(); vCollection(app);
       };
     }
   }
-  const bulkRm = app.querySelector('#bulkrm');
-  if(bulkRm) bulkRm.onclick = () => {
-    if(!confirm(`Supprimer ${collChecked.size} groupe(s) de cartes de la collection ?`)) return;
-    setEntries(entries.filter(e => !collChecked.has(e.id))); collChecked = new Set(); saveColl(); vCollection(app);
-  };
 
-  // ---- export / import / vider ----
-  app.querySelector('#expbtn').onclick = () => {
-    const blob = new Blob([JSON.stringify({v:2, entries, tags, matches, exported:new Date().toISOString()},null,1)],{type:'application/json'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='mtg_studio_export.json'; a.click();
+  // ---- export / import (via API) ----
+  app.querySelector('#expbtn').onclick = async () => {
+    try{
+      const j = await collExport();
+      const blob = new Blob([JSON.stringify(j, null, 1)], {type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='mtg_studio_export.json'; a.click();
+    }catch(e){ alert('Export impossible : ' + e.message); }
   };
   app.querySelector('#impbtn').onclick = () => app.querySelector('#impfile').click();
   app.querySelector('#impfile').onchange = e => {
     const rd = new FileReader();
-    rd.onload = () => { try{
+    rd.onload = async () => { try{
       const j = JSON.parse(rd.result);
-      if(j.entries){ setEntries(j.entries.map(x=>({foil:false, signed:false, cond:'NM', lang:'en', tags:[], cn:null, set:null, ...x}))); saveColl(); }
-      else if(j.collection){ store.set('mtg_collection', j.collection); setEntries(loadEntries()); saveColl(); }  // import v1
-      if(j.tags){ setTags([...new Set(j.tags)]); saveTags(); }
-      else if(j.binders){ setTags([...new Set(j.binders.map(b=>b.name))]); saveTags(); }
-      if(j.matches){ setMatches(j.matches); saveMatches(); }
+      await collImport(j);   // {entries:[…]} ou {collection: v1}
       alert('Import réussi'); vCollection(app);
-    }catch(err){ alert('Fichier invalide'); } };
+    }catch(err){ alert('Fichier invalide : ' + err.message); } };
     rd.readAsText(e.target.files[0]);
   };
 }
 
-/* modal : modifier une entrée de la collection (édition, langue, état, foil, signée) */
-async function openEntryEditor(e){
-  let prints = getPrintCache()[e.norm] || [];
+/* modal : modifier une entrée (édition, langue, état, foil, signée, tags) — patch unitaire API */
+async function openEntryEditor(e, app){
+  await loadLastPrices();   // dbFoil() ci-dessous lit prices.db — chargement à la demande, jamais au boot
+  let prints = getPrintCache()[norm(e.name)] || [];
   if(!prints.length){ try{ prints = await sfPrints(e.name); }catch(err){} }
   if(!prints.length){ alert('Métadonnées indisponibles pour cette carte.'); return; }
-  // éditions disponibles (set -> set_name), triées par nom d'édition
   const sets = [...new Map(prints.map(p => [p.set, p.set_name || p.set])).entries()]
     .sort((a,b) => String(a[1]).localeCompare(String(b[1])));
   let curSet = e.set || (prints.find(p => p.lang === (e.lang||'en')) || prints[0]).set;
   let langVal = e.lang || 'en';
-  let pool = prints;   // printings de l'édition courante, TOUTES langues (sfSetPrints interroge chaque langue explicitement)
+  let pool = prints;
   const foilOk = p => (p.finishes||[]).includes('foil') || dbFoil(p && p.id) != null;
   const curPrint = () => pool.find(p => p.set === curSet && p.lang === langVal)
     || pool.find(p => p.set === curSet) || prints[0];
   openModal(`
   <button class="close" id="mclose">✕</button>
   <h3 style="margin-bottom:4px">${esc(e.name)} — ${e.qty} ex.</h3>
-  <p class="hint">Choisissez l'édition, la langue (limitée à celles existant dans cette édition), l'état, le foil et la signature.</p>
+  <p class="hint">Choisissez l'édition, la langue (limitée à celles existant dans cette édition), l'état, le foil et la signature. Le n° collecteur est resynchronisé côté serveur.</p>
   <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
     <label class="row" style="gap:6px"><b>Édition :</b>
       <select id="ec-set">
@@ -523,7 +534,7 @@ async function openEntryEditor(e){
     <label class="row" style="gap:6px"><b>Langue :</b>
       <select id="ec-lang" title="Langues disponibles pour cette carte dans l'édition sélectionnée"></select></label>
     <label class="row" style="gap:6px"><b>État :</b>
-      <select id="ec-cond">${CONDS.map(([v,l]) => `<option value="${v}" ${v===(e.cond||'NM')?'selected':''}>${v} — ${l}</option>`).join('')}</select>
+      <select id="ec-cond">${CONDS.map(([v,l])=>`<option value="${v}" ${v===(e.cond||'NM')?'selected':''}>${v} — ${l}</option>`).join('')}</select>
     </label>
     <label class="row" id="ec-foilwrap" style="gap:6px"><input type="checkbox" id="ec-foil" ${e.foil?'checked':''}> Foil</label>
     <label class="row" style="gap:6px"><input type="checkbox" id="ec-signed" ${e.signed?'checked':''}> Signée</label>
@@ -543,7 +554,7 @@ async function openEntryEditor(e){
     if(!list.length) list = [...new Set(prints.map(x => x.lang).filter(Boolean))];
     if(!list.length) list = ['en'];
     if(!list.includes(langVal)) langVal = list.includes('en') ? 'en' : (list[0] || 'en');
-    langSel.innerHTML = list.map(lg => `<option value="${lg}" ${lg===langVal?'selected':''}>${LANGS[lg]||lg}</option>`).join('');
+    langSel.innerHTML = list.map(lg=>`<option value="${lg}" ${lg===langVal?'selected':''}>${LANGS[lg]||lg}</option>`).join('');
     langSel.value = langVal;
     const ok = foilOk(curPrint());
     const cb = $('#ec-foil');
@@ -557,48 +568,39 @@ async function openEntryEditor(e){
     if(n && n.trim()){ const t = n.trim(); setTags([...new Set([...tags, t])]); saveTags();
       $('#ec-tags').innerHTML += `<option selected>${esc(t)}</option>`; } };
   refreshLangs();
-  $('#ec-ok').onclick = () => {
-    e.set = curSet; e.lang = langVal; e.cond = $('#ec-cond').value;
-    e.foil = !$('#ec-foil').disabled && $('#ec-foil').checked;
-    e.signed = $('#ec-signed').checked;
-    e.tags = [...$('#ec-tags').selectedOptions].map(o=>o.value);
-    const alt = pool.find(p => p.set === curSet && p.lang === langVal) || prints.find(p => p.set === curSet && p.lang === langVal);
-    if(alt) e.cn = alt.cn;   // le n° collecteur suit l'édition/langue choisie
-    // fusion avec un groupe identique s'il existe (même édition/foil/signé/état/langue/tags)
-    const same = entries.find(x => x.id !== e.id && x.norm === e.norm && (x.set||null)===(e.set||null)
-      && (x.cn||null)===(e.cn||null) && !!x.foil===!!e.foil && !!x.signed===!!e.signed
-      && (x.cond||'NM')===e.cond && (x.lang||'en')===e.lang
-      && JSON.stringify([...(x.tags||[])].sort())===JSON.stringify([...(e.tags||[])].sort()));
-    if(same){ same.qty += e.qty; setEntries(entries.filter(x=>x.id!==e.id)); collChecked.delete(e.id); }
-    saveColl(); closeModal(); vCollection($('#app'));
+  $('#ec-ok').onclick = async () => {
+    const patch = { set: curSet, lang: langVal, cond: $('#ec-cond').value,
+      foil: !$('#ec-foil').disabled && $('#ec-foil').checked,
+      signed: $('#ec-signed').checked,
+      tags: [...$('#ec-tags').selectedOptions].map(o=>o.value) };
+    try{ await collPatch(e.id, patch); }catch(err){ alert(err.message); return; }
+    closeModal(); vCollection(app || $('#app'));
   };
 }
 
-function promptTagsFor(e){
+async function promptTagsFor(e, app){
   const t = prompt(`Tags pour ${e.qty} × ${e.name} (séparez par des virgules).\nTags existants : ${tags.join(', ')}\nVide = retirer tous les tags`, (e.tags||[]).join(', '));
   if(t === null) return;
   const chosen = t.split(',').map(s=>s.trim()).filter(Boolean);
   chosen.forEach(c => { if(!tags.includes(c)) tags.push(c); }); saveTags();
-  e.tags = [...new Set(chosen)]; saveColl(); vCollection($('#app'));
+  try{ await collPatch(e.id, { tags: [...new Set(chosen)] }); }catch(err){ alert(err.message); return; }
+  vCollection(app || $('#app'));
 }
 
-/* modale : modifier en masse les entrées cochées (édition/langue/état/foil/signée).
-   1 seule entrée -> openEntryEditor (édition complète, tags inclus). */
-async function openBulkEditor(sel){
+/* modale : modifier en masse les entrées cochées (édition/langue/état/foil/signée) — bulk API */
+function openBulkEditor(sel, app){
   if(!sel.length) return;
-  if(sel.length === 1){ openEntryEditor(sel[0]); return; }
-  // prints des cartes sélectionnées (pour resynchroniser le n° collecteur après changement d'édition/langue)
-  for(const e of sel){ if(!getPrintCache()[e.norm]){ try{ await sfPrints(e.name); }catch(err){} } }
-  const setsPairs = [...new Map(sel.flatMap(e => (getPrintCache()[e.norm]||[]).map(p => [p.set, p.set_name||p.set]))).entries()]
+  if(sel.length === 1){ openEntryEditor(sel[0], app); return; }
+  const setsPairs = [...new Set(sel.map(e => e.set).filter(Boolean).map(s => [s, s]))]
     .sort((a,b) => String(a[1]).localeCompare(String(b[1])));
-  const langs = [...new Set(sel.flatMap(e => (getPrintCache()[e.norm]||[]).map(p => p.lang).filter(Boolean)))].sort();
+  const langs = [...new Set(sel.map(e => e.lang).filter(Boolean))].sort();
   openModal(`
   <button class="close" id="mclose">✕</button>
   <h3 style="margin-bottom:4px">Modifier ${sel.length} groupe(s)</h3>
-  <p class="hint">« Ne pas changer » laisse le champ tel quel. Édition/langue resynchronisent le n° collecteur de chaque carte. Les tags se gèrent avec les boutons + tag / − tag de la barre de sélection.</p>
+  <p class="hint">« Ne pas changer » laisse le champ tel quel. Édition/langue resynchronisent le n° collecteur côté serveur. Les tags se gèrent avec les boutons + tag / − tag de la barre de sélection.</p>
   <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
     <label class="row" style="gap:6px"><b>Édition :</b>
-      <select id="be-set"><option value="">Ne pas changer</option>${setsPairs.map(([c,n])=>`<option value="${esc(c)}">${esc(n)} (${esc(c.toUpperCase())})</option>`).join('')}</select></label>
+      <select id="be-set"><option value="">Ne pas changer</option>${setsPairs.map(([c,n])=>`<option value="${esc(c)}">${esc(n.toUpperCase())}</option>`).join('')}</select></label>
     <label class="row" style="gap:6px"><b>Langue :</b>
       <select id="be-lang"><option value="">Ne pas changer</option>${langs.map(l=>`<option value="${l}">${LANGS[l]||l}</option>`).join('')}</select></label>
     <label class="row" style="gap:6px"><b>État :</b>
@@ -610,36 +612,26 @@ async function openBulkEditor(sel){
     <button class="btn" id="be-ok">Enregistrer</button>
   </div>`);
   $('#mclose').onclick = closeModal;
-  $('#be-ok').onclick = () => {
+  $('#be-ok').onclick = async () => {
+    const patch = {};
     const set = $('#be-set').value, lang = $('#be-lang').value, cond = $('#be-cond').value;
     const foil = $('#be-foil').value, signed = $('#be-signed').value;
-    sel.forEach(e => {
-      if(set) e.set = set;
-      if(lang) e.lang = lang;
-      if(set || lang){
-        const prints = getPrintCache()[e.norm] || [];
-        const alt = prints.find(p => p.set === e.set && p.lang === (e.lang||'en')) || prints.find(p => p.set === e.set);
-        if(alt) e.cn = alt.cn;
-      }
-      if(cond) e.cond = cond;
-      if(foil !== '') e.foil = foil === '1';
-      if(signed !== '') e.signed = signed === '1';
-    });
-    // fusion des doublons créés par l'édition en masse
-    const map = new Map();
-    for(const e of entries){
-      const key = [e.norm, e.set||'', e.cn||'', !!e.foil, !!e.signed, e.cond||'NM', e.lang||'en', JSON.stringify([...(e.tags||[])].sort())].join('|');
-      if(map.has(key)) map.get(key).qty += e.qty; else map.set(key, e);
-    }
-    setEntries([...map.values()]); collChecked = new Set(); saveColl(); closeModal(); vCollection($('#app'));
+    if(set) patch.set = set;
+    if(lang) patch.lang = lang;
+    if(cond) patch.cond = cond;
+    if(foil !== '') patch.foil = foil === '1';
+    if(signed !== '') patch.signed = signed === '1';
+    try{ await collBulk(sel.map(e => e.id), patch); }catch(e){ alert(e.message); return; }
+    collChecked = new Set(); closeModal(); vCollection(app || $('#app'));
   };
 }
 
-/* met à jour le badge ×N des tuiles d'une carte+édition (toutes langues/états confondus) */
-function refreshTileOwned(name, set){
+/* met à jour le badge ×N des tuiles d'une carte+édition (qty servie par /api/collection/qty?pairs=) */
+async function refreshTileOwned(name, set){
   const s = set || '';
   const k = norm(name);
-  const q = ownedQtyMap().get(k+'|'+s) || 0;
+  let q = 0;
+  try{ const qs = await collQtyPairs([{ name, set: s }]); q = qs[0] || 0; }catch(e){}
   document.querySelectorAll('.cardtile').forEach(tl => {
     if(tl.dataset.set !== s || !tl.dataset.name || norm(tl.dataset.name) !== k) return;   // tuiles sans data-name (ex. cartes similaires de la popup) : ignorées
     let b = tl.querySelector('.qtyb');
@@ -650,4 +642,4 @@ function refreshTileOwned(name, set){
 R.views.collection = vCollection; R.vCollection = vCollection;
 R.openEntryEditor = openEntryEditor; R.refreshTileOwned = refreshTileOwned;
 
-export { collFilterAndSort, vCollection, collTableHTML, collGridHTML, hydrateColl, bindCollection, openEntryEditor, openBulkEditor, promptTagsFor, refreshTileOwned, collF, collSort, setCollSort, TYPES_LIST };
+export { vCollection, collTableHTML, collGridHTML, renderRows, loadPage, bindShell, bindRows, openEntryEditor, openBulkEditor, promptTagsFor, refreshTileOwned, collF, collSort, setCollSort, TYPES_LIST };

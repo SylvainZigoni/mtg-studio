@@ -111,6 +111,7 @@ function subFromDbRow(r){
     reserved: false, legalities,
   };
 }
+
 /* POST /cards/collection (≤ 250 noms par requête) : résout un paquet de noms en
    1 requête — utilisé par gatherMeta pour charger tout un deck d'un coup.
    Retourne Map norm(name) -> carte brute ; memorabilia/digital ignorés, les noms

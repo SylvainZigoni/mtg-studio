@@ -24,6 +24,11 @@ pas servis en HTTP.
 Un badge en haut à droite de l'app indique « ✔ sauvegardé dans la BDD ».
 En ouvrant la page hors serveur (file://), l'app retombe sur le localStorage
 du navigateur et le badge affiche « ⚠ hors serveur ».
+La collection n'est jamais téléchargée en bloc au boot : elle est servie page
+par page par l'API (`/api/collection?…`, filtres/tri côté serveur) et chaque
+modification est enregistrée unitairement (`POST /api/collection/…`) — voir
+`API.md` §2. Sans serveur, la collection n'est donc pas consultable (les
+matchs, decks perso et tags restent en localStorage).
 
 ## Sauvegarde et sécurité des données
 - `mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.

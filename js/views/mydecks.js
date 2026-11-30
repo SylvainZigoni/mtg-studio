@@ -1,6 +1,6 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, setMyDecks } from '../core/model.js';
+import { myDecks, saveDecks, setMyDecks } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { analyzeList, gatherMeta, renderDeckViewer } from './decks.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -74,14 +74,14 @@ function openMyDeck(id){
     const m2 = (d.list||[]).filter(c => !c.side).map(c => [c.name, c.qty]);
     const s2 = (d.list||[]).filter(c => c.side).map(c => [c.name, c.qty]);
     await gatherMeta([...new Set(m2.concat(s2).map(([n]) => n))]);
-    const a = analyzeList(m2, s2, false);
+    const a = await analyzeList(m2, s2, false);
     const headHTML = `<div class="col"><h2 class="dv-h2">${esc(d.name)} <span class="fmt">${esc(d.format||'')}</span></h2>
       <p class="hint" style="margin:4px 0 0">Créé le ${esc((d.createdAt||'').slice(0,10))} · ${m2.reduce((x,[,q])=>x+q,0)} main + ${s2.reduce((x,[,q])=>x+q,0)} side</p></div>
       <div class="dv-kpi">
         <div class="box"><div class="v${a.pct>=1?' ok':''}">${Math.round(a.pct*100)}%</div><div class="l">possédé</div></div>
         <div class="box"><div class="v" style="color:${a.missingQty?'var(--bad)':'var(--ok)'}">${a.missingQty||0}</div><div class="l">cartes manquantes</div></div>
       </div>`;
-    renderDeckViewer(body, { headHTML, main: m2, side: s2, need: a.need, editable: { onEdit(n, board, delta){
+    renderDeckViewer(body, { headHTML, main: m2, side: s2, need: a.need, qtyMap: a.qtyMap, editable: { onEdit(n, board, delta){
       const isSide = board === 'side';
       const it = d.list.find(c => c.name === n && !!c.side === isSide);
       if(!it) return;

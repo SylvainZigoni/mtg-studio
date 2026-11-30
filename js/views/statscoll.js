@@ -1,6 +1,6 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks } from '../core/model.js';
+import { collStats, collQtyNames } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -11,8 +11,7 @@ import { R, S } from '../core/registry.js';
    VUE STATISTIQUES COLLECTION
    ============================================================ */
 let scF = {fmt:'MO', from:'', to:'', ntop:24};
-function vStatsColl(app){
-  const totalQty = entries.reduce((a,e) => a+e.qty, 0);
+async function vStatsColl(app){
   app.innerHTML = `
   <div class="statgrid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
     <div class="panel" style="margin:0"><h3>Vue d'ensemble</h3><div id="scov"><p class="hint">Calcul…</p></div></div>
@@ -30,26 +29,26 @@ function vStatsColl(app){
     </div>
     <div id="scowned"></div>
   </div>`;
-  // ---- vue d'ensemble + année (depuis le cache des prints)
-  const withMeta = entries.filter(e => entryPrintSync(e));
-  const years = {};
-  entries.forEach(e => { const p = entryPrintSync(e); if(!p) return;
-    const y = (p.released_at||'').slice(0,4) || '?';
-    years[y] = (years[y]||0) + e.qty; });
-  const ykeys = Object.keys(years).filter(y => y !== '?').sort();
-  app.querySelector('#scov').innerHTML = `
-    <p style="font-size:26px;font-weight:700">${entries.length} groupes · ${totalQty} exemplaires</p>
-    <p class="hint">${withMeta.length === entries.length ? 'métadonnées complètes' : `métadonnées chargées pour ${withMeta.length}/${entries.length} (affichez la collection pour compléter)`}</p>`;
-  const cy = app.querySelector('#scyears');
-  if(ykeys.length) chartBars(cy, ykeys, ykeys.map(k => years[k]), ['var(--accent)']);
-  else cy.replaceWith('<p class="hint">Métadonnées pas encore chargées.</p>');
-  // ---- top extensions / top cartes
-  const setCount = {};
-  entries.forEach(e => setCount[e.set] = (setCount[e.set]||0) + e.qty);
-  const topSets = Object.entries(setCount).sort((a,b) => b[1]-a[1]).slice(0,10);
-  app.querySelector('#scsets').innerHTML = topSets.map(([s,n]) => `<div class="row" style="justify-content:space-between"><span class="link" data-set="${esc(s)}">${esc(s.toUpperCase())}</span><span class="hint">${n} ex.</span></div>`).join('') || '<p class="hint">—</p>';
-  const topCards = entries.slice().sort((a,b) => b.qty-a.qty).slice(0,10);
-  app.querySelector('#sctop').innerHTML = topCards.map(e => `<div class="row" style="justify-content:space-between"><span class="link" data-nm="${esc(e.name)}">${esc(e.name)}</span><span class="hint">×${e.qty}</span></div>`).join('') || '<p class="hint">—</p>';
+  // ---- agrégats côté serveur (/api/collection/stats : mtg_data.db + prices.db joints)
+  let st = null;
+  try{ st = await collStats(); }catch(e){}
+  if(!st){ app.querySelector('#scov').innerHTML = '<p class="hint">⚠ statistiques indisponibles (serveur injoignable ?)</p>'; }
+  else{
+    const totalQty = st.qty;
+    const years = st.years || {};
+    const ykeys = Object.keys(years).sort();
+    app.querySelector('#scov').innerHTML = `
+      <p style="font-size:26px;font-weight:700">${st.entries} groupes · ${totalQty} exemplaires</p>
+      <p class="hint">agrégats calculés côté serveur (mtg_data.db + prices.db)</p>`;
+    const cy = app.querySelector('#scyears');
+    if(ykeys.length) chartBars(cy, ykeys, ykeys.map(k => years[k]), ['var(--accent)']);
+    else cy.replaceWith('<p class="hint">Aucune donnée d\'année.</p>');
+    // ---- top extensions / top cartes
+    const topSets = Object.entries(st.perSet).sort((a,b) => b[1].qty - a[1].qty).slice(0,10);
+    app.querySelector('#scsets').innerHTML = topSets.map(([s,ps]) => `<div class="row" style="justify-content:space-between"><span class="link" data-set="${esc(s)}">${esc(s.toUpperCase())}</span><span class="hint">${ps.qty} ex.</span></div>`).join('') || '<p class="hint">—</p>';
+    const topCards = (st.topCards || []).slice(0,10);
+    app.querySelector('#sctop').innerHTML = topCards.map(e => `<div class="row" style="justify-content:space-between"><span class="link" data-nm="${esc(e.name)}">${esc(e.name)}</span><span class="hint">×${e.qty}</span></div>`).join('') || '<p class="hint">—</p>';
+  }
   app.querySelectorAll('[data-set]').forEach(el => el.onclick = () => { R.gotoSets(el.dataset.set); });
   app.querySelectorAll('[data-nm]').forEach(el => el.onclick = () => R.showCardInfo(el.dataset.nm));
   // ---- valorisation via serveur
@@ -76,15 +75,16 @@ function vStatsColl(app){
     if(from) q.set('dateFrom', from);
     if(to) q.set('dateTo', to);
     box.innerHTML = '<p class="hint">Chargement…</p>';
-    fetch('/api/decks/topcards?' + q.toString()).then(r => r.json()).then(j => {
+    fetch('/api/decks/topcards?' + q.toString()).then(r => r.json()).then(async j => {
       if(!j || !j.ok){ box.innerHTML = '<p class="hint">⚠ indisponible</p>'; return; }
       const top = j.cards.map(c => [c.card, c.qty]);
       const totalDecks = j.totalDecks;
+      const qm = await collQtyNames(top.map(([n]) => n));   // quantités possédées via /api/collection/qty
       box.innerHTML = !top.length ? '<p class="hint">Aucun deck sur cette période.</p>' : `
       <p class="hint">${totalDecks} decks ${fmtName(f)}${from||to?` entre ${from||'…'} et ${to||'…'}`:''} — top ${top.length} cartes par nombre d'exemplaires joués.</p>
       <table><thead><tr><th>Carte</th><th>Jouée</th><th>Possédées</th><th>Taux</th></tr></thead><tbody>
       ${top.map(([n,q]) => {
-        const own = collection[norm(n)]?.qty || 0;
+        const own = qm.get(norm(n)) || 0;
         const pct = Math.min(100, Math.round(own/q*100));
         return `<tr><td><span class="link" data-nm="${esc(n)}">${esc(n)}</span></td><td class="hint">${q}</td><td class="${own>=q?'n':'m'}">${own}</td>
           <td><div class="bar" style="min-width:90px"><div style="width:${pct}%;background:${pct>=100?'var(--ok)':pct>=50?'var(--warn)':'var(--bad)'}"></div></div><span class="hint">${pct}%</span></td></tr>`;

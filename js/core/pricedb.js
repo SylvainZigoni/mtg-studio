@@ -2,14 +2,27 @@
    GET /api/prices/last -> { ok, lastPoint, n, map: { sfid: [last_norm, last_foil] } } */
 let MAP = null;          // null = pas encore chargé
 let LAST_POINT = null;
-export async function loadLastPrices(){
-  try{
-    const r = await fetch('/api/prices/last');
-    const j = await r.json();
-    if(j && j.ok){ MAP = j.map || {}; LAST_POINT = j.lastPoint || null; }
-  }catch(e){}
-  if(MAP === null) MAP = {};
-  return MAP;
+let LOADING = null;      // promesse du chargement en cours (appels concurrents partagés)
+export function loadLastPrices(){
+  // chargement LAZY (plus au boot : /api/prices/last fait ~2,5 Mo gzip et plombe le LCP) :
+  // une seule fois, les appels concurrents partagent la promesse en cours
+  if(MAP !== null) return Promise.resolve(MAP);
+  if(LOADING) return LOADING;
+  LOADING = (async () => {
+    try{
+      const r = await fetch('/api/prices/last');
+      const j = await r.json();
+      if(j && j.ok){ MAP = j.map || {}; LAST_POINT = j.lastPoint || null; }
+    }catch(e){}
+    if(MAP === null) MAP = {};
+    LOADING = null;
+    return MAP;
+  })();
+  return LOADING;
+}
+export function reloadLastPrices(){   // après une mise à jour des prix côté serveur (Paramètres)
+  MAP = null; LOADING = null;
+  return loadLastPrices();
 }
 export function pricesReady(){ return MAP !== null; }
 export function lastPoint(){ return LAST_POINT; }

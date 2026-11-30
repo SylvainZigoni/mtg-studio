@@ -1,10 +1,10 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TYPES_LIST, frDate } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, ownedQtyMap } from '../core/model.js';
+import { collStats, collQtyPairs, collOwnedTerms, collNoSetEntries } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { cardImgTag } from '../core/cardimg.js';
 
-import { dbPrice } from '../core/pricedb.js';
+import { dbPrice, loadLastPrices } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
 import { openModal, closeModal, priceRangeHTML, wirePriceRange, setPriceBounds } from '../ui.js';
 import { R, S } from '../core/registry.js';
@@ -139,7 +139,8 @@ function wireAdvFilters(app){
   }).catch(()=>{});
 }
 
-function vBrowse(app){
+async function vBrowse(app){
+  await loadLastPrices();   // prix prices.db chargés à la demande (jamais au boot) avant tout affichage/filtre de prix
   if(browseSet) return vSetDetail(app);
   // conserve le focus si on est en train de taper dans une barre de recherche (le re-rendu recrée le DOM)
   const ae = document.activeElement;
@@ -184,29 +185,21 @@ async function loadSets(app){
   const box = app.querySelector('#setlist');
   try{
     const sets = (await sfSets()).filter(s => !s.digital).slice().sort((a,b) => (b.released_at||'').localeCompare(a.released_at||''));
-    const owned = {};   // code -> {distinct:Set, qty, value}
-    const collectOwned = () => {
-      Object.keys(owned).forEach(k => delete owned[k]);
-      entries.forEach(e => {
-        const s = e.set || (entryPrintSync(e)?.set) || null;
-        if(!s) return;
-        owned[s] = owned[s] || {distinct:new Set(), qty:0, value:0};
-        owned[s].distinct.add(e.norm);
-        owned[s].qty += e.qty;
-        const p = entryPrintSync(e);
-        const pr = p ? entryPrice(e,p) : null;
-        if(pr != null) owned[s].value += pr * e.qty;
-      });
+    let owned = {};   // code (MAJ) -> {distinct, qty, value} — agrégats calculés côté serveur via /api/collection/stats
+    const collectOwned = async () => {
+      const st = await collStats();
+      owned = {};
+      for(const [code, ps] of Object.entries(st.perSet)) owned[code] = { distinct: ps.distinct, qty: ps.qty, value: ps.value };
     };
-    collectOwned();
+    await collectOwned();
     const renderList = (filter) => {
       setFilterVal = filter || '';
       const f = norm(setFilterVal);
       const cache = getSetValCache();
       // lignes enrichies (possédées/complétion/valeurs) puis triées selon l'en-tête actif
       const rows = sets.filter(s => !f || norm(s.name).includes(f) || s.code.includes(f)).map(s => {
-        const o = owned[s.code];
-        const distinct = o ? o.distinct.size : 0;
+        const o = owned[String(s.code).toUpperCase()];
+        const distinct = o ? o.distinct : 0;
         const pct = s.card_count ? Math.min(100, distinct / s.card_count * 100) : 0;
         return { s, o, distinct, pct, vc: cache[s.code] };
       });
@@ -300,9 +293,7 @@ async function loadSets(app){
       calcAll.disabled = false;
       calcAll.textContent = '💰 Tout calculer';
     };
-    // hydrate les entrées sans édition connue (pour compléter owned[])
-    const unknown = entries.filter(e => !e.set && !entryPrintSync(e));
-    if(unknown.length){ for(const e of unknown){ try{ await sfPrints(e.name); }catch(err){} } collectOwned(); renderList(app.querySelector('#setfilter')?.value || ''); }
+    // les entrées sans édition ne sont plus comptées dans owned[] (perSet vient du serveur)
   }catch(e){ box.innerHTML = '<p class="hint">Erreur de chargement Scryfall. Réessayez.</p>'; }
 }
 /* valorisation totale d'une extension : pagine toutes les cartes du set (cache 30 jours) */
@@ -387,7 +378,7 @@ const advCardVal = (c, ownMap) => {   // valeur totale possédée de cette carte
 };
 function sortCards(cards, mode, ownMap){
   if(!mode) return cards;
-  ownMap = ownMap || ownedQtyMap();
+  ownMap = ownMap || new Map();
   const dir = mode.endsWith('-desc') ? -1 : 1;
   const base = mode.replace(/-(asc|desc)$/, '');
   const keyFns = {
@@ -442,18 +433,15 @@ async function doSearch(app){
   // possédés) -> le filtrage est global (toutes les pages), les tris Scryfall restent corrects.
   advOwnedLocal = false;
   if(advF.owned){
-    // un terme par (carte, édition) possédée : !"nom" set:code  -> Black Lotus Alpha uniquement, pas les autres éditions
-    const terms = [...new Set(entries.filter(e => e.qty > 0).map(e => {
-      const n = `!"${String(e.name).replace(/"/g,'')}"`;
-      return e.set ? `${n} set:${e.set}` : n;   // entrée sans édition -> nom seul
-    }))];
-    if(!terms.length){
+    // un terme par (carte, édition) possédée : !"nom" set:code — servis par le serveur (/api/collection/ownedterms)
+    const ot = await collOwnedTerms(200);
+    if(!ot.total){
       box.innerHTML = '<p class="hint">Votre collection est vide : aucun résultat possible avec « Dans ma collection ».</p>';
       return;
     }
-    if(terms.length > 200){ advOwnedLocal = true; }   // repli : filtre local par page (URL trop longue)
+    if(ot.total > ot.terms.length){ advOwnedLocal = true; }   // repli : filtre local par page (URL trop longue)
     else {
-      const oc = '(' + terms.join(' or ') + ')';
+      const oc = '(' + ot.terms.join(' or ') + ')';
       q = (q === '*') ? oc : `(${q}) ${oc}`;
     }
   }
@@ -464,7 +452,7 @@ async function doSearch(app){
     const j = await sfSearch(q, browsePage, advSortOrder());
     advLast = {data: j.data || [], total: j.total_cards || 0, q};
     refreshPriceBounds();   // resserre la jauge de prix sur les résultats de cette requête
-    renderAdvResults(app);
+    await renderAdvResults(app);
   }catch(e){ box.innerHTML = `<p class="hint">Aucun résultat ou erreur (vérifiez la requête : "${esc(q)}").</p>`; }
 }
 /* tri délégué à Scryfall (globalement correct entre les pages) quand le mode le permet ;
@@ -487,17 +475,19 @@ function advSortOrder(){
   return map[base] ? {order: map[base], dir} : null;
 }
 /* affiche la page courante : filtre "collection" local + tri local si mode non Scryfall + pager */
-function renderAdvResults(app){
+async function renderAdvResults(app){
   const box = app.querySelector('#searchres');
   if(!box || !advLast) return;
-  const ownMap = ownedQtyMap();
   let cards = advLast.data.slice();
+  // badges ×N (carte+édition) servis par /api/collection/qty?pairs=… — collection non chargée en mémoire
+  const qs = await collQtyPairs(cards.map(c => ({ name: c.name, set: c.set })));
+  const ownMap = new Map(cards.map((c, i) => [norm(c.name) + '|' + (c.set || ''), qs[i] || 0]));
   if(advF.owned && advOwnedLocal) cards = cards.filter(c => (ownMap.get(norm(c.name)+'|'+(c.set||'')) || 0) > 0);   // repli si >200 cartes
   if(advF.pmin !== '') cards = cards.filter(c => (dbPrice(c.id, false) ?? Infinity) >= +advF.pmin);   // prix = prices.db (dbPrice), jamais Scryfall
   if(advF.pmax !== '') cards = cards.filter(c => (dbPrice(c.id, false) ?? 0) <= +advF.pmax);
   const serverSorted = !!advSortOrder();
   if(advSort && !serverSorted) cards = sortCards(cards, advSort, ownMap);   // type / valeur collection : tri local page
-  renderCardGrid(box, cards);
+  renderCardGrid(box, cards, ownMap);
   const totalPages = Math.max(1, Math.ceil(advLast.total / 175));
   const localSort = advSort && !serverSorted;
   const qShown = advLast.q.length > 120 ? advLast.q.slice(0, 120) + '…' : advLast.q;
@@ -528,7 +518,7 @@ function cardTileHTML(c, cardLangs, ownMap){
   const img = c.image_uris?.normal || c.card_faces?.[0]?.image_uris?.normal || '';
   const k = norm(c.name);
   // quantité possédée pour cette carte dans CETTE édition (toutes langues / états / n° confondus)
-  const q = (ownMap || ownedQtyMap()).get(k+'|'+(c.set||'')) || 0;
+  const q = (ownMap || new Map()).get(k+'|'+(c.set||'')) || 0;
   const price = dbPrice(c.id, false);   // prix affiché = prices.db (scryfall_id)
   const langs = [...(cardLangs[c.set+'|'+k] || [c.lang])].map(l=>(l||'en').toUpperCase()).join('/');
   return `<div class="cardtile" data-name="${esc(c.name)}" data-set="${esc(c.set||'')}" data-cn="${esc(c.collector_number||'')}" style="cursor:pointer" title="Cliquez pour ouvrir la fiche carte (édition, prix, collection…)">
@@ -541,18 +531,18 @@ function cardTileHTML(c, cardLangs, ownMap){
     </div>
   </div>`;
 }
-function renderCardGrid(box, cards){
+function renderCardGrid(box, cards, ownMap){
   const cardLangs = cardLangsOf(cards);
-  const ownMap = ownedQtyMap();
+  ownMap = ownMap || new Map();
   box.innerHTML = `<div class="cardgrid">${cards.map(c => cardTileHTML(c, cardLangs, ownMap)).join('')}</div>`;
   // clic sur une carte -> popup fiche unique pour CETTE impression (édition fixée)
   box.querySelectorAll('.cardtile').forEach(tl => tl.onclick = () =>
     R.showCardInfo(tl.dataset.name, undefined, {set: tl.dataset.set, cn: tl.dataset.cn}));
 }
-const wrapSets = a => { browseMode='sets'; browseSet=null; vBrowse(a); };
-const wrapSearch = a => { browseMode='search'; browseSet=null; browsePage=1; vBrowse(a); };
+const wrapSets = a => { browseMode='sets'; browseSet=null; return vBrowse(a); };
+const wrapSearch = a => { browseMode='search'; browseSet=null; browsePage=1; return vBrowse(a); };
 R.views.advsearch = wrapSearch; R.views['browse-sets'] = wrapSets; R.views.browse = vBrowse; R.vBrowse = vBrowse;
 R.gotoAdvSearch = name => { browseQuery = `!"${name}"`; browseMode='search'; browseSet=null; browsePage=1; R.setView('advsearch'); };
 R.gotoSets = code => { browseMode='sets'; browseSet=code; browsePage=1; R.setView('browse'); };
 
-export { getSetValCache, vBrowse, buildAdvQuery, loadSets, computeSetValue, vSetDetail, ownedQtyMap, sortCards, doSearch, advSortOrder, renderAdvResults, cardLangsOf, cardTileHTML, renderCardGrid, browseMode, advF, advSort, setValCache, ADV_SORTS, advCardPrice, advCardVal };
+export { getSetValCache, vBrowse, buildAdvQuery, loadSets, computeSetValue, vSetDetail, sortCards, doSearch, advSortOrder, renderAdvResults, cardLangsOf, cardTileHTML, renderCardGrid, browseMode, advF, advSort, setValCache, ADV_SORTS, advCardPrice, advCardVal };

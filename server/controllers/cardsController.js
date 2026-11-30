@@ -27,9 +27,9 @@ export function getCardsMeta(req, res) {
     if (!pricesAvailable()) {
       return sendJson(res, 503, { ok: false, error: 'prices.db absent — lancer `python price_seed.py cardsmeta`' });
     }
+    const db = getPricesDb();
     const names = [...new Set(String(req.query.names || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);
     if (!names.length) return sendJson(res, 400, { ok: false, error: 'param names requis (noms séparés par |)' });
-    const db = getPricesDb();
     const COLS = 'scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity, released_at, set_type';
     // MTGTop8 écrit les cartes splittées « Wear / Tear » (Scryfall : « Wear // Tear ») : on essaie les 2 formes
     const candsOf = n => (n.includes('//') || !n.includes(' / ')) ? [n] : [n, n.replace(/ \/ /g, ' // ')];
