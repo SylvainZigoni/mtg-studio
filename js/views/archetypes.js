@@ -242,10 +242,7 @@ async function renderDV(app){
                          side: { taux: r.tauxSide, moy: r.moySide, nb: r.nbSide } });
     });
     headHTML = `<div class="col"><h2 class="dv-h2"><span class="ar-prefix">Archétype :</span> ${esc(ar.arch)} <span class="fmt">${esc(fmtName(ar.fmt))}</span></h2>
-      <p class="hint" style="margin:4px 0 0">${tbl.total.toLocaleString('fr-FR')} decks · ${agg.rows.length} cartes suivies (main + ${edh ? 'commander' : 'sideboard'}) · quantités moyennes</p></div>
-      <div class="dv-kpi">
-        <div class="box"><div class="v warn">${tbl.total.toLocaleString('fr-FR')}</div><div class="l">decks</div></div>
-      </div>`;
+      <p class="hint" style="margin:4px 0 0">${tbl.total.toLocaleString('fr-FR')} decks · ${agg.rows.length} cartes suivies (main + ${edh ? 'commander' : 'sideboard'}) · quantités moyennes</p></div>`;
   }
   /* colonne droite : nom de l'archétype (clic = retour à l'agrégat) + tableau des decks paginé */
   const rightHTML = `

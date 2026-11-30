@@ -1972,7 +1972,6 @@ tr.dkrow .arch {
 .ar-frow #a-arch { flex: 1; min-width: 240px; }
 .ar-frow .btn.ghost.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .ar-prefix { color: var(--muted); font-weight: 600; }
-.dv-kpi .v.warn { color: var(--warn); }
 /* sans bordure extérieure, comme les autres tableaux ; style .evtable (sticky, fixed, ellipsis) */
 .archdecks { max-height: 62vh; overflow: auto; }
 .archdecks table { table-layout: fixed; }
