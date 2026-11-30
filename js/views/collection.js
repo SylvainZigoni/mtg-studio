@@ -1,7 +1,7 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TYPES_LIST, langFlagHTML } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
 import { loadEntries, rebuildIndex, addEntry, setEntries, setTags, setMatches, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks, ownedQtyMap } from '../core/model.js';
-import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
+import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, cacheDbPrint, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { cardImgTag } from '../core/cardimg.js';
 
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -16,6 +16,8 @@ import { dbPrices, dbFoil } from '../core/pricedb.js';
 let collF = {q:'', tags:[], colors:[], types:[], cmc:'', pmin:'', pmax:'', set:'', artist:'', reserved:false, foil:'', signed:false};
 if (typeof collF.foil === 'boolean') collF.foil = collF.foil ? '1' : '';   // migration ancienne checkbox
 let collSort = '', collView = 'list', collChecked = new Set(), collPending = false;
+let collPage = 1, collPageSize = 100;   // pagination : ne JAMAIS rendre les 46 k entrées d'un coup (DOM + images)
+let hydratePass = 0;                    // borne le nombre de re-rendus déclenchés par hydrateColl
 function setCollSort(v){ collSort = v; }
 
 /* mêmes tris que la recherche avancée (cf. ADV_SORTS dans browse.js), adaptés aux groupes de la collection */
@@ -50,12 +52,17 @@ function collFilterAndSort(){
   const needMeta = F.colors.length || F.types.length || F.cmc !== '' || F.pmin !== '' || F.pmax !== '' ||
     !!F.artist.trim() || F.reserved || ['cmc','price','date','type','set','val'].includes(base);
   const unknown = [];
+  // clés de tri précalculées (46 k entrées : évite norm()/entryPrice() à chaque comparaison)
+  const nk = new Map();
+  const kOf = e => { let v = nk.get(e); if(v === undefined){ v = norm(e.name); nk.set(e, v); } return v; };
+  const vm = new Map();
+  const val = e => { let v = vm.get(e); if(v === undefined){ v = entryPrice(e, entryPrintSync(e)) ?? -1; vm.set(e, v); } return v; };
 
   list = list.filter(e => {
     const p = entryPrintSync(e);
     if((needMeta || q) && !p) unknown.push(e);
     // nom recherché dans TOUTES les langues : nom anglais + noms imprimés (printed_name) des éditions connues
-    if(q && !norm(e.name).includes(q)){
+    if(q && !kOf(e).includes(q)){
       const pr = getPrintCache()[e.norm] || [];
       if(!pr.some(x => x.printed_name && norm(x.printed_name).includes(q))) return false;
     }
@@ -77,11 +84,10 @@ function collFilterAndSort(){
     if(F.pmax !== '' && (pr == null || pr > +F.pmax)) return false;
     return true;
   });
-  const val = e => entryPrice(e, entryPrintSync(e)) ?? -1;
   list.sort((a,b) => {
     let r = 0;
     switch(base){
-      case 'name': r = norm(a.name).localeCompare(norm(b.name)); break;
+      case 'name': r = kOf(a).localeCompare(kOf(b)); break;
       case 'type': r = (entryPrintSync(a)?.type_line || 'zzz').localeCompare(entryPrintSync(b)?.type_line || 'zzz'); break;
       case 'cmc': r = (entryPrintSync(a)?.mv ?? 99) - (entryPrintSync(b)?.mv ?? 99); break;
       case 'date': r = (entryPrintSync(a)?.released_at || '').localeCompare(entryPrintSync(b)?.released_at || ''); break;
@@ -89,7 +95,7 @@ function collFilterAndSort(){
       case 'price': r = val(a) - val(b); break;
       case 'val': r = val(a) * a.qty - val(b) * b.qty; break;
     }
-    return r * dir || norm(a.name).localeCompare(norm(b.name));
+    return r * dir || kOf(a).localeCompare(kOf(b));
   });
   return {list, unknown, needMeta};
 }
@@ -100,6 +106,11 @@ function vCollection(app){
   const ae = document.activeElement;
   const refocus = ae && (ae.id === 'fq' || ae.id === 'fartist') ? { id: ae.id, pos: ae.selectionStart } : null;
   const {list, unknown, needMeta} = collFilterAndSort();
+  // pagination : on ne rend que la page courante (le filtrage/tri porte sur tout `list`)
+  const pages = Math.max(1, Math.ceil(list.length / collPageSize));
+  if(collPage > pages) collPage = pages;
+  if(collPage < 1) collPage = 1;
+  const pageList = list.slice((collPage - 1) * collPageSize, collPage * collPageSize);
   // stats globales de la collection (hors filtres) : exemplaires, cartes différentes, valeur totale
   const gQty = entries.reduce((a,e) => a + e.qty, 0);
   const gDiff = new Set(entries.map(e => e.norm)).size;
@@ -192,9 +203,16 @@ function vCollection(app){
       </label>
     </div>
 
-    ${unknown.length ? `<p class="hint" id="metawait">Chargement des métadonnées des cartes (${unknown.length})…</p>` : ''}
-    ${collView === 'grid' ? collGridHTML(list) : collTableHTML(list)}
-
+    <p class="hint" id="metawait" style="display:none;margin:6px 0"></p>
+    ${collView === 'grid' ? collGridHTML(pageList) : collTableHTML(pageList)}
+    ${list.length > collPageSize ? `<div class="row" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span class="hint">Page ${collPage}/${pages} — ${list.length} groupe(s) filtré(s)</span>
+      <div class="row" style="gap:6px">
+        <button class="btn ghost" id="pgprev" ${collPage<=1?'disabled':''}>‹ Précédente</button>
+        <button class="btn ghost" id="pgnext" ${collPage>=pages?'disabled':''}>Suivante ›</button>
+        <select id="pgsize" title="Groupes par page">${[50,100,200,500].map(n=>`<option value="${n}" ${collPageSize===n?'selected':''}>${n} / page</option>`).join('')}</select>
+      </div>
+    </div>` : ''}
     <p class="hint" style="margin-top:10px" id="collvalue">Valeur des cartes affichées : calcul…</p>
   </div>`;
   if(refocus){ const el = app.querySelector('#' + refocus.id); if(el){ el.focus(); if(refocus.pos != null){ try{ el.setSelectionRange(refocus.pos, refocus.pos); }catch(e){} } } }
@@ -214,7 +232,7 @@ function collTableHTML(list){
     const rdot = rarityDotHTML(p);
     return `<tr class="entryrow" data-id="${esc(e.id)}">
       <td><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></td>
-      <td>${p?.id ? cardImgTag(p.id, 'normal', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}"`) : '<span class="hint">…</span>'}</td>
+      <td>${p?.id ? cardImgTag(p.id, 'normal', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${esc(p.image_lg || p.image)}" loading="lazy"`) : '<span class="hint">…</span>'}</td>
       <td><div class="cellname">${rdot}<span class="link cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${esc(e.name)}</span></div><div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${p?.reserved?'<span class="rl-badge" title="Reserved List">RL</span>':''}</div></td>
       <td class="hint">${p ? `${esc(p.set_name||'')} <b>(${p.set?.toUpperCase()})</b> <span class="pill">${p.released_at?.slice(0,4)||''}</span>` : '…'}</td>
       <td><div class="qty-ctl"><button data-a="dec">−</button><b>${e.qty}</b><button data-a="inc">+</button></div></td>
@@ -251,11 +269,40 @@ function collGridHTML(list){
     </div>`;}).join('')}</div>`;
 }
 
-/* hydratation progressive : prints manquants + prix + valeur affichée */
+/* hydratation des métadonnées : 100 % LOCAL d'abord — GET /api/cards/meta?prints=SET:CN|…
+   (paquets de 300, index cards_setcn, ~10 ms/paquet) puis injection dans le cache des
+   prints (cacheDbPrint). Le repli Scryfall (sfPrints, 1 requête/nom, ~9 req/s) n'est
+   utilisé QUE pour les impressions introuvables en local, plafonné à 60 noms : avec une
+   grosse collection, l'ancien "1 sfPrints par entrée" (46 k requêtes) bloquait des heures. */
 async function hydrateColl(list, app, extra){
-  const todo = list.concat(extra || []).filter(e => !getPrintCache()[e.norm]);
-  for(const e of todo){ try{ await sfPrints(e.name); }catch(err){} }
-  if(todo.length){ if(S.view === 'collection') vCollection(app); return; }
+  const all = list.concat(extra || []);
+  const missing = [];
+  const seen = new Set();
+  for(const e of all){
+    if(!e.set || e.cn == null) continue;
+    const key = e.set + ':' + String(e.cn);
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const arr = getPrintCache()[e.norm] || [];
+    if(!arr.some(p => p.set === e.set && String(p.cn) === String(e.cn))) missing.push(key);
+  }
+  const maw = document.getElementById('metawait');
+  if(maw && missing.length){ maw.style.display = ''; maw.textContent = `Chargement des métadonnées (${missing.length} impressions, en local)…`; }
+  let loaded = 0;
+  for(let i = 0; i < missing.length; i += 300){
+    const chunk = missing.slice(i, i + 300);
+    try{
+      const j = await (await fetch('/api/cards/meta?prints=' + encodeURIComponent(chunk.join('|')))).json();
+      if(j && j.ok){ for(const r of j.cards || []) cacheDbPrint(r); loaded += (j.cards || []).length; }
+    }catch(e){}
+    if(maw && i + 300 < missing.length) maw.textContent = `Chargement des métadonnées (${missing.length - i - 300} restantes, en local)…`;
+  }
+  if(maw) maw.style.display = 'none';
+  // repli Scryfall UNIQUEMENT pour les entrées non résolues en local, plafonné
+  const todo = [...new Set(all.filter(e => e.set && e.cn != null && !entryPrintSync(e)).map(e => e.name))].slice(0, 60);
+  for(const n of todo){ try{ await sfPrints(n); }catch(err){} }
+  hydratePass++;
+  if(loaded || (todo.length && hydratePass < 3)){ if(S.view === 'collection') vCollection(app); return; }   // plafond anti-boucle si Scryfall HS
   let sum = 0, known = 0;
   list.forEach(e => { const p = entryPrintSync(e); const pr = p ? entryPrice(e,p) : null; if(pr!=null){ sum += pr * e.qty; known++; } });
   const el = document.getElementById('collvalue');
@@ -266,11 +313,11 @@ function bindCollection(app, ctx){
   app.querySelector('#viewbtn').onclick = () => { collView = collView==='list'?'grid':'list'; vCollection(app); };
 
   // ---- filtres ----
-  const upd = () => { collChecked = new Set(); vCollection(app); };
+  const upd = () => { collChecked = new Set(); collPage = 1; vCollection(app); };
   const fq = app.querySelector('#fq');
   const fsugg = app.querySelector('#fqsugg');
   let fitems = [];
-  const applyQ = () => { collF.q = fq.value; collChecked = new Set(); vCollection(app); };
+  const applyQ = () => { collF.q = fq.value; collChecked = new Set(); collPage = 1; vCollection(app); };
   fq.oninput = () => {
     clearTimeout(fq._t); clearTimeout(fq._s);
     const v = fq.value.trim();
@@ -328,16 +375,22 @@ function bindCollection(app, ctx){
     if(pr != null){ if(pmn==null || pr<pmn) pmn=pr; if(pmx==null || pr>pmx) pmx=pr; } }
   wirePriceRange(app, collF, upd, (pmx != null && pmx > 0) ? [pmn || 0, pmx] : null);
   { const sel = app.querySelector('#fset');   // uniquement les extensions possédées dans la collection
-    const owned = [...new Set(entries.map(e => e.set).filter(Boolean))];
-    const nameOf = code => { const en = entries.find(x => x.set === code);
-      const pr = en ? (getPrintCache()[en.norm]||[]).find(x => x.set === code) : null;
+    const firstNorm = {};   // 1 passe sur les entrées (évite un find() par édition sur 46 k entrées)
+    for(const e of entries){ if(e.set && !firstNorm[e.set]) firstNorm[e.set] = e.norm; }
+    const owned = Object.keys(firstNorm);
+    const nameOf = code => { const pr = (getPrintCache()[firstNorm[code]]||[]).find(x => x.set === code);
       return (pr && pr.set_name) || code.toUpperCase(); };
     const sorted = owned.map(code => ({code, name:nameOf(code)})).sort((a,b) => a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
     sel.innerHTML = `<option value="">Extension : toutes</option>` +
       sorted.map(s => `<option value="${s.code}" ${collF.set===s.code?'selected':''}>${esc(s.name)}</option>`).join('');
   }
   app.querySelector('#fset').onchange = e => { collF.set = e.target.value; upd(); };
-  app.querySelector('#fsort').onchange = e => { collSort = e.target.value; vCollection(app); };
+  app.querySelector('#fsort').onchange = e => { collSort = e.target.value; collPage = 1; vCollection(app); };
+  // ---- pagination ----
+  const pgprev = app.querySelector('#pgprev'), pgnext = app.querySelector('#pgnext'), pgsize = app.querySelector('#pgsize');
+  if(pgprev) pgprev.onclick = () => { if(collPage > 1){ collPage--; vCollection(app); } };
+  if(pgnext) pgnext.onclick = () => { collPage++; vCollection(app); };
+  if(pgsize) pgsize.onchange = e => { collPageSize = +e.target.value || 100; collPage = 1; vCollection(app); };
   app.querySelector('#freserved').onchange = e => { collF.reserved = e.target.checked; upd(); };
   app.querySelector('#ffoil').onchange = e => { collF.foil = e.target.value; upd(); };
   app.querySelector('#fsigned').onchange = e => { collF.signed = e.target.checked; upd(); };
