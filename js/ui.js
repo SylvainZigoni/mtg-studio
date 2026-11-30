@@ -1,4 +1,5 @@
-import { $, eur } from './core/util.js';
+import { $, eur, frDate } from './core/util.js';
+import { ordOf, isoOf } from './core/pricedb.js';
 /* retour de modale imbriquée (ex. popup carte ouverte depuis le visualiseur de
    deck) : setModalBack(fn) ; closeModal exécute fn au lieu de fermer si posé */
 let modalBack = null;
@@ -89,6 +90,49 @@ function setPriceBounds(mn, mx){
   g.paint();
 }
 
+/* ---- frise de dates à 2 curseurs (.evrange) + 2 date pickers calendrier synchronisés ----
+   p = préfixe des ids (ex. 'ev' -> #evmin/#evmax/#evfill/#evlabmin/#evlabmax/#evdfrom/#evdto) */
+function evRangeHTML(p, b, from, to){
+  return `<div class="row" style="margin-top:12px">
+    <span class="hint">Date :</span>
+    <div class="evrange">
+      <div class="ev-track"><div class="ev-fill" id="${p}fill"></div></div>
+      <input type="range" id="${p}min" min="${b.min}" max="${b.max}" step="1" value="${from}">
+      <input type="range" id="${p}max" min="${b.min}" max="${b.max}" step="1" value="${to}">
+      <div class="ev-labs"><span id="${p}labmin">${frDate(isoOf(from))}</span><span id="${p}labmax">${frDate(isoOf(to))}</span></div>
+    </div>
+    <input type="date" id="${p}dfrom" min="${isoOf(b.min)}" max="${isoOf(b.max)}" value="${isoOf(from)}" title="Date de début (calendrier)">
+    <span class="hint">→</span>
+    <input type="date" id="${p}dto" min="${isoOf(b.min)}" max="${isoOf(b.max)}" value="${isoOf(to)}" title="Date de fin (calendrier)">
+  </div>`;
+}
+/* branche la frise + les pickers : curseur -> labels/fill/pickers, debounce 250 ms -> onCommit(from,to) ;
+   date picker -> positionne le curseur (clampé aux bornes), même debounce */
+function wireEvRange(app, o){
+  const evmin = app.querySelector('#' + o.p + 'min'), evmax = app.querySelector('#' + o.p + 'max');
+  if(!evmin || !evmax) return;
+  const dfrom = app.querySelector('#' + o.p + 'dfrom'), dto = app.querySelector('#' + o.p + 'dto');
+  let rt = null;
+  const labs = () => {
+    const lmin = app.querySelector('#' + o.p + 'labmin'), lmax = app.querySelector('#' + o.p + 'labmax');
+    if(lmin) lmin.textContent = frDate(isoOf(+evmin.value));
+    if(lmax) lmax.textContent = frDate(isoOf(+evmax.value));
+    if(dfrom) dfrom.value = isoOf(+evmin.value);   // la frise met à jour les date pickers
+    if(dto) dto.value = isoOf(+evmax.value);
+    const f = app.querySelector('#' + o.p + 'fill'), mn = +evmin.min, mx = +evmax.max;
+    if(f && mx > mn){
+      f.style.left  = ((+evmin.value - mn) / (mx - mn) * 100) + '%';
+      f.style.right = (100 - (+evmax.value - mn) / (mx - mn) * 100) + '%';
+    }
+  };
+  const commit = () => { clearTimeout(rt); rt = setTimeout(() => o.onCommit(+evmin.value, +evmax.value), 250); };
+  const onrange = () => { evmin.max = evmax.value; evmax.min = evmin.value; labs(); commit(); };
+  evmin.oninput = onrange; evmax.oninput = onrange;
+  if(dfrom) dfrom.onchange = () => { if(dfrom.value) evmin.value = String(Math.max(o.min, Math.min(o.max, ordOf(dfrom.value)))); onrange(); };
+  if(dto)   dto.onchange   = () => { if(dto.value)   evmax.value = String(Math.max(o.min, Math.min(o.max, ordOf(dto.value))));   onrange(); };
+  labs();
+}
+
 /* ---- zoom au survol des visuels (délégation globale, une seule fois) ---- */
 if(!window.__zoomInit){
   window.__zoomInit = true;
@@ -112,4 +156,4 @@ if(!window.__zoomInit){
   });
 }
 
-export { openModal, closeModal, setModalBack, priceRangeHTML, wirePriceRange, fetchPriceRange, setPriceBounds };
+export { openModal, closeModal, setModalBack, priceRangeHTML, wirePriceRange, fetchPriceRange, setPriceBounds, evRangeHTML, wireEvRange };

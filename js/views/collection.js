@@ -641,7 +641,7 @@ function refreshTileOwned(name, set){
   const k = norm(name);
   const q = ownedQtyMap().get(k+'|'+s) || 0;
   document.querySelectorAll('.cardtile').forEach(tl => {
-    if(tl.dataset.set !== s || norm(tl.dataset.name) !== k) return;
+    if(tl.dataset.set !== s || !tl.dataset.name || norm(tl.dataset.name) !== k) return;   // tuiles sans data-name (ex. cartes similaires de la popup) : ignorées
     let b = tl.querySelector('.qtyb');
     if(q>0){ if(!b){ b = document.createElement('span'); b.className='qtyb'; tl.prepend(b); } b.textContent = '×'+q; }
     else if(b) b.remove();

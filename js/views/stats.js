@@ -33,7 +33,7 @@ function chartDonut(cv, vals, labels, colors){
   ctx.fillText(pct+'%', cx, cy-8);
   ctx.font='12px system-ui'; ctx.fillStyle=muted; ctx.fillText(labels[0], cx, cy+16);
 }
-function chartBars(cv, labels, vals, colors){
+function chartBars(cv, labels, vals, colors, fmtV){
   const ctx = cv.getContext('2d');
   const W = cv.width = 560, H = cv.height = 220;
   const cs = getComputedStyle(document.documentElement);
@@ -47,7 +47,7 @@ function chartBars(cv, labels, vals, colors){
     ctx.fillStyle = colors[i % colors.length];
     ctx.fillRect(20+i*bw+bw*0.15, H-40-h, bw*0.7, h);
     ctx.font='bold 13px system-ui'; ctx.fillStyle = textC;    // valeur au-dessus de chaque colonne
-    ctx.fillText(v, 20+i*bw+bw/2, H-46-h);
+    ctx.fillText(fmtV ? fmtV(v) : v, 20+i*bw+bw/2, H-46-h);
     ctx.font='13px system-ui'; ctx.fillStyle = muted;         // étiquette de l'axe X, plus grosse
     ctx.fillText(labels[i], 20+i*bw+bw/2, H-20);
   });
