@@ -28,6 +28,11 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - Tout cache serveur est invalidé par le **mtime de tous les fichiers lus** : marché = `prices.db` **et** `mtg_data.db` (la collection change les quantités) ; decks = `mtgtop8.sqlite`.
 - **Piège WAL** : `mtg_data.db` est en mode WAL — les écritures partent dans `mtg_data.db-wal` et le mtime du `.db` principal ne bouge pas. Pour invalider un cache sur la collection, prendre le max des mtime de `.db` + `-wal` + `-shm` (`dataMtimeMs()` dans `server/utils/db.js`, utilisé par `/api/market/cards` et `/api/market/sets`) ; sinon le cache 12 h ressert les anciens résultats même après un ajout de carte.
 
+### Stockage client (localStorage) — grosse collection
+
+- `localStorage` est plafonné (~10 Mo comptés en UTF-16, soit ~5 M de caractères pour du JSON ASCII) : une collection volumineuse (ex. 46 k entrées ≈ 12 Mo de JSON) n'y tient PAS. `js/core/store.js` garde donc un **miroir mémoire** (`mem`) des `SYNC_KEYS` : `store.raw(k)` lit `mem` d'abord, `persistRaw()` y écrit toujours puis tente localStorage en best-effort (cache scryfall vidé au 1ᵉʳ repli). Sans ce miroir, un `setItem` en échec laisserait la valeur périmée dans localStorage et le prochain `pushState` écraserait la BDD (source de vérité) avec.
+- `MAX_BODY` (`server/utils/http.js`) = **40 Mo** : un `POST /api/state` transportant toute la collection fait ~12 Mo de JSON (plafond 10 Mo → 413, plus aucune sauvegarde possible). App locale 127.0.0.1 uniquement, jamais exposée.
+
 ### Client (DOM, canvas, images)
 
 - Un `<canvas>` ne résout pas `var(--…)` dans `strokeStyle`/`fillStyle` (affectation ignorée, couleur parasite héritée) : résoudre la couleur via `getComputedStyle(document.documentElement).getPropertyValue('--accent')` (et ne JAMAIS écrire `fillStyle = 'var(--…)'`, pattern interdit par la CI). Ne pas hardcoder non plus les couleurs du thème sombre (`#e8eaf0`, `#232838`…) : en thème clair elles deviennent illisibles — toujours passer par `--text`/`--muted`/`--panel2` résolus. Les graphiques peuvent recevoir des `var(--…)` en argument : `chartDonut`/`chartBars` (`js/views/stats.js`) les résolvent eux-mêmes via `getComputedStyle` avant `fillStyle`.

@@ -24,6 +24,9 @@ pas servis en HTTP.
 Un badge en haut à droite de l'app indique « ✔ sauvegardé dans la BDD ».
 En ouvrant la page hors serveur (file://), l'app retombe sur le localStorage
 du navigateur et le badge affiche « ⚠ hors serveur ».
+Avec une très grosse collection (~12 Mo de JSON), le quota localStorage est
+dépassé : l'app garde alors les données en mémoire (miroir `mem` de
+`js/core/store.js`) et la BDD reste la source de vérité — voir `gotchas.md`.
 
 ## Sauvegarde et sécurité des données
 - `mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.

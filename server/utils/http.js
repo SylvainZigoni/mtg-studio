@@ -25,8 +25,10 @@ export function sendJson(res, code, obj) {
   res.end(body);
 }
 
-/** Plafond du body requêté (évite un OOM sur un gros POST). */
-export const MAX_BODY = 10 * 1024 * 1024;   // 10 Mo
+/** Plafond du body requêté (évite un OOM sur un gros POST). 40 Mo : un POST /api/state
+ *  avec toute la collection fait ~12 Mo de JSON (plafond 10 Mo -> 413, toute sauvegarde
+ *  bloquée). App locale 127.0.0.1 uniquement, jamais exposée. */
+export const MAX_BODY = 40 * 1024 * 1024;   // 40 Mo
 
 /** Lit le body brut de la requête, plafond maxBytes (reject avec code '413' si dépassé). */
 export function readBody(req, maxBytes = MAX_BODY) {

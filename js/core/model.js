@@ -1,4 +1,4 @@
-import { store, SYNC_KEYS, pushState, setSyncBadge, syncState } from './store.js';
+import { store, SYNC_KEYS, pushState, setSyncBadge, syncState, storeRaw } from './store.js';
 import { norm, esc, $, eur, CONDS, COND_LABEL, LANGS, fmtName, FMT_NAMES } from './util.js';
 import { getPrintCache, sfPrints, entryPrintSync, entryPrice } from './scryfall.js';
 /* ---------------- modèle de collection v2 ----------------
@@ -78,14 +78,14 @@ async function pullState(){
     if(Object.keys(st).length){
       // la BDD fait foi : on restaure
       SYNC_KEYS.forEach(k => {
-        if(k in st) localStorage.setItem(k, typeof st[k] === 'string' ? st[k] : JSON.stringify(st[k]));
+        if(k in st) storeRaw(k, typeof st[k] === 'string' ? st[k] : JSON.stringify(st[k]));
       });
       entries = loadEntries(); rebuildIndex();
       matches = store.get('mtg_matches', []);
       myDecks = store.get('mtg_decks', []);
     }else{
       // BDD vide : on y envoie les données locales existantes (première utilisation)
-      const hasLocal = SYNC_KEYS.some(k => { const v = localStorage.getItem(k); return v != null && v !== '{}' && v !== '[]'; });
+      const hasLocal = SYNC_KEYS.some(k => { const v = store.raw(k); return v != null && v !== '{}' && v !== '[]'; });
       if(hasLocal) pushState();
     }
     syncState.ok = true;

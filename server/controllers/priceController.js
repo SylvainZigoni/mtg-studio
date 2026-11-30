@@ -37,12 +37,22 @@ function collectionEntries() {
   }
 }
 
+/* seriesFor : lookup par entrée de collection. Les statements sont préparés UNE fois
+   (appelée ~46 k fois avec une grosse collection) et on évite la jointure
+   series JOIN cards ON cards.uuid (cards.uuid n'est PAS indexé -> scan de 111 k lignes
+   par entrée, bloque la boucle événementielle). cards_setcn indexe ("set", cn). */
+let psCardSetCn = null, psSeriesUuid = null;
 function seriesFor(c, setCode, cn) {
   if (!setCode || cn == null) return null;
-  const row = c.prepare('SELECT uuid FROM cards WHERE "set"=? AND cn=?').get(String(setCode).toUpperCase(), String(cn));
+  if (!psCardSetCn) {
+    psCardSetCn = c.prepare('SELECT uuid, scryfall_id, released_at FROM cards WHERE "set"=? AND cn=?');
+    psSeriesUuid = c.prepare('SELECT normal, foil, last_norm, last_foil, last_date FROM series WHERE uuid=?');
+  }
+  const row = psCardSetCn.get(String(setCode).toUpperCase(), String(cn));
   if (!row) return null;
-  return c.prepare('SELECT normal, foil, last_norm, last_foil, last_date, released_at, scryfall_id ' +
-    'FROM series JOIN cards ON cards.uuid=series.uuid WHERE cards.uuid=?').get(row.uuid);
+  const s = psSeriesUuid.get(row.uuid);
+  if (!s) return null;
+  return { ...s, released_at: row.released_at, scryfall_id: row.scryfall_id };
 }
 
 /* Historique d'une carte : ?sfid=<scryfall id> (ou ?set=&cn= ou ?uuid=) */
@@ -576,9 +586,10 @@ export function apiCollvalue(req, res) {
     matched++;
     const qty = e.qty || 1;
     nowVal += last * qty;
+    const pts = blob ? blobPoints(blob) : null;   // blob décodé UNE fois par entrée (46 k entrées)
     for (const [k, d] of Object.entries(windows)) {
       let old = blobAt(blob, today - d);
-      if (old == null) { const pts = blobPoints(blob); old = pts.length ? pts[0][1] : null; }
+      if (old == null && pts && pts.length) old = pts[0][1];
       if (old) sums[k] += old * qty;
     }
   }
