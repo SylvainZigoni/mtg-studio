@@ -1,6 +1,6 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks } from '../core/model.js';
+import { collPage } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
@@ -98,13 +98,15 @@ function vSettings(app){
   };
   app.querySelector('#s-vac-on').onclick = () => setVacation(true, st);
   app.querySelector('#s-vac-off').onclick = () => setVacation(false, st);
-  app.querySelector('#s-csv').onclick = () => {
+  app.querySelector('#s-csv').onclick = async () => {
     const rows = [['ProdID','Name','Expansion','Rarity','Foil','Signed','Language','Qty','Condition','Price','Comment']];
-    entries.forEach(e => {
-      if(!(e.tags||[]).some(t => norm(t) === norm('a vendre'))) return;
-      rows.push(['', e.name, (e.set||'').toUpperCase(), '', e.foil?'X':'', e.signed?'X':'', LANGS[e.lang]||'Anglais',
-        e.qty, COND_LABEL[e.cond||'NM'], '', (e.tags||[]).join(' ')]);
-    });
+    try{
+      const j = await collPage({ tags: 'a vendre', limit: 'all' });   // collection servie par API (filtrée côté serveur)
+      j.rows.forEach(e => {
+        rows.push(['', e.name, (e.set||'').toUpperCase(), '', e.foil?'X':'', e.signed?'X':'', LANGS[e.lang]||'Anglais',
+          e.qty, COND_LABEL[e.cond||'NM'], '', (e.tags||[]).join(' ')]);
+      });
+    }catch(err){ return st('Erreur : ' + err.message); }
     if(rows.length === 1) return st('Aucune carte taguée « a vendre ».');
     const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
     const url = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv'}));

@@ -55,8 +55,26 @@ Schémas :
 | Route | Params | Réponse | Source |
 |---|---|---|---|
 | `GET /api/health` | — | `{ok:true}` | — |
-| `GET /api/state` | — | `{ok, state:{…}}` (toutes les clés) | `mtg_data.db.state` |
+| `GET /api/state` | `?keys=a,b` optionnel (sinon toutes les clés) | `{ok, state:{…}}` — avec `keys`, seules ces clés (le client boot avec `?keys=` des petites clés, sans `mtg_collection`) | `mtg_data.db.state` |
 | `POST /api/state` | body `{clé: valeur}` (clés limitées à `SYNC_KEYS`) | `{ok:true}` ; chaque save est snapshotée | `mtg_data.db.state` + `snapshots` |
+
+### Collection — servie PAR API (jamais chargée en bloc côté client)
+
+`mtg_collection` (~12 Mo pour 46 k entrées) n'est plus synchronisée en bloc : le client la lit page par page et mute par appels unitaires. Source : `mtg_data.db.state.mtg_collection` + jointure métadonnées/prix `prices.db` (map `(UPPER(set)|cn)` préchargée en un scan, anglais préféré ; cache invalidé par mtime).
+
+| Route | Params | Réponse | Source |
+|---|---|---|---|
+| `GET /api/collection` | `page` (défaut 1), `limit` (1–500, défaut 100, `all` = tout filtré), `sort` (`name\|date\|set\|price\|val\|type\|cmc\|qty` + `-asc\|-desc`, défaut `name-asc`) + filtres `q, tags(CSV), set, foil=0\|1, signed=1, reserved=1, colors=W,U,…, types, cmc, artist, pmin, pmax` | `{ok, total, page, limit, pages, filteredValue, stats:{entries,qty,distinct,value,noSet,tagCounts,perSet:CODE->{distinct,qty,value},topCards:[{name,qty}],years}, rows:[{id,name,norm,set,cn,foil,signed,cond,lang,qty,tags,addedAt, sfid,rarity,type_line,mv,colors,released_at,artist,reserved,price}]}` — `price` = prix de la finition possédée (normal/foil) | `mtg_data.db` + `prices.db` |
+| `GET /api/collection/stats` | — | `{ok, …stats}` (idem ci-dessus, sans lignes) | idem (cache mtime) |
+| `GET /api/collection/qty` | `names=A\|B` (≤500) → `{ok, qty:{norm:qty}}` ; ou `pairs=name\|set\|…` (≤500) → `{ok, qty:[n…]}` aligné | quantités possédées (badges ×N des tuiles, analyse « possédé » des decks) | `mtg_data.db` |
+| `GET /api/collection/entries` | `name=X[&set=Y]` ou `noset=1` (≤500) | `{ok, n, entries:[…]}` entrées brutes | idem |
+| `GET /api/collection/ownedterms` | `limit` (défaut 200, max 500) | `{ok, total, terms:["!\"nom\" set:CODE",…]}` — clause « dans ma collection » de la recherche avancée | idem |
+| `GET /api/collection/export` | — | `{ok, v:2, entries, tags, matches, exported}` | `mtg_data.db` |
+| `POST /api/collection/entry` | body `{name,set,cn,foil,signed,cond,lang,qty,tags}` | `{ok, entry}` — fusion même (norm,set,cn,foil,signed,cond,lang,tags) → `qty +=` | écrit via `saveState` (snapshot + mtime WAL) |
+| `POST /api/collection/patch` | `{id, patch:{qty,cond,lang,foil,signed,set,cn,tags,addTag,delTag}}` — resync du `cn` si set/lang change (prices.db), fusion si collision, `qty<=0` = suppression | `{ok, merged}` (404 si id inconnu, 400 si params) | idem |
+| `POST /api/collection/remove` | `{ids:[…]}` | `{ok, removed}` | idem |
+| `POST /api/collection/bulk` | `{ids:[…]}` **ou** `{tag:T}` + `patch:{…}` ou `remove:true` | `{ok, n, removed?}` — dédoublonnage par clé après patch | idem |
+| `POST /api/collection/import` | `{entries:[…]}` (remplace tout) ou `{collection: v1}` | `{ok, n}` (+ `tags`/`matches` optionnels) | idem |
 
 ### Prix — historique d'une carte
 
@@ -103,7 +121,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|
-| `GET /api/cards/meta` | `names` (requis, noms séparés par `\|`, max 300) **ou** `prints=SET:CN\|SET:CN\|…` (max 300, mode « par impression » pour hydrater la collection) | mode `names` : `{ok, n, cards:[{req, scryfall_id, name, set, type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}` — résout les noms de decks **sans appel Scryfall** ; exclut les Art Series (`rarity NULL` / `type_line 'Card'`) ; « X » matche aussi la face avant de « X // Y » ; 400 si `names` vide, 503 si `prices.db` absent. Mode `prints` : `{ok, n, cards:[{req, scryfall_id, name, set, cn, released_at, artist, colors, type_line, cmc, rarity, reserved, lang, mana_cost, legalities, produced_mana, color_identity, set_type}], missing:[...]}` — une ligne par impression demandée (anglais préféré, repli insensible à la casse sur `"set"`), index `cards_setcn` | `prices.db.cards` (readOnly) |
+| `GET /api/cards/meta` | `names` (requis, noms séparés par `\|`, max 300) | `{ok, n, cards:[{req, scryfall_id, name, set, type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana}], missing:[...]}` — résout les noms de decks **sans appel Scryfall** ; exclut les Art Series (`rarity NULL` / `type_line 'Card'`) ; « X » matche aussi la face avant de « X // Y » ; 400 si `names` vide, 503 si `prices.db` absent | `prices.db.cards` (readOnly) |
 | `POST /api/cards/image` | body `{sfid, size, b64}` — `sfid` = uuid, `size` ∈ small\|normal\|large\|art_crop\|border_crop, `b64` ≤ ~2,2 Mo et JPEG valide (FFD8) | `{ok:true, saved, existed?, file:"assets/cards/<size>/<c1>/<c2>/<sfid>.jpg"}` — persiste l'image (gitignoré, servie en statique ensuite) ; 400 si params invalides | visuel uniquement, persisté par le client (`js/core/cardimg.js`) |
 
 ### Decks MTGTop8
@@ -149,7 +167,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Recherche Marché (éditions) | `/api/market/sets` (100 % `prices.db` + collection `mtg_data.db`) | ne pas paginer Scryfall |
 | Top/flop, valeur collection, valeur par set | `/api/market`, `/api/collvalue`, `/api/setvalues` | — |
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
-| Collection / decks perso / matchs | `/api/state` (SYNC_KEYS) → `js/core/store.js` | — |
+| Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `js/core/model.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
+| Decks perso / matchs / tags | `/api/state` (petites SYNC_KEYS) → `js/core/store.js` | — |
 | Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
 | Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`js/core/cardimg.js` `cardImgTag`) partout ; le zoom au survol (`data-zoom`) reste sur le CDN `large` | — |
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |

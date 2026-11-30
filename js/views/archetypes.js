@@ -19,7 +19,7 @@
          l'agrégat dans la liste du milieu
    ============================================================ */
 import { FMT_NAMES, esc, norm, fmtName, frDate } from '../core/util.js';
-import { collection } from '../core/model.js';
+import { collQtyNames } from '../core/model.js';
 import { isoOf } from '../core/pricedb.js';
 import { parseLists } from '../core/decks.js';
 import { evRangeHTML, wireEvRange } from '../ui.js';
@@ -180,7 +180,7 @@ async function renderDV(app){
     const d = ar.deck;
     const { main, side } = parseLists(d[10], d[11]);
     await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
-    const a = analyzeList(main, side, true);
+    const a = await analyzeList(main, side, true);
     headHTML = dvHeadT8(d, a);          // titre mode deck : nom, joueur, tournoi… (comme la popup MTGTop8)
     list = main; sideList = side;       // sideboard en section dédiée de la liste (colonne droite = tableau des decks)
     need = a.need;
@@ -193,9 +193,10 @@ async function renderDV(app){
     });
     need = new Map();
     cardStats = new Map();
+    const qtyMap = await collQtyNames(agg.rows.map(r => r.n));   // pastille « possédée » via /api/collection/qty
     agg.rows.forEach(r => {
       const k = norm(r.n);   // nb carte total (main + side) pour la pastille collection
-      need.set(k, [r.n, r.nb, Math.min(collection[k]?.qty||0, r.nb)]);
+      need.set(k, [r.n, r.nb, Math.min(qtyMap.get(k) || 0, r.nb)]);
       cardStats.set(k, { main: { taux: r.tauxMain, moy: r.moyMain, nb: r.nbMain },
                          side: { taux: r.tauxSide, moy: r.moySide, nb: r.nbSide } });
     });

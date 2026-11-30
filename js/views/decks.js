@@ -1,6 +1,6 @@
 import { FMT_NAMES, $, $$, esc, norm, eur, fmtName, frDate, CONDS, COND_LABEL, LANGS } from '../core/util.js';
 import { pushState, setSyncBadge, store, SYNC_KEYS, syncTimer } from '../core/store.js';
-import { loadEntries, rebuildIndex, addEntry, pullState, OLD_BINDERS, tags, entries, collection, myDecks, matches, saveColl, saveTags, saveMatches, saveDecks } from '../core/model.js';
+import { collQtyNames } from '../core/model.js';
 import { sfFetch, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { parseLists, analyzeLists } from '../core/decks.js';
 import { manaCostHTML, costColorCounts } from '../core/mana.js';
@@ -336,20 +336,12 @@ R.openDeckPage = openDeckPage;   // hook exposé pour la future page
 /* ---- visualiseur de deck (dev-showDeck) : en-tête KPI, 3 colonnes
    (aperçu carte survolée | maindeck groupé par type puis CMC | sideboard
    + légalité + calculateur hypergéométrique), rangée de statistiques ---- */
-function analyzeList(main, side, withSide){
-  const need = new Map();
-  const add = (name, qty) => {
-    const k = norm(name);
-    const cur = need.get(k) || [name, 0, Math.min(collection[k]?.qty||0, qty)];
-    cur[1] += qty;
-    cur[2] = Math.min(collection[k]?.qty||0, cur[1]);
-    need.set(k, cur);
-  };
-  main.forEach(([n,q]) => add(n,q));
-  if(withSide) side.forEach(([n,q]) => add(n,q));
-  let tot=0, own=0;
-  need.forEach(v => {tot += v[1]; own += v[2];});
-  return {need, pct: tot ? own/tot : 1, missingQty: tot-own};
+/* analyse « possédé » d'un deck : la qtyMap (norm -> qté) vient de /api/collection/qty
+   — la collection n'est plus chargée en mémoire côté client */
+async function analyzeList(main, side, withSide){
+  const names = [...new Set([...main, ...(withSide ? side : [])].map(([n]) => n))];
+  const qtyMap = await collQtyNames(names);
+  return analyzeLists(main, side, withSide, qtyMap);
 }
 async function gatherMeta(names){
   const stale = n => {
@@ -757,7 +749,7 @@ let dvLastDeck = null;   // dernier deck MTGTop8 ouvert en modale (retour depuis
 async function showDeckData(d){
   dvLastDeck = d;
   const {main, side} = parseLists(d[10], d[11]);
-  const a = analyzeLists(main, side, true);
+  const a = await analyzeList(main, side, true);
   const headHTML = dvHeadT8(d, a);
   // en-tête (nom/tournoi/KPI) affiché tout de suite, le corps arrive après le chargement des cartes
   openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><div class="dv-head">${headHTML}</div><p class="hint" style="margin-top:14px">Chargement des cartes…</p></div>`, 'xl');

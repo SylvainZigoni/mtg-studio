@@ -4,10 +4,7 @@
    type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity}], missing:[...]}.
    - exclut les Art Series (rarity NULL / type_line 'Card') ;
    - "X" matche aussi la face avant d'une carte double "X // Y" (substr + ' // ') ;
-   - les cartes splittées écrites "A / B" (MTGTop8) sont aussi cherchées en "A // B".
-   GET /api/cards/meta?prints=SET:CN|SET:CN|… (max 300) : même source, résolution PAR
-   IMPRESSION (set+cn -> ligne complète) pour hydrater la vue collection en local :
-   index cards_setcn d'abord, repli UPPER("set") pour les anciens sets en minuscules. */
+   - les cartes splittées écrites "A / B" (MTGTop8) sont aussi cherchées en "A // B". */
 import fs from 'node:fs';
 import path from 'node:path';
 import { sendJson } from '../utils/http.js';
@@ -31,34 +28,6 @@ export function getCardsMeta(req, res) {
       return sendJson(res, 503, { ok: false, error: 'prices.db absent — lancer `python price_seed.py cardsmeta`' });
     }
     const db = getPricesDb();
-    /* ---- mode prints : résolution batchée PAR IMPRESSION (SET:CN|SET:CN|…, max 300),
-       utilisé par la vue collection pour hydrater les métadonnées des entrées
-       (set+cn -> scryfall_id, image, rareté…) 100 % en local, sans Scryfall.
-       1) correspondance exacte via l'index cards_setcn ; 2) repli insensible à la
-       casse (UPPER("set")) pour les anciennes extensions stockées en minuscules (4ed…). */
-    const prints = [...new Set(String(req.query.prints || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);
-    if (prints.length) {
-      const COLS_P = 'scryfall_id, name, "set", cn, released_at, artist, colors, type_line, cmc, rarity, reserved, lang, mana_cost, legalities, produced_mana, color_identity, set_type';
-      const pairs = prints.map(p => { const i = p.indexOf(':'); return i > 0 ? [p.slice(0, i), p.slice(i + 1)] : null; }).filter(Boolean);
-      if (!pairs.length) return sendJson(res, 400, { ok: false, error: 'param prints invalide (attendu SET:CN|SET:CN, max 300)' });
-      const keyOf = (s, c) => (s + ':' + c).toUpperCase();
-      const best = new Map();   // clé normalisée -> ligne ; anglais préféré
-      const take = rows => {
-        for (const r of rows) {
-          const key = keyOf(r.set, r.cn);
-          const prev = best.get(key);
-          if (!prev || (r.lang === 'English' && prev.lang !== 'English')) best.set(key, r);
-        }
-      };
-      take(db.prepare(`SELECT ${COLS_P} FROM cards WHERE ${pairs.map(() => '("set"=? AND cn=?)').join(' OR ')}`).all(...pairs.flat()));
-      const miss = pairs.filter(([s, c]) => !best.has(keyOf(s, c)));
-      if (miss.length)   // 1 seul balayage pour les paires non trouvées en exact
-        take(db.prepare(`SELECT ${COLS_P} FROM cards WHERE ${miss.map(() => '(UPPER("set")=? AND cn=?)').join(' OR ')}`)
-          .all(...miss.flatMap(([s, c]) => [s.toUpperCase(), c])));
-      const cards = [...best.values()].map(r => ({ req: r.set + ':' + r.cn, ...r }));
-      const got = new Set(cards.map(r => keyOf(r.set, r.cn)));
-      return sendJson(res, 200, { ok: true, n: prints.length, cards, missing: prints.filter(p => !got.has(p.toUpperCase())) });
-    }
     const names = [...new Set(String(req.query.names || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);
     if (!names.length) return sendJson(res, 400, { ok: false, error: 'param names requis (noms séparés par |)' });
     const COLS = 'scryfall_id, name, "set", type_line, cmc, colors, rarity, mana_cost, legalities, produced_mana, color_identity, released_at, set_type';

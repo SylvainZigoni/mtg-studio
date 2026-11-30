@@ -1,7 +1,6 @@
 import { store } from './store.js';
 import { dbPrice } from './pricedb.js';
 import { norm, LANGS } from './util.js';
-import { cardImgCDN } from './cardimg.js';
 /* ---------------- Scryfall (avec file de requêtes) ---------------- */
 const sfCache = store.get('mtg_sf_cache', {});
 
@@ -112,42 +111,7 @@ function subFromDbRow(r){
     reserved: false, legalities,
   };
 }
-/* nom d'édition depuis le cache sfSets (codes Scryfall en minuscules, codes MTGJSON
-   parfois en capitales : comparaison insensible à la casse) */
-function setNameOf(code){
-  const list = store.get('mtg_sf_sets', null);
-  if(Array.isArray(list)){
-    const s = list.find(x => String(x.code).toLowerCase() === String(code).toLowerCase());
-    if(s) return s.name;
-  }
-  return code;
-}
-/* print (forme subFromCard) construit depuis une ligne prices.db, avec les champs propres
-   à la collection (cn, artiste, reserved, released_at) et les URL d'image CDN dérivées du
-   scryfall_id — hydratation de la collection 100 % en local, sans appel Scryfall */
-function printFromDbRow(r){
-  const sub = subFromDbRow(r);
-  const id = r.scryfall_id || null;
-  return { ...sub,
-    set_name: setNameOf(r.set),
-    cn: r.cn != null ? String(r.cn) : null,
-    artist: r.artist || null,
-    reserved: !!r.reserved,
-    released_at: r.released_at || null,
-    image: id ? cardImgCDN(id, 'normal') : null,
-    image_lg: id ? cardImgCDN(id, 'large') : null };
-}
-/* injecte une ligne prices.db dans le cache des prints (clé norm(name)) en remplaçant
-   l'éventuel print de même (set, cn) : rend entryPrintSync(e) fonctionnel hors-ligne */
-function cacheDbPrint(r){
-  const k = norm(r.name);
-  const cache = getPrintCache();
-  const arr = cache[k] || (cache[k] = []);
-  const pr = printFromDbRow(r);
-  const i = arr.findIndex(p => p.set === r.set && String(p.cn) === String(r.cn));
-  if(i >= 0) arr[i] = pr; else arr.push(pr);
-  return pr;
-}
+
 /* POST /cards/collection (≤ 250 noms par requête) : résout un paquet de noms en
    1 requête — utilisé par gatherMeta pour charger tout un deck d'un coup.
    Retourne Map norm(name) -> carte brute ; memorabilia/digital ignorés, les noms
@@ -296,4 +260,4 @@ function entryPrintSync(e){
   return prints.find(p => p.set === e.set && (!e.cn || p.cn === e.cn))
       || prints.find(p => p.set === e.set) || prints[0] || null;
 }
-export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, printFromDbRow, cacheDbPrint, setNameOf, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };
+export { sfFetch, sfPost, sfPump, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS };

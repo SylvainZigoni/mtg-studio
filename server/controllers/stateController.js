@@ -35,7 +35,12 @@ export function saveState(data) {
 }
 
 export function getState(req, res) {
-  sendJson(res, 200, { ok: true, state: loadState() });
+  const all = loadState();
+  // ?keys=a,b -> ne renvoie que ces clés (le client ne télécharge plus mtg_collection
+  // au boot : ~12 Mo ; la collection est servie paginée via /api/collection)
+  const keys = String((req.query && req.query.keys) || '').split(',').map(s => s.trim()).filter(Boolean);
+  const state = keys.length ? Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]])) : all;
+  sendJson(res, 200, { ok: true, state });
 }
 
 export function postState(req, res) {

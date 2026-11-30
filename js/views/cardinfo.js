@@ -1,5 +1,5 @@
 import { $, $$, esc, norm, eur, CONDS, COND_LABEL, LANGS, frDate, langFlagHTML } from '../core/util.js';
-import { addEntry, setTags, tags, entries, collection, saveColl, saveTags, ownedQtyMap } from '../core/model.js';
+import { setTags, tags, saveTags, collQtyNames, collQtyPairs, collEntriesOf, collAdd } from '../core/model.js';
 import { sfAutocomplete, sfCardByName, sfPrints, sfSetPrints, sfSearch, sfCache } from '../core/scryfall.js';
 import { cardImgTag } from '../core/cardimg.js';
 import { dbPrices, dbFoil, lastPoint } from '../core/pricedb.js';
@@ -109,9 +109,10 @@ async function showCardInfo(name, _box, ctx){
     if(!cp){ const other = prints.find(p => p.id && dbPrices(p.id)); if(other) cp = dbPrices(other.id); }   // repli : derniers prix connus de la carte
     const cpN = cp ? (cp[0] ?? cp[1]) : null, cpF = cp ? cp[1] : null;
     const foilOk = (cur.finishes||[]).includes('foil') || dbFoil(cur.id) != null;
-    const qSet = ownedQtyMap().get(k+'|'+(cur.set||'')) || 0;   // qté dans CETTE édition (foil + non foil)
-    const qAll = collection[k]?.qty || 0;                       // qté TOUTES éditions confondues
-    const mine = entries.filter(e => e.norm===k && (e.set||'')===(cur.set||''));   // entrées de l'édition courante
+    const qp = await collQtyPairs([{ name, set: cur.set }]);
+    const qSet = qp[0] || 0;                                      // qté dans CETTE édition (foil + non foil)
+    const qAll = (await collQtyNames([name])).get(k) || 0;        // qté TOUTES éditions confondues
+    const mine = (await collEntriesOf(name, cur.set)).entries;   // entrées de l'édition courante (API)
     const auto = deriveTags(cur), custom = getCustomTags(name);
 
     $('#modal').innerHTML = `
@@ -212,11 +213,11 @@ async function showCardInfo(name, _box, ctx){
       const n = prompt('Nom du tag ?');
       if(n){ setTags([...new Set([...tags, n])]); saveTags(); $('#cp-tags').innerHTML += `<option selected>${esc(n)}</option>`; }
     };
-    $('#cp-addbtn').onclick = () => {
+    $('#cp-addbtn').onclick = async () => {
 
       const chosen = [...$('#cp-tags').selectedOptions].map(o=>o.value);
       const foil = !$('#cp-foil').disabled && $('#cp-foil').checked;
-      addEntry({name:cur.name, set:cur.set, cn:cur.cn, foil, signed:$('#cp-signed').checked,
+      await collAdd({name:cur.name, set:cur.set, cn:cur.cn, foil, signed:$('#cp-signed').checked,
         qty:+$('#cp-qty').value||1, cond:$('#cp-cond').value, lang:st.form.lang, tags:chosen});
       closeModal();
       if(R.refreshTileOwned) R.refreshTileOwned(cur.name, cur.set);   // badge ×N des tuiles sans relancer la recherche

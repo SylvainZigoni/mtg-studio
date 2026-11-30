@@ -1,11 +1,13 @@
 import { $ } from './util.js';
 /* ---------------- stockage local ----------------
-   Les clés SYNC_KEYS sont aussi gardées en mémoire (miroir `mem`) : une grosse
-   collection (~12 Mo de JSON) dépasse le quota localStorage. Sans ce miroir, un
-   setItem en échec laisserait la valeur périmée dans localStorage et le prochain
-   pushState écraserait la BDD (source de vérité) avec. localStorage n'est donc
-   qu'un cache de repli si la page est ouverte hors serveur (file://). */
-const SYNC_KEYS = ['mtg_collection','mtg_binders','mtg_matches','mtg_custom_tags','mtg_decks'];
+   Seules les PETITES clés d'état sont synchronisées en bloc (localStorage + BDD via
+   /api/state) : mtg_collection n'en fait PLUS partie — elle est servie paginée par
+   /api/collection/* (charger ~12 Mo au boot rendait l'app inutilisable).
+   Les clés SYNC_KEYS sont aussi gardées en mémoire (miroir `mem`) : si le quota
+   localStorage est dépassé, un setItem en échec ne doit pas laisser une valeur
+   périmée qui écraserait la BDD (source de vérité) au prochain pushState.
+   localStorage n'est donc qu'un cache de repli si la page est ouverte hors serveur. */
+const SYNC_KEYS = ['mtg_binders','mtg_matches','mtg_custom_tags','mtg_decks'];
 const mem = {};
 for(const k of SYNC_KEYS){ try{ const raw = localStorage.getItem(k); if(raw != null) mem[k] = raw; }catch(e){} }
 function persistRaw(k, raw){

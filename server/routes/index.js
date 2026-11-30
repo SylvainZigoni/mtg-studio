@@ -7,6 +7,7 @@ import { registerScrapeRoutes } from './scrape.js';
 import { registerDecksRoutes } from './decks.js';
 import { registerManaRoutes } from './mana.js';
 import { registerCardsRoutes } from './cards.js';
+import { registerCollectionRoutes } from './collection.js';
 
 export function registerRoutes(app) {
   registerHealthRoutes(app);
@@ -17,4 +18,5 @@ export function registerRoutes(app) {
   registerDecksRoutes(app);
   registerManaRoutes(app);
   registerCardsRoutes(app);
+  registerCollectionRoutes(app);
 }
