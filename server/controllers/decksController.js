@@ -279,14 +279,21 @@ export function apiDecksStats(req, res) {
   const q = req.query || {};
   const c = getSnapshotDb();
   const fmt = String(q.fmt || '').trim();
-  const w = fmt ? 'WHERE fetched = 1 AND format = ?' : 'WHERE fetched = 1';
-  const args = fmt ? [fmt] : [];
-  const total = c.prepare('SELECT COUNT(*) n FROM decks ' + w).get(...args).n;
-  const archetypes = c.prepare('SELECT archetype a, COUNT(*) n FROM decks ' + w + ' GROUP BY archetype ORDER BY n DESC, a LIMIT 500').all(...args)
+  // filtre par plage de dates (events.event_date) : total + archetypes portent sur la période
+  const dateFrom = String(q.dateFrom || '').trim();
+  const dateTo = String(q.dateTo || '').trim();
+  let dateSql = '', dateArgs = [];
+  if (dateFrom) { dateSql += ' AND e.event_date >= ?'; dateArgs.push(dateFrom); }
+  if (dateTo)   { dateSql += ' AND e.event_date <= ?'; dateArgs.push(dateTo); }
+  const from = 'FROM decks d JOIN events e ON e.eid = d.eid';
+  const w = (fmt ? 'WHERE d.fetched = 1 AND d.format = ?' : 'WHERE d.fetched = 1') + dateSql;
+  const args = [...(fmt ? [fmt] : []), ...dateArgs];
+  const total = c.prepare('SELECT COUNT(*) n ' + from + ' ' + w).get(...args).n;
+  const archetypes = c.prepare('SELECT d.archetype a, COUNT(*) n ' + from + ' ' + w + ' GROUP BY d.archetype ORDER BY n DESC, a LIMIT 500').all(...args)
     .map(r => ({ arch: r.a || '(sans archetype)', n: r.n }));
-  const formats = c.prepare('SELECT format f, COUNT(*) n FROM decks ' + w + ' GROUP BY format ORDER BY n DESC').all(...args)
+  const formats = c.prepare('SELECT d.format f, COUNT(*) n ' + from + ' ' + w + ' GROUP BY d.format ORDER BY n DESC').all(...args)
     .map(r => ({ code: r.f, n: r.n }));
-  sendJson(res, 200, { ok: true, fmt: fmt || null, total, archetypes, formats });
+  sendJson(res, 200, { ok: true, fmt: fmt || null, total, dateFrom: dateFrom || null, dateTo: dateTo || null, archetypes, formats });
 }
 
 

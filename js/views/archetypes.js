@@ -32,25 +32,43 @@ let agg = null;   // { rows, total } — cartes agrégées courantes de l'arché
 let tbl = null;   // { rows, total, page, pages } — decks du tableau de droite (paginé)
 const TBL_LIMIT = 25;   // decks par page, comme l'onglet Decks MTGTop8
 
-/* archétypes du format courant (top 500 via /api/decks/stats?fmt=) */
+/* archétypes du format courant + nb de decks, sur la plage de dates courante (top 500 via /api/decks/stats?fmt=&dateFrom=&dateTo=) */
 async function archOptions(){
+  const q = new URLSearchParams({ fmt: ar.fmt });
+  if(ar.dateFrom != null) q.set('dateFrom', isoOf(ar.dateFrom));
+  if(ar.dateTo != null) q.set('dateTo', isoOf(ar.dateTo));
   let j = null;
-  try{ j = await (await fetch('/api/decks/stats?fmt=' + encodeURIComponent(ar.fmt))).json(); }catch(e){}
-  return (j && j.ok && j.archetypes) ? j.archetypes : [];
+  try{ j = await (await fetch('/api/decks/stats?' + q.toString())).json(); }catch(e){}
+  return { list: (j && j.ok && j.archetypes) ? j.archetypes : [], total: (j && j.ok) ? (j.total || 0) : 0 };
+}
+/* libellé d'option du dropdown : « Archétype (N decks · P %) » — P = part du metagame sur la période (N / total decks du format) */
+function archOptionLabel(a, total){
+  const pct = total ? a.n/total*100 : 0;
+  const ptxt = (pct > 0 && pct < 10) ? pct.toFixed(1).replace('.', ',') + ' %' : Math.round(pct) + ' %';
+  return `${esc(a.arch)} (${a.n.toLocaleString('fr-FR')} decks · ${ptxt})`;
+}
+/* met à jour les options du select archétype (compteurs dynamiques) sans perdre la sélection ni le handler */
+async function refreshArchOptions(app){
+  const sel = app.querySelector('#a-arch');
+  if(!sel) return;
+  const counts = await archOptions();
+  sel.innerHTML = '<option value="">Archétype…</option>' +
+    counts.list.map(a => `<option value="${esc(a.arch)}" ${a.arch === ar.arch ? 'selected' : ''}>${archOptionLabel(a, counts.total)}</option>`).join('');
 }
 
 async function vArchetypes(app){
   await loadFmtMeta();
   const b = t8dateBounds();
   if(ar.dateFrom === null || ar.dateTo === null){ ar.dateFrom = b.min; ar.dateTo = b.max; }
-  const archs = await archOptions();
+  const counts = await archOptions();
+  const archs = counts.list;
   app.innerHTML = `
   <div class="panel ar-filters">
     <div class="row ar-frow">
       <select id="a-fmt" title="Format">${Object.entries(FMT_NAMES).map(([k,v]) => `<option value="${k}" ${k===ar.fmt?'selected':''}>${esc(v)}</option>`).join('')}</select>
       <select id="a-arch" title="Archétype">
         <option value="">Archétype…</option>
-        ${archs.map(a => `<option value="${esc(a.arch)}" ${a.arch===ar.arch?'selected':''}>${esc(a.arch)} (${a.n.toLocaleString('fr-FR')})</option>`).join('')}
+        ${archs.map(a => `<option value="${esc(a.arch)}" ${a.arch===ar.arch?'selected':''}>${archOptionLabel(a, counts.total)}</option>`).join('')}
       </select>
       <button type="button" class="btn ghost${ar.low5 ? ' active' : ''}" id="a-low5" title="Masquer les cartes dont l’intégration est inférieure à 5 %">Masquer les cartes dont l’intégration est inférieure à 5 %</button>
     </div>
@@ -68,7 +86,7 @@ async function vArchetypes(app){
     </div>
   </div>
   <div id="a-body">${ar.arch ? '<div class="panel" id="archdv"><p class="hint">Chargement…</p></div>'
-    : `<div class="panel"><p class="hint">Choisissez un archétype dans le menu ci-dessus (${archs.length} archétypes en ${esc(fmtName(ar.fmt))}).</p></div>`}</div>`;
+    : `<div class="panel"><p class="hint">Choisissez un archétype dans le menu ci-dessus (${archs.length} archétypes en ${esc(fmtName(ar.fmt))} · ${counts.total.toLocaleString('fr-FR')} decks sur la période).</p></div>`}</div>`;
   app.querySelector('#a-fmt').onchange = e => { ar.fmt = e.target.value; ar.arch = null; ar.deck = null; vArchetypes(app); };
   app.querySelector('#a-arch').onchange = e => { ar.arch = e.target.value || null; ar.deck = null; if(ar.arch) renderArch(app); };
   app.querySelector('#a-low5').onclick = e => {   // bouton bascule : masquer les cartes à taux de présence < 5 %
@@ -96,6 +114,7 @@ async function vArchetypes(app){
     ar._rt = setTimeout(() => {
       ar.dateFrom = +evmin.value; ar.dateTo = +evmax.value;
       if(ar.arch) renderArch(app);   // la plage de dates re-filtre l'archétype (cartes) et le tableau des decks
+      refreshArchOptions(app);       // compteurs du dropdown archétype mis à jour sur la période
     }, 250);
   };
   const onrange = () => {
