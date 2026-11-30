@@ -226,20 +226,35 @@ function drawTotal(cv, pts, opts){
   const w = cv.clientWidth || cv.parentElement.clientWidth || 400;
   cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px';
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // échelle commune : ordonnées = prix (5 graduations) ; padL = marge gauche pour leurs étiquettes
+  const vals = allPts.map(p => p[1]);
+  const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+  const span = Math.max(1e-9, hi - lo);
+  ctx.font = '10px sans-serif';
+  let padL = 4;
+  for(let g = 0; g <= 4; g++) padL = Math.max(padL, ctx.measureText(eur(lo + span * g / 4)).width + 8);
+  const Y = v => H - 18 - (H - 32) * (v - lo) / span;
+  const Xof = n => i => padL + (w - padL - 4) * i / (n - 1 || 1);
   const paint = (hov, mx, my) => {
     ctx.clearRect(0, 0, w, H);
     if(!allPts.length){
       ctx.fillStyle = cMuted; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('Aucun prix historise sur la periode.', 4, H / 2); return;
     }
-    const vals = allPts.map(p => p[1]);
-    const lo = Math.min(...vals), hi = Math.max(...vals);
-    const span = Math.max(1e-9, hi - lo);
-    const Y = v => H - 18 - (H - 32) * (v - lo) / span;
+    // axe des ordonnées : grille horizontale + étiquettes de prix
+    for(let g = 0; g <= 4; g++){
+      const v = lo + span * g / 4, y = Y(v);
+      ctx.strokeStyle = cMuted; ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - 4, y); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = cMuted; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(eur(v), padL - 4, y + 3);
+    }
+    ctx.textAlign = 'left';
     for(const s of series){   // aire + courbe de chaque série (couleur propre ou accent)
       if(!s.pts || !s.pts.length) continue;
       const n = s.pts.length;
-      const X = i => 4 + (w - 8) * i / (n - 1 || 1);
+      const X = Xof(n);
       ctx.beginPath(); ctx.moveTo(X(0), H - 14);
       s.pts.forEach((p, i) => ctx.lineTo(X(i), Y(p[1])));
       ctx.lineTo(X(n - 1), H - 14); ctx.closePath();
@@ -252,14 +267,13 @@ function drawTotal(cv, pts, opts){
     const hasLegend = series.some(s => s.label);
     ctx.fillStyle = cMuted; ctx.font = '10px sans-serif';
     ctx.textAlign = 'left';
-    if(main.pts.length){
-      if(!hasLegend) ctx.fillText(isoFr(main.pts[0][0]) + ' - ' + eur(lo), 4, 12);
-      ctx.fillText(isoFr(main.pts[0][0]), 4, H - 4);
+    if(main.pts.length){   // axe des abscisses : dates 1ʳᵉ / dernière en bas (valeurs déjà sur l'axe Y)
+      ctx.fillText(isoFr(main.pts[0][0]), padL, H - 4);
       ctx.textAlign = 'right';
       ctx.fillText(isoFr(main.pts[main.pts.length - 1][0]) + ' - ' + eur(main.pts[main.pts.length - 1][1]), w - 4, H - 4);
     }
     if(hasLegend){   // légende en haut à gauche quand les séries ont un label (popup Normal/Foil)
-      let lx = 4; ctx.textAlign = 'left';
+      let lx = padL; ctx.textAlign = 'left';
       for(const s of series){
         if(!s.label || !s.pts || !s.pts.length) continue;
         ctx.fillStyle = s.color || accent; ctx.fillRect(lx, 3, 8, 3);
@@ -269,7 +283,7 @@ function drawTotal(cv, pts, opts){
     }
     if(hov != null && main.pts.length){
       const n = main.pts.length;
-      const X = i => 4 + (w - 8) * i / (n - 1 || 1);
+      const X = Xof(n);
       const p = main.pts[Math.max(0, Math.min(n - 1, hov))];
       const x = X(hov), y = Y(p[1]);
       ctx.fillStyle = cText; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
@@ -291,7 +305,7 @@ function drawTotal(cv, pts, opts){
   cv.onmousemove = e => {
     const r = cv.getBoundingClientRect();
     const n = main.pts.length || 1;
-    const i = Math.round((e.clientX - r.left - 4) / (r.width - 8) * (n - 1 || 0));
+    const i = Math.round((e.clientX - r.left - padL) / (r.width - padL - 4) * (n - 1 || 0));
     paint(Math.max(0, Math.min(n - 1, i)), e.clientX - r.left, e.clientY - r.top);
   };
   cv.onmouseleave = () => paint(null);
