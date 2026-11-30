@@ -69,6 +69,7 @@ export function mountPriceTimeline(el){
       const cs = getComputedStyle(document.documentElement);
       const green = cs.getPropertyValue('--ok').trim() || '#3fbf6f';
       const red = cs.getPropertyValue('--bad').trim() || '#e05252';
+      const cText = cs.getPropertyValue('--text').trim() || '#e8eaf0';   // croix de survol sur le canvas (fond = panel)
       const seg = (w - padL - padR) / n;
       ctx.clearRect(0, 0, cv.width, cv.height);
       const y0 = Math.round(lineY * dpr), bh = Math.round(10 * dpr);
@@ -81,7 +82,7 @@ export function mountPriceTimeline(el){
       if(hover != null){
         const i = Math.min(n - 1, Math.max(0, hover - D.from));
         const x = Math.round((padL + i * seg + seg / 2) * dpr) + 0.5;
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, Math.round(1.5 * dpr));
+        ctx.strokeStyle = cText; ctx.lineWidth = Math.max(1, Math.round(1.5 * dpr));
         ctx.beginPath(); ctx.moveTo(x, Math.round(6 * dpr)); ctx.lineTo(x, Math.round((lineY + 12) * dpr)); ctx.stroke();
         const label = frOf(hover);
         ctx.font = 'bold ' + Math.round(11 * dpr) + 'px sans-serif';

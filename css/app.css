@@ -71,22 +71,37 @@ header {
     border: 1px solid var(--border);
     border-radius: 999px;
     height: 36px;
-    padding: 0 9px;
+    padding: 0 7px;
     cursor: pointer;
 }
-#theme-toggle img {
-    width: 17px;
-    height: 17px;
-    display: block;
-    padding: 3px;
+#theme-toggle .tcell {
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    opacity: 0.4;
-    /* SVG en fill="currentColor" servi via <img> = noir ; on le rend blanc comme --topbar-text
-       (la topbar reste sombre dans les deux thèmes) */
-    filter: brightness(0) invert(1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.45;
 }
-html[data-theme="darkmode"] #theme-toggle img[data-ticon="darkmode"],
-html[data-theme="lightmode"] #theme-toggle img[data-ticon="lightmode"] {
+/* icônes en masque CSS : la couleur vient de var(--text), donc lisible sur le fond
+   var(--panel2) du bouton dans les deux thèmes (pas de <img> : currentColor n'y passerait pas) */
+#theme-toggle .ticon {
+    width: 16px;
+    height: 16px;
+    background: var(--text);
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+}
+#theme-toggle .t-sun {
+    -webkit-mask-image: url('../assets/sun.svg');
+    mask-image: url('../assets/sun.svg');
+}
+#theme-toggle .t-moon {
+    -webkit-mask-image: url('../assets/moon.svg');
+    mask-image: url('../assets/moon.svg');
+}
+html[data-theme="darkmode"] #theme-toggle .tcell[data-ticon="darkmode"],
+html[data-theme="lightmode"] #theme-toggle .tcell[data-ticon="lightmode"] {
     opacity: 1;
     background: var(--accent-soft);
     outline: 1px solid var(--accent);
@@ -95,7 +110,7 @@ html[data-theme="lightmode"] #theme-toggle img[data-ticon="lightmode"] {
     font-size: 19px;
 }
 #topbar h1 span {
-    color: var(--accent);
+    color: var(--topbar-accent, var(--accent));
 }
 .syncdot {
     margin-left: auto;
@@ -104,10 +119,10 @@ html[data-theme="lightmode"] #theme-toggle img[data-ticon="lightmode"] {
     white-space: nowrap;
 }
 .syncdot.ok {
-    color: var(--ok);
+    color: var(--topbar-ok, var(--ok));
 }
 .syncdot.off {
-    color: var(--warn);
+    color: var(--topbar-warn, var(--warn));
 }
 .tagline {
     color: var(--topbar-muted);
@@ -202,7 +217,7 @@ body.sideoff #sidebar {
     transform: translateX(-100%);
 }
 .rl-badge {
-    color: #f26a6a;
+    color: var(--bad);
     font-weight: 700;
     font-size: 10.5px;
     background: rgba(242, 106, 106, 0.12);
@@ -635,7 +650,7 @@ canvas.chart {
 .tabs button.active {
     color: var(--on-accent);
     border-color: var(--accent);
-    background: var(--accent-soft);
+    background: var(--accent);
 }
 .binderchip {
     display: inline-flex;
@@ -970,7 +985,7 @@ input[type="range"] {
     color: var(--bad);
 }
 .foil-badge {
-    color: #f5c97b;
+    color: var(--warn);
     font-weight: 700;
     font-size: 11px;
     background: rgba(245, 201, 123, 0.12);

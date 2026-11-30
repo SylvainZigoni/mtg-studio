@@ -1,26 +1,33 @@
 /* themes.css — palettes de l'application (chargé APRÈS app.css)
    Deux thèmes uniquement : darkmode (défaut) et lightmode.
    Le thème actif est posé sur <html data-theme="..."> par le script inline
-   d'index.html (avant peinture, anti-FOUC) puis par js/core/themes.js. */
+   d'index.html (avant peinture, anti-FOUC) puis par js/core/themes.js.
+   Audit contraste (price_cache/contrast_audit.cjs) : texte >= 4.5:1 sur panel/fond. */
 
 /* Thème par défaut = sombre */
 html[data-theme="darkmode"]{
   --bg:#12141c; --panel:#1b1f2b; --panel2:#232838; --text:#e8eaf0; --muted:#9aa1b5;
-  --accent:#5b8cff; --on-accent:#ffffff; --ok:#3ecf6f; --warn:#ffb74d; --bad:#ff5b6a;
+  --accent:#5b8cff; --on-accent:#0a0f1e; --ok:#3ecf6f; --warn:#ffb74d; --bad:#ff5b6a;
   --border:#2e3547; --topbar-a:#1a2540; --topbar-b:#251b40; --topbar-text:#e8eaf0; --topbar-muted:#9aa1b5;
   --accent-soft:rgba(91,140,255,.15); --accent2:#a88bff; --accent2-soft:rgba(124,91,255,.15);
   --chip-bg:rgba(0,0,0,.75); --chip-text:#ffffff;
   --seticon-filter:grayscale(1) brightness(0) invert(.8);
+  /* lettres de couleur de mana (vues collection/browse) : claires sur fond sombre */
+  --cW:#f4e8a6; --cU:#6db3f2; --cB:#b5a6f4; --cR:#f26a6a; --cG:#7ec97e;
   color-scheme: dark;
 }
 
-/* Light mode (clair) = ex « Refreshing Summer fun » : #8ecae6 #219ebc #023047 #ffb703 #fb8500 */
+/* Light mode (clair) = ex « Refreshing Summer fun » : #8ecae6 #219ebc #023047 #ffb703 #fb8500
+   (accent/status assombris pour passer 4.5:1 sur panel blanc ; topbar assombri pour le texte blanc) */
 html[data-theme="lightmode"]{
   --bg:#e3f2fa; --panel:#ffffff; --panel2:#eaf6fc; --text:#023047; --muted:#4f7186;
-  --accent:#fb8500; --on-accent:#ffffff; --ok:#2a9d8f; --warn:#e69a00; --bad:#e63946;
-  --border:#bcdcec; --topbar-a:#219ebc; --topbar-b:#023047; --topbar-text:#ffffff; --topbar-muted:rgba(255,255,255,.75);
-  --accent-soft:rgba(251,133,0,.16); --accent2:#219ebc; --accent2-soft:rgba(33,158,188,.16);
+  --accent:#a85600; --on-accent:#ffffff; --ok:#146a5e; --warn:#8f5a00; --bad:#c22733;
+  --border:#bcdcec; --topbar-a:#0b5e7d; --topbar-b:#023047; --topbar-text:#ffffff; --topbar-muted:rgba(255,255,255,.75);
+  --topbar-accent:#ffffff; --topbar-ok:#6ee7a8; --topbar-warn:#fcd34d;
+  --accent-soft:rgba(168,86,0,.16); --accent2:#14718c; --accent2-soft:rgba(20,113,140,.16);
   --chip-bg:rgba(2,48,71,.85); --chip-text:#ffffff;
   --seticon-filter:grayscale(1) brightness(0) invert(.3);
+  /* lettres de mana : foncées sur fond clair */
+  --cW:#8a6d00; --cU:#2a6fb0; --cB:#6a4fb0; --cR:#c23a3a; --cG:#2f7a33;
   color-scheme: light;
 }

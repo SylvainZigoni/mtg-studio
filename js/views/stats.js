@@ -109,7 +109,7 @@ function renderStatsBody(body, ms, tab){
   ${ms.length<2 ? '<p class="hint">Enregistrez des matchs (onglet ⚔️) pour voir les statistiques se construire.</p>' : `
   <div class="statgrid">
     <div class="panel"><h4 class="sub">Winrate global</h4><canvas class="chart" id="donut"></canvas>
-      <div class="hint" style="text-align:center"><span style="color:#3ecf6f">victoires</span> · <span style="color:#9aa1b5">nuls</span> · <span style="color:#ff5b6a">défaites</span></div></div>
+      <div class="hint" style="text-align:center"><span style="color:var(--ok)">victoires</span> · <span style="color:var(--muted)">nuls</span> · <span style="color:var(--bad)">défaites</span></div></div>
     <div class="panel"><h4 class="sub">Impact des mulligans (winrate par manche)</h4>
       <table><tr><td>Manche sans mulligan</td><td><b>${wrm(gamesNoMull)??'—'}%</b> (${gamesNoMull.length})</td></tr>
       <tr><td>Manche avec mulligan(s)</td><td><b>${wrm(gamesMull)??'—'}%</b> (${gamesMull.length})</td></tr></table></div>

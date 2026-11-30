@@ -10,7 +10,7 @@ const THEME_KEY = 'mtg_theme';
 
 const THEMES = [
   { id: 'darkmode',  name: 'Dark mode',  dark: true,  swatch: '#5b8cff' },
-  { id: 'lightmode', name: 'Light mode', dark: false, swatch: '#fb8500' },
+  { id: 'lightmode', name: 'Light mode', dark: false, swatch: '#a85600' },
 ];
 
 /* Anciens ids supprimés -> thème de repli (refreshing-summer devient lightmode,
