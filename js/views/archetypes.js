@@ -89,7 +89,7 @@ async function vArchetypes(app){
     clearTimeout(ar._rt);
     ar._rt = setTimeout(() => {
       ar.dateFrom = +evmin.value; ar.dateTo = +evmax.value;
-      if(ar.arch) renderArch(app);   // le tableau des decks est re-filtré par date (search) ; TODO: idem pour /api/decks/arch
+      if(ar.arch) renderArch(app);   // la jauge de dates re-filtre l'archétype (cartes) et le tableau des decks
     }, 250);
   };
   evmin.oninput = onrange; evmax.oninput = onrange;
@@ -104,9 +104,12 @@ async function renderArch(app){
   body.innerHTML = '<div class="panel" id="archdv"><p class="hint">Chargement…</p></div>';
   bindArchDv(app);
   ar.page = 1;
+  const qa = new URLSearchParams({ fmt: ar.fmt, arch: ar.arch, side: '1', limit: '2000' });   // limit=2000 : toutes les cartes de l'archétype, pour des totaux de groupe exacts
+  if(ar.dateFrom != null) qa.set('dateFrom', isoOf(ar.dateFrom));   // la jauge de dates filtre aussi l'échantillon de l'archétype
+  if(ar.dateTo != null) qa.set('dateTo', isoOf(ar.dateTo));
   let ja = null;
   try{
-    ja = await (await fetch('/api/decks/arch?fmt=' + encodeURIComponent(ar.fmt) + '&arch=' + encodeURIComponent(ar.arch) + '&side=1&limit=2000')).json();   // limit=2000 : toutes les cartes de l'archétype, pour des totaux de groupe exacts
+    ja = await (await fetch('/api/decks/arch?' + qa.toString())).json();
   }catch(e){}
   if(!ja || !ja.ok){ body.innerHTML = '<div class="panel" id="archdv"><p class="hint">⚠ Analyse indisponible (GET /api/decks/arch).</p></div>'; return; }
   await fetchTable();

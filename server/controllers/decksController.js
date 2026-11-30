@@ -378,15 +378,22 @@ export function apiDecksArch(req, res) {
   const arch = String(q.arch || '');
   const side = q.side === '1';
   const limit = Math.min(2000, Math.max(1, parseInt(q.limit, 10) || 200));   // défaut 200 (rétrocompatible), max 2000 = toutes les cartes d'un archétype
+  const dateFrom = String(q.dateFrom || '').trim();
+  const dateTo = String(q.dateTo || '').trim();
   let archSql = '', archArgs = [];
   if (arch === '(sans archétype)') archSql = "AND (d.archetype IS NULL OR d.archetype = '')";
   else if (arch) { archSql = 'AND lower(d.archetype) = lower(?)'; archArgs = [arch]; }
+  // filtre par plage de dates (event_date, jointure events comme /api/decks/search) :
+  // l'échantillon (total) et les cartes agrégées portent alors sur cette période
+  let dateSql = '', dateArgs = [];
+  if (dateFrom) { dateSql += ' AND e.event_date >= ?'; dateArgs.push(dateFrom); }
+  if (dateTo)   { dateSql += ' AND e.event_date <= ?'; dateArgs.push(dateTo); }
   const boards = side ? "('main','side')" : "('main')";
-  const total = c.prepare('SELECT COUNT(*) n FROM decks d WHERE d.fetched = 1 AND d.format = ? ' + archSql).get(fmt, ...archArgs).n;
-  const cards = c.prepare("SELECT c.card card, COUNT(DISTINCT c.did) decks, SUM(c.qty) qty, COUNT(DISTINCT CASE WHEN c.board = 'main' THEN c.did END) decksMain, SUM(CASE WHEN c.board = 'main' THEN c.qty ELSE 0 END) qtyMain, COUNT(DISTINCT CASE WHEN c.board = 'side' THEN c.did END) decksSide, SUM(CASE WHEN c.board = 'side' THEN c.qty ELSE 0 END) qtySide FROM deck_cards c JOIN decks d ON d.did = c.did WHERE d.fetched = 1 AND d.format = ? AND c.board IN " + boards + ' ' + archSql + ' GROUP BY c.card ORDER BY decks DESC, qty DESC LIMIT ?')
-    .all(fmt, ...archArgs, limit)
+  const total = c.prepare('SELECT COUNT(*) n FROM decks d JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? ' + archSql + dateSql).get(fmt, ...archArgs, ...dateArgs).n;
+  const cards = c.prepare("SELECT c.card card, COUNT(DISTINCT c.did) decks, SUM(c.qty) qty, COUNT(DISTINCT CASE WHEN c.board = 'main' THEN c.did END) decksMain, SUM(CASE WHEN c.board = 'main' THEN c.qty ELSE 0 END) qtyMain, COUNT(DISTINCT CASE WHEN c.board = 'side' THEN c.did END) decksSide, SUM(CASE WHEN c.board = 'side' THEN c.qty ELSE 0 END) qtySide FROM deck_cards c JOIN decks d ON d.did = c.did JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? AND c.board IN " + boards + ' ' + archSql + dateSql + ' GROUP BY c.card ORDER BY decks DESC, qty DESC LIMIT ?')
+    .all(fmt, ...archArgs, ...dateArgs, limit)
     .map(r => ({ card: r.card, decks: r.decks, qty: r.qty, decksMain: r.decksMain || 0, qtyMain: r.qtyMain || 0, decksSide: r.decksSide || 0, qtySide: r.qtySide || 0 }));
-  sendJson(res, 200, { ok: true, fmt, arch: arch || null, side, total, limit, cards });
+  sendJson(res, 200, { ok: true, fmt, arch: arch || null, side, total, limit, dateFrom: dateFrom || null, dateTo: dateTo || null, cards });
 }
 
 export function apiDecksTopCards(req, res) {
