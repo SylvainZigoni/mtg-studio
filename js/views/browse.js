@@ -477,10 +477,10 @@ function advSortOrder(){
 async function renderAdvResults(app){
   const box = app.querySelector('#searchres');
   if(!box || !advLast) return;
+  let cards = advLast.data.slice();
   // badges ×N (carte+édition) servis par /api/collection/qty?pairs=… — collection non chargée en mémoire
   const qs = await collQtyPairs(cards.map(c => ({ name: c.name, set: c.set })));
   const ownMap = new Map(cards.map((c, i) => [norm(c.name) + '|' + (c.set || ''), qs[i] || 0]));
-  let cards = advLast.data.slice();
   if(advF.owned && advOwnedLocal) cards = cards.filter(c => (ownMap.get(norm(c.name)+'|'+(c.set||'')) || 0) > 0);   // repli si >200 cartes
   if(advF.pmin !== '') cards = cards.filter(c => (dbPrice(c.id, false) ?? Infinity) >= +advF.pmin);   // prix = prices.db (dbPrice), jamais Scryfall
   if(advF.pmax !== '') cards = cards.filter(c => (dbPrice(c.id, false) ?? 0) <= +advF.pmax);
