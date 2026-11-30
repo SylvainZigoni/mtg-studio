@@ -3,7 +3,8 @@
    VUE ARCHÉTYPES (branche dev-archetype)
    - barre de filtres : format + archétype (selects), jauge de
      dates à 2 curseurs (.evrange, bornes = /api/decks/meta via
-     loadFmtMeta/t8dateBounds de decks.js)
+     loadFmtMeta/t8dateBounds de decks.js) + 2 date pickers calendrier
+     (input[type=date]) synchronisés avec la frise
    - panneau unique #archdv : en-tête (dv-head) + visualiseur de
      deck partagé (renderDeckViewer de decks.js)
        · mode agrégat : liste main+sideboard fusionnée (quantités
@@ -19,7 +20,7 @@
    ============================================================ */
 import { FMT_NAMES, esc, norm, fmtName, frDate } from '../core/util.js';
 import { collection } from '../core/model.js';
-import { isoOf } from '../core/pricedb.js';
+import { ordOf, isoOf } from '../core/pricedb.js';
 import { parseLists } from '../core/decks.js';
 import { gatherMeta, renderDeckViewer, loadFmtMeta, t8dateBounds, analyzeList, dvHeadT8 } from './decks.js';
 import { R } from '../core/registry.js';
@@ -61,6 +62,9 @@ async function vArchetypes(app){
         <input type="range" id="a-evmax" min="${b.min}" max="${b.max}" step="1" value="${ar.dateTo}">
         <div class="ev-labs"><span id="a-evlabmin">${frDate(isoOf(ar.dateFrom))}</span><span id="a-evlabmax">${frDate(isoOf(ar.dateTo))}</span></div>
       </div>
+      <input type="date" id="a-dfrom" min="${isoOf(b.min)}" max="${isoOf(b.max)}" value="${isoOf(ar.dateFrom)}" title="Date de début (calendrier)">
+      <span class="hint">→</span>
+      <input type="date" id="a-dto" min="${isoOf(b.min)}" max="${isoOf(b.max)}" value="${isoOf(ar.dateTo)}" title="Date de fin (calendrier)">
     </div>
   </div>
   <div id="a-body">${ar.arch ? '<div class="panel" id="archdv"><p class="hint">Chargement…</p></div>'
@@ -72,27 +76,42 @@ async function vArchetypes(app){
     e.currentTarget.classList.toggle('active', ar.low5);
     if(ar.arch && !ar.deck) renderDV(app);
   };
-  /* jauge de dates : même logique que l'onglet Decks (clamp, labels, debounce 250 ms) */
+  /* jauge de dates + date pickers calendrier : synchronisés dans les deux sens
+     (même logique que l'onglet Decks : clamp, labels, debounce 250 ms) */
   const evmin = app.querySelector('#a-evmin'), evmax = app.querySelector('#a-evmax');
+  const dfrom = app.querySelector('#a-dfrom'), dto = app.querySelector('#a-dto');
   const labs = () => {
     app.querySelector('#a-evlabmin').textContent = frDate(isoOf(+evmin.value));
     app.querySelector('#a-evlabmax').textContent = frDate(isoOf(+evmax.value));
+    if(dfrom) dfrom.value = isoOf(+evmin.value);   // la frise met à jour les date pickers
+    if(dto) dto.value = isoOf(+evmax.value);
     const f = app.querySelector('#a-evfill'), mn = +evmin.min, mx = +evmax.max;
     if(mx > mn){
       f.style.left  = ((+evmin.value - mn) / (mx - mn) * 100) + '%';
       f.style.right = (100 - (+evmax.value - mn) / (mx - mn) * 100) + '%';
     }
   };
-  const onrange = () => {
-    evmin.max = evmax.value; evmax.min = evmin.value;
-    labs();
+  const commit = () => {
     clearTimeout(ar._rt);
     ar._rt = setTimeout(() => {
       ar.dateFrom = +evmin.value; ar.dateTo = +evmax.value;
-      if(ar.arch) renderArch(app);   // la jauge de dates re-filtre l'archétype (cartes) et le tableau des decks
+      if(ar.arch) renderArch(app);   // la plage de dates re-filtre l'archétype (cartes) et le tableau des decks
     }, 250);
   };
+  const onrange = () => {
+    evmin.max = evmax.value; evmax.min = evmin.value;
+    labs(); commit();
+  };
   evmin.oninput = onrange; evmax.oninput = onrange;
+  /* date picker -> curseurs de la frise */
+  const ondate = () => {
+    if(dfrom.value) evmin.value = String(Math.max(b.min, Math.min(b.max, ordOf(dfrom.value))));
+    if(dto.value) evmax.value = String(Math.max(b.min, Math.min(b.max, ordOf(dto.value))));
+    evmin.max = evmax.value; evmax.min = evmin.value;
+    labs(); commit();
+  };
+  if(dfrom) dfrom.onchange = ondate;
+  if(dto) dto.onchange = ondate;
   labs();
   if(ar.arch) await renderArch(app);
 }
