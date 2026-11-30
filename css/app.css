@@ -64,6 +64,7 @@ header {
 /* switch dark/light du header : pastille sun (lightmode) + moon (darkmode),
    l'icône du thème actif est mise en évidence (html[data-theme] posé par js/core/themes.js) */
 #theme-toggle {
+    margin-left: auto;   /* le switch occupe la place de l'ancien indicateur de synchro, à droite */
     display: flex;
     align-items: center;
     gap: 4px;
@@ -111,18 +112,6 @@ html[data-theme="lightmode"] #theme-toggle .tcell[data-ticon="lightmode"] {
 }
 #topbar h1 span {
     color: var(--topbar-accent, var(--accent));
-}
-.syncdot {
-    margin-left: auto;
-    font-size: 12px;
-    align-self: center;
-    white-space: nowrap;
-}
-.syncdot.ok {
-    color: var(--topbar-ok, var(--ok));
-}
-.syncdot.off {
-    color: var(--topbar-warn, var(--warn));
 }
 .tagline {
     color: var(--topbar-muted);
