@@ -19,6 +19,7 @@ function chartDonut(cv, vals, labels, colors){
   const panel2 = cs.getPropertyValue('--panel2').trim() || '#232838';
   const textC = cs.getPropertyValue('--text').trim() || '#e8eaf0';
   const muted = cs.getPropertyValue('--muted').trim() || '#9aa1b5';
+  colors = colors.map(c => c.startsWith('var(') ? (cs.getPropertyValue(c.slice(4,-1)).trim() || '#888') : c);   // canvas ne résout pas var(--…)
   const total = vals.reduce((a,b)=>a+b,0) || 1;
   let ang = -Math.PI/2;
   vals.forEach((v,i) => {
@@ -39,6 +40,7 @@ function chartBars(cv, labels, vals, colors, fmtV){
   const cs = getComputedStyle(document.documentElement);
   const muted = cs.getPropertyValue('--muted').trim() || '#9aa1b5';
   const textC = cs.getPropertyValue('--text').trim() || '#e8eaf0';
+  colors = colors.map(c => c.startsWith('var(') ? (cs.getPropertyValue(c.slice(4,-1)).trim() || '#888') : c);   // canvas ne résout pas var(--…)
   const max = Math.max(...vals, 1);
   const bw = (W-40)/vals.length;
   ctx.textAlign='center';
@@ -119,11 +121,11 @@ function renderStatsBody(body, ms, tab){
     <div class="panel"><h4 class="sub">Matchs par mois</h4><canvas class="chart" id="months"></canvas></div>
   </div>`}`;
   if(ms.length>=2){
-    chartDonut($('#donut'), [wins, draws, losses], ['victoires','nuls','défaites'], ['#3ecf6f','#9aa1b5','#ff5b6a']);
+    chartDonut($('#donut'), [wins, draws, losses], ['victoires','nuls','défaites'], ['var(--ok)','var(--muted)','var(--bad)']);
     const byMonth = new Map();
     ms.forEach(m => { const k = (m.date||'').slice(0,7); byMonth.set(k, (byMonth.get(k)||0)+1); });
     const months = [...byMonth.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12);
-    chartBars($('#months'), months.map(x=>x[0].slice(2)), months.map(x=>x[1]), ['#5b8cff']);
+    chartBars($('#months'), months.map(x=>x[0].slice(2)), months.map(x=>x[1]), ['var(--accent)']);
   }
 }
 

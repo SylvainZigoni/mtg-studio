@@ -13,7 +13,7 @@ html[data-theme="darkmode"]{
   --chip-bg:rgba(0,0,0,.75); --chip-text:#ffffff;
   --seticon-filter:grayscale(1) brightness(0) invert(.8);
   /* lettres de couleur de mana (vues collection/browse) : claires sur fond sombre */
-  --cW:#f4e8a6; --cU:#6db3f2; --cB:#b5a6f4; --cR:#f26a6a; --cG:#7ec97e;
+  --cW:#f4e8a6; --cU:#6db3f2; --cB:#b5a6f4; --cR:#f26a6a; --cG:#7ec97e; --cC:#c8c8c8;
   color-scheme: dark;
 }
 
@@ -28,6 +28,6 @@ html[data-theme="lightmode"]{
   --chip-bg:rgba(2,48,71,.85); --chip-text:#ffffff;
   --seticon-filter:grayscale(1) brightness(0) invert(.3);
   /* lettres de mana : foncées sur fond clair */
-  --cW:#8a6d00; --cU:#2a6fb0; --cB:#6a4fb0; --cR:#c23a3a; --cG:#2f7a33;
+  --cW:#8a6d00; --cU:#2a6fb0; --cB:#6a4fb0; --cR:#c23a3a; --cG:#2f7a33; --cC:#6b7280;
   color-scheme: light;
 }
