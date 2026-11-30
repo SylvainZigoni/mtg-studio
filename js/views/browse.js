@@ -38,7 +38,7 @@ function advFilterBarHTML(withSet){
       </div>
       <span class="colorpick" id="adpick-colors">
         ${['W','U','B','R','G'].map(c => `<span data-c="${c}" class="${advF.colors.includes(c)?'on':''}"
-          style="color:${({W:'#f4e8a6',U:'#6db3f2',B:'#b5a6f4',R:'#f26a6a',G:'#7ec97e'})[c]}">${c}</span>`).join('')}
+          style="color:${({W:'var(--cW)',U:'var(--cU)',B:'var(--cB)',R:'var(--cR)',G:'var(--cG)'})[c]}">${c}</span>`).join('')}
       </span>
       <div class="multisel" id="adpick-types">
         <button class="btn ghost" style="padding:6px 10px">Type : ${advF.types.length||'tous'} ▾</button>

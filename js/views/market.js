@@ -138,6 +138,7 @@ function drawHist(cv, hist){
   const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
   const cOk = cs.getPropertyValue('--ok').trim() || '#4caf50';
   const cBad = cs.getPropertyValue('--bad').trim() || '#ff5b6a';
+  const cMuted = cs.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.55)';
   ctx.clearRect(0, 0, w, h);
   if(!hist.length) return;
   const maxN = Math.max(...hist.map(b => b.n), 1);
@@ -150,8 +151,8 @@ function drawHist(cv, hist){
     ctx.fillRect(i * bw + 1, h - 14 - bh, Math.max(1, bw - 2), bh);
   });
   ctx.globalAlpha = 1;
-  if(zeroX != null){ ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(zeroX, 4); ctx.lineTo(zeroX, h - 14); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+  if(zeroX != null){ ctx.strokeStyle = cMuted; ctx.beginPath(); ctx.moveTo(zeroX, 4); ctx.lineTo(zeroX, h - 14); ctx.stroke(); }
+  ctx.fillStyle = cMuted; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
   ctx.fillText((hist[0].lo*100).toFixed(0) + '%', 2, h - 2);
   ctx.textAlign = 'right';
   ctx.fillText('+' + (hist[hist.length-1].hi*100).toFixed(0) + '%', w - 2, h - 2);
@@ -160,6 +161,10 @@ function drawHist(cv, hist){
 function drawIndex(cv, index){
   const H = 110;
   const dpr = window.devicePixelRatio || 1;
+  const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
+  const accent = cs.getPropertyValue('--accent').trim() || '#888';
+  const cMuted = cs.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.55)';
+  const cText = cs.getPropertyValue('--text').trim() || '#e8eaf0';
   const w = cv.clientWidth || cv.parentElement.clientWidth || 400;
   cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px';
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -171,19 +176,19 @@ function drawIndex(cv, index){
     const span = Math.max(1e-9, hi - lo);
     const X = i => 4 + (w - 8) * i / (index.length - 1 || 1);
     const Y = v => H - 16 - (H - 24) * (v - lo) / span;
-    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = cMuted; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(0, Y(100)); ctx.lineTo(w, Y(100)); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#888'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.beginPath();
     index.forEach((p, i) => { const x = X(i), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '10px sans-serif';
+    ctx.fillStyle = cMuted; ctx.font = '10px sans-serif';
     ctx.textAlign = 'left'; ctx.fillText(index[0][0], 4, 10);
     ctx.textAlign = 'right'; ctx.fillText(index[index.length-1][0] + ' · ' + index[index.length-1][1], w - 4, 10);
     if(hov != null){
       const p = index[Math.max(0, Math.min(index.length - 1, hov))];
       const x = X(hov), y = Y(p[1]);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+      ctx.fillStyle = cText; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
       const label = `${p[0]} · ${p[1]}`;
       ctx.font = 'bold 11px sans-serif';
       const tw = ctx.measureText(label).width + 10;
@@ -202,56 +207,106 @@ function drawIndex(cv, index){
   cv.onmouseleave = () => paint(null);
 }
 
-/* grosse sparkline de la valorisation TOTALE des cartes filtrees : pts = [[iso, EUR]] ;
-   survol -> fenetre sous le pointeur avec date jj/mm/aaaa + montant */
-function drawTotal(cv, pts){
-  const H = 120;
+/* grosse courbe plein largeur — graphique global de l'onglet Marché (#mk-total : pts = [[iso, EUR]])
+   ET graphique de la popup carte (R.drawTotal avec opts.series = [{pts, color, label}…], ex. Normal/Foil) :
+   même design dans les deux cas — aire sous la courbe, axe des dates, infobulle au survol.
+   opts = { H, series } ; sans opts.series, un appel drawTotal(cv, pts) behave comme avant. */
+function drawTotal(cv, pts, opts){
+  opts = opts || {};
+  const H = opts.H || 120;
+  const series = (opts.series && opts.series.length) ? opts.series : [{ pts: pts || [], color: null, label: '' }];
+  const main = series.find(s => s.pts && s.pts.length) || { pts: [] };
+  const allPts = series.flatMap(s => s.pts || []);
   const dpr = window.devicePixelRatio || 1;
-  const accent = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim() || '#5b8cff';   // canvas ne résout pas var(--accent)
+  const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
+  const accent = cs.getPropertyValue('--accent').trim() || '#5b8cff';
+  const cSoft = cs.getPropertyValue('--accent-soft').trim() || 'rgba(91,140,255,.10)';
+  const cMuted = cs.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.55)';
+  const cText = cs.getPropertyValue('--text').trim() || '#e8eaf0';
   const w = cv.clientWidth || cv.parentElement.clientWidth || 400;
   cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px';
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // échelle commune : ordonnées = prix (5 graduations) ; padL = marge gauche pour leurs étiquettes
+  const vals = allPts.map(p => p[1]);
+  const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+  const span = Math.max(1e-9, hi - lo);
+  ctx.font = '10px sans-serif';
+  let padL = 4;
+  for(let g = 0; g <= 4; g++) padL = Math.max(padL, ctx.measureText(eur(lo + span * g / 4)).width + 8);
+  const Y = v => H - 18 - (H - 32) * (v - lo) / span;
+  const Xof = n => i => padL + (w - padL - 4) * i / (n - 1 || 1);
   const paint = (hov, mx, my) => {
     ctx.clearRect(0, 0, w, H);
-    if(!pts || !pts.length){
-      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+    if(!allPts.length){
+      ctx.fillStyle = cMuted; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('Aucun prix historise sur la periode.', 4, H / 2); return;
     }
-    const vals = pts.map(p => p[1]);
-    const lo = Math.min(...vals), hi = Math.max(...vals);
-    const span = Math.max(1e-9, hi - lo);
-    const X = i => 4 + (w - 8) * i / (pts.length - 1 || 1);
-    const Y = v => H - 18 - (H - 32) * (v - lo) / span;
-    ctx.beginPath(); ctx.moveTo(X(0), H - 14);
-    pts.forEach((p, i) => ctx.lineTo(X(i), Y(p[1])));
-    ctx.lineTo(X(pts.length - 1), H - 14); ctx.closePath();
-    ctx.fillStyle = 'rgba(91,140,255,.10)'; ctx.fill();
-    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.beginPath();
-    pts.forEach((p, i) => { const x = X(i), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '10px sans-serif';
-    ctx.textAlign = 'left'; ctx.fillText(isoFr(pts[0][0]) + ' - ' + eur(lo), 4, 12);
-    ctx.fillText(isoFr(pts[0][0]), 4, H - 4);
-    ctx.textAlign = 'right'; ctx.fillText(isoFr(pts[pts.length - 1][0]) + ' - ' + eur(pts[pts.length - 1][1]), w - 4, H - 4);
-    if(hov != null){
-      const p = pts[Math.max(0, Math.min(pts.length - 1, hov))];
+    // axe des ordonnées : grille horizontale + étiquettes de prix
+    for(let g = 0; g <= 4; g++){
+      const v = lo + span * g / 4, y = Y(v);
+      ctx.strokeStyle = cMuted; ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - 4, y); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = cMuted; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(eur(v), padL - 4, y + 3);
+    }
+    ctx.textAlign = 'left';
+    for(const s of series){   // aire + courbe de chaque série (couleur propre ou accent)
+      if(!s.pts || !s.pts.length) continue;
+      const n = s.pts.length;
+      const X = Xof(n);
+      ctx.beginPath(); ctx.moveTo(X(0), H - 14);
+      s.pts.forEach((p, i) => ctx.lineTo(X(i), Y(p[1])));
+      ctx.lineTo(X(n - 1), H - 14); ctx.closePath();
+      if(s.color){ ctx.globalAlpha = 0.12; ctx.fillStyle = s.color; ctx.fill(); ctx.globalAlpha = 1; }
+      else { ctx.fillStyle = cSoft; ctx.fill(); }
+      ctx.strokeStyle = s.color || accent; ctx.lineWidth = 2; ctx.beginPath();
+      s.pts.forEach((p, i) => { const x = X(i), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+    }
+    const hasLegend = series.some(s => s.label);
+    ctx.fillStyle = cMuted; ctx.font = '10px sans-serif';
+    ctx.textAlign = 'left';
+    if(main.pts.length){   // axe des abscisses : dates 1ʳᵉ / dernière en bas (valeurs déjà sur l'axe Y)
+      ctx.fillText(isoFr(main.pts[0][0]), padL, H - 4);
+      ctx.textAlign = 'right';
+      ctx.fillText(isoFr(main.pts[main.pts.length - 1][0]) + ' - ' + eur(main.pts[main.pts.length - 1][1]), w - 4, H - 4);
+    }
+    if(hasLegend){   // légende en haut à gauche quand les séries ont un label (popup Normal/Foil)
+      let lx = padL; ctx.textAlign = 'left';
+      for(const s of series){
+        if(!s.label || !s.pts || !s.pts.length) continue;
+        ctx.fillStyle = s.color || accent; ctx.fillRect(lx, 3, 8, 3);
+        ctx.fillStyle = cMuted; ctx.fillText(s.label, lx + 12, 9);
+        lx += 12 + ctx.measureText(s.label).width + 10;
+      }
+    }
+    if(hov != null && main.pts.length){
+      const n = main.pts.length;
+      const X = Xof(n);
+      const p = main.pts[Math.max(0, Math.min(n - 1, hov))];
       const x = X(hov), y = Y(p[1]);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
-      const label = `${isoFr(p[0])} . ${eur(p[1])}`;
+      ctx.fillStyle = cText; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+      const lines = series.filter(s => s.pts && s.pts.length).map(s => {
+        const q = s.pts[Math.max(0, Math.min(s.pts.length - 1, hov))];
+        return { color: s.color || '#fff', txt: `${s.label ? s.label + ' · ' : ''}${isoFr(q[0])} · ${eur(q[1])}` };
+      });
       ctx.font = 'bold 11px sans-serif';
-      const tw = ctx.measureText(label).width + 10;
+      const tw = Math.max(...lines.map(l => ctx.measureText(l.txt).width)) + 10;
+      const th = lines.length * 13 + 6;
       const bx = Math.min(Math.max((mx != null ? mx : x) - tw / 2, 2), w - tw - 2);
-      const by = my != null ? Math.min(my + 12, H - 18) : 14;
-      ctx.fillStyle = 'rgba(20,22,30,.92)'; ctx.fillRect(bx, by, tw, 16);
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 15);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, bx + 5, by + 12);
+      const by = my != null ? Math.min(my + 12, H - th - 2) : 14;
+      ctx.fillStyle = 'rgba(20,22,30,.92)'; ctx.fillRect(bx, by, tw, th);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, th - 1);
+      lines.forEach((l, i) => { ctx.fillStyle = l.color; ctx.textAlign = 'left'; ctx.fillText(l.txt, bx + 5, by + 13 + i * 13); });
     }
   };
   paint(null);
   cv.onmousemove = e => {
     const r = cv.getBoundingClientRect();
-    const i = Math.round((e.clientX - r.left - 4) / (r.width - 8) * (pts.length - 1 || 0));
-    paint(Math.max(0, Math.min(pts.length - 1, i)), e.clientX - r.left, e.clientY - r.top);
+    const n = main.pts.length || 1;
+    const i = Math.round((e.clientX - r.left - padL) / (r.width - padL - 4) * (n - 1 || 0));
+    paint(Math.max(0, Math.min(n - 1, i)), e.clientX - r.left, e.clientY - r.top);
   };
   cv.onmouseleave = () => paint(null);
 }
@@ -262,7 +317,10 @@ function drawSpark(cv, pts, opts){
   const series = opts.series || [{pts:pts, color:null, label:''}];   // defaut : 1 courbe, meme rendu qu'avant
   const W = opts.W || 110, H = opts.H || 30;
   const dpr = window.devicePixelRatio || 1;
-  const accent = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim() || '#5b8cff';
+  const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
+  const accent = cs.getPropertyValue('--accent').trim() || '#5b8cff';
+  const cMuted = cs.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.75)';
+  const cText = cs.getPropertyValue('--text').trim() || '#e8eaf0';
   cv.width = W * dpr; cv.height = H * dpr;
   cv.style.width = opts.W ? '100%' : W + 'px'; cv.style.height = H + 'px';
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -287,7 +345,7 @@ function drawSpark(cv, pts, opts){
       for(const s of series){
         if(!s.label || !s.pts || !s.pts.length) continue;
         ctx.fillStyle = s.color || accent; ctx.fillRect(lx, 3, 8, 3);
-        ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(s.label, lx + 12, 9);
+        ctx.fillStyle = cMuted; ctx.fillText(s.label, lx + 12, 9);
         lx += 12 + ctx.measureText(s.label).width + 10;
       }
     }
@@ -301,7 +359,7 @@ function drawSpark(cv, pts, opts){
       if(lines.length){
         const s0 = series.find(s => s.pts && s.pts.length);
         const p0 = s0.pts[Math.max(0, Math.min(s0.pts.length - 1, hov))];
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(hov), Y(p0[1]), 2.5, 0, 7); ctx.fill();
+        ctx.fillStyle = cText; ctx.beginPath(); ctx.arc(X(hov), Y(p0[1]), 2.5, 0, 7); ctx.fill();
         ctx.font = 'bold 10px sans-serif';
         const tw = Math.max(...lines.map(l => ctx.measureText(l.txt).width)) + 8;
         const th = lines.length * 13 + 4;
@@ -687,6 +745,8 @@ function vMarket(app){
 function drawPriceChart(cv, series){
   const all = series.filter(s => s.pts.length);
   if(!all.length) return false;
+  const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
+  const cMuted = cs.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.6)';
   const ctx = cv.getContext('2d');
   const W = cv.width = cv.clientWidth * (window.devicePixelRatio||1), H = cv.height = 220 * (window.devicePixelRatio||1);
   ctx.setTransform(window.devicePixelRatio||1, 0, 0, window.devicePixelRatio||1, 0, 0);
@@ -697,14 +757,15 @@ function drawPriceChart(cv, series){
   const spanT = Math.max(1, t1 - t0), spanV = Math.max(1e-9, v1 - v0);
   const X = t => 8 + (w - 16) * (t - t0) / spanT;
   const Y = v => h - 20 - (h - 34) * (v - v0) / spanV;
-  ctx.strokeStyle = 'rgba(255,255,255,.15)';
+  ctx.strokeStyle = cMuted; ctx.globalAlpha = 0.4;
   for(let g = 0; g <= 4; g++){ const y = 10 + (h - 34) * g / 4; ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(w - 8, y); ctx.stroke(); }
+  ctx.globalAlpha = 1;
   for(const s of all){
     ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath();
     s.pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '10px sans-serif';
+  ctx.fillStyle = cMuted; ctx.font = '10px sans-serif';
   ctx.textAlign = 'left'; ctx.fillText(new Date(t0).toISOString().slice(0,10), 8, h - 6);
   ctx.textAlign = 'right'; ctx.fillText(new Date(t1).toISOString().slice(0,10), w - 8, h - 6);
   let lx = 8;
@@ -713,7 +774,7 @@ function drawPriceChart(cv, series){
     if(!s.pts.length) continue;
     ctx.fillStyle = s.color;
     ctx.fillRect(lx, 2, 10, 3);
-    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.fillStyle = cMuted;
     ctx.fillText(s.label, lx + 14, 8);
     lx += 24 + ctx.measureText(s.label).width + 24;
   }
@@ -738,6 +799,6 @@ async function loadPriceChart(c, modal){
   drawPriceChart(box.querySelector('#pricecv'), series);
 }
 
-R.views.market = vMarket; R.loadPriceChart = loadPriceChart; R.drawPriceChart = drawPriceChart; R.drawSpark = drawSpark; R.rarityDotHTML = rarityDotHTML;
+R.views.market = vMarket; R.loadPriceChart = loadPriceChart; R.drawPriceChart = drawPriceChart; R.drawSpark = drawSpark; R.drawTotal = drawTotal; R.rarityDotHTML = rarityDotHTML;
 
 export { vMarket, drawPriceChart, loadPriceChart };

@@ -1,33 +1,41 @@
 /* ============================================================
    Thèmes de l'interface — js/core/themes.js
+   Deux thèmes uniquement : darkmode (défaut) et lightmode.
    Le choix est stocké en localStorage (clé mtg_theme) et posé
    sur <html data-theme="..."> ; les palettes vivent dans css/themes.css.
+   Le switch dark/light du header (#theme-toggle) est câblé dans js/main.js.
    ============================================================ */
 
 const THEME_KEY = 'mtg_theme';
 
 const THEMES = [
-  { id: 'darkmode',           name: 'Dark mode (défaut)',      dark: true,  swatch: '#5b8cff' },
-  { id: 'refreshing-summer',  name: 'Refreshing Summer fun',   dark: false, swatch: '#fb8500' },
-  { id: 'black-gold',         name: 'Black & Gold elegance',   dark: true,  swatch: '#fca311' },
-  { id: 'summer-dream',       name: 'Summer Dream',            dark: false, swatch: '#0081a7' },
-  { id: 'summer-sunset',      name: 'Summer sunset',           dark: false, swatch: '#ff6b35' },
-  { id: 'oceanic-cactus',     name: 'Oceanic cactus',          dark: false, swatch: '#4ecdc4' },
-  { id: 'deep-sea',           name: 'Deep Sea',                dark: true,  swatch: '#748cab' },
-  { id: 'nameless',           name: 'Nameless',                dark: false, swatch: '#ff7a41' },
-  { id: 'theone',             name: 'TheOne',                  dark: false, swatch: '#08b2e3' },
+  { id: 'darkmode',  name: 'Dark mode',  dark: true,  swatch: '#5b8cff' },
+  { id: 'lightmode', name: 'Light mode', dark: false, swatch: '#a85600' },
 ];
 
+/* Anciens ids supprimés -> thème de repli (refreshing-summer devient lightmode,
+   tout le reste retombe sur darkmode) */
+const LEGACY_THEMES = { 'refreshing-summer': 'lightmode' };
+
+function normalizeTheme(id){
+  if(THEMES.some(t => t.id === id)) return id;
+  return LEGACY_THEMES[id] || 'darkmode';
+}
+
 function currentTheme(){
-  try { return JSON.parse(localStorage.getItem(THEME_KEY)) || 'darkmode'; }
+  try { return normalizeTheme(JSON.parse(localStorage.getItem(THEME_KEY))); }
   catch(e){ return 'darkmode'; }
 }
 
 function applyTheme(id){
-  if(!THEMES.some(t => t.id === id)) id = 'darkmode';
+  id = normalizeTheme(id);
   document.documentElement.dataset.theme = id;
   try { localStorage.setItem(THEME_KEY, JSON.stringify(id)); } catch(e){}
   return id;
 }
 
-export { THEMES, THEME_KEY, currentTheme, applyTheme };
+function toggleTheme(){
+  return applyTheme(currentTheme() === 'darkmode' ? 'lightmode' : 'darkmode');
+}
+
+export { THEMES, THEME_KEY, normalizeTheme, currentTheme, applyTheme, toggleTheme };

@@ -59,7 +59,7 @@ async function loadSpark(c){
   if(!series.length){ box.innerHTML = '<p class="hint">Aucun historique de prix pour cette impression (prices.db).</p>'; return; }
   box.innerHTML = '<canvas id="cp-sparkcv" class="spark" style="width:100%"></canvas>';
   const cv = box.querySelector('#cp-sparkcv');
-  if(R.drawSpark) R.drawSpark(cv, null, {W: cv.clientWidth || 600, H: 90, series});   // même modèle que l'onglet Marché
+  if(R.drawTotal) R.drawTotal(cv, null, { series });   // même design que le graphique global de l'onglet Marché (#mk-total)
 }
 
 /* popup unique fiche + ajout. ctx = {set, cn} : édition cliquée (sinon 1re impression).

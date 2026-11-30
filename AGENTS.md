@@ -78,5 +78,5 @@ Base de travail = `developpement` (jamais `main` directement), une branche `dev-
 - Decks MTGTop8 servis depuis `mtgtop8.sqlite` via `/api/decks` (décision 2026-11-17, remplace `decks.json.gz`).
 - L'app reste locale ; pas d'exposition publique.
 - Mise à jour hebdo des prix/decks gérée via `price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
-- Thèmes UI comme décrit ci-dessus ; thème par défaut `darkmode`.
+- Thèmes UI : uniquement `darkmode` (défaut) et `lightmode` (ex « Refreshing Summer fun »), switch dans la topbar (`#theme-toggle` dans `index.html`, icônes `assets/sun.svg` = lightmode / `assets/moon.svg` = darkmode, câblé dans `js/main.js`) ; les anciens ids localStorage sont migrés dans `js/core/themes.js` (`refreshing-summer` → `lightmode`, autres → `darkmode`).
 - La popup carte unique remplace `openAddPopup` (supprimé).

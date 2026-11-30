@@ -61,23 +61,57 @@ header {
     height: 36px;
     cursor: pointer;
 }
+/* switch dark/light du header : pastille sun (lightmode) + moon (darkmode),
+   l'icône du thème actif est mise en évidence (html[data-theme] posé par js/core/themes.js) */
+#theme-toggle {
+    margin-left: auto;   /* le switch occupe la place de l'ancien indicateur de synchro, à droite */
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    height: 36px;
+    padding: 0 7px;
+    cursor: pointer;
+}
+#theme-toggle .tcell {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.45;
+}
+/* icônes en masque CSS : la couleur vient de var(--text), donc lisible sur le fond
+   var(--panel2) du bouton dans les deux thèmes (pas de <img> : currentColor n'y passerait pas) */
+#theme-toggle .ticon {
+    width: 16px;
+    height: 16px;
+    background: var(--text);
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+}
+#theme-toggle .t-sun {
+    -webkit-mask-image: url('../assets/sun.svg');
+    mask-image: url('../assets/sun.svg');
+}
+#theme-toggle .t-moon {
+    -webkit-mask-image: url('../assets/moon.svg');
+    mask-image: url('../assets/moon.svg');
+}
+html[data-theme="darkmode"] #theme-toggle .tcell[data-ticon="darkmode"],
+html[data-theme="lightmode"] #theme-toggle .tcell[data-ticon="lightmode"] {
+    opacity: 1;
+    background: var(--accent-soft);
+    outline: 1px solid var(--accent);
+}
 #topbar h1 {
     font-size: 19px;
 }
 #topbar h1 span {
-    color: var(--accent);
-}
-.syncdot {
-    margin-left: auto;
-    font-size: 12px;
-    align-self: center;
-    white-space: nowrap;
-}
-.syncdot.ok {
-    color: var(--ok);
-}
-.syncdot.off {
-    color: var(--warn);
+    color: var(--topbar-accent, var(--accent));
 }
 .tagline {
     color: var(--topbar-muted);
@@ -172,7 +206,7 @@ body.sideoff #sidebar {
     transform: translateX(-100%);
 }
 .rl-badge {
-    color: #f26a6a;
+    color: var(--bad);
     font-weight: 700;
     font-size: 10.5px;
     background: rgba(242, 106, 106, 0.12);
@@ -605,7 +639,7 @@ canvas.chart {
 .tabs button.active {
     color: var(--on-accent);
     border-color: var(--accent);
-    background: var(--accent-soft);
+    background: var(--accent);
 }
 .binderchip {
     display: inline-flex;
@@ -940,7 +974,7 @@ input[type="range"] {
     color: var(--bad);
 }
 .foil-badge {
-    color: #f5c97b;
+    color: var(--warn);
     font-weight: 700;
     font-size: 11px;
     background: rgba(245, 201, 123, 0.12);

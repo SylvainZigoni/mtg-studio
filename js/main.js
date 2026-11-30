@@ -2,13 +2,14 @@
 /* ============================================================
    MTG Studio — point d'entrée (js/main.js)
    Collection + Decks MTGTop8 2026 + Matchs + Stats + Tags
-   Version 2026-11-29v (phase 2 : serveur Node zéro-dep dans server/, client en modules ES) */
+   Version 2026-11-30b (phase 2 : serveur Node zéro-dep dans server/, client en modules ES) */
 
 import { $, esc, norm } from './core/util.js';
 import { pullState, myDecks } from './core/model.js';
 import { sfAutocomplete } from './core/scryfall.js';
 import { loadLastPrices, loadPriceDays } from './core/pricedb.js';
 import { R, S } from './core/registry.js';
+import { currentTheme, applyTheme, toggleTheme } from './core/themes.js';
 import './views/collection.js';
 import './views/browse.js';
 import './views/decks.js';
@@ -51,6 +52,14 @@ $('#burger') && ($('#burger').onclick = () => {
   else document.body.classList.toggle('sideoff');
 });
 $('#scrim') && ($('#scrim').onclick = () => document.body.classList.remove('sideopen'));
+/* ---- switch dark / light dans le header (icônes sun=lightmode, moon=darkmode) ---- */
+applyTheme(currentTheme());   // normalise l'id stocké (ex. refreshing-summer -> lightmode)
+const syncThemeToggle = () => {
+  const b = $('#theme-toggle'); if(!b) return;
+  b.title = currentTheme() === 'darkmode' ? 'Passer en light mode' : 'Passer en dark mode';
+};
+$('#theme-toggle') && ($('#theme-toggle').onclick = () => { toggleTheme(); syncThemeToggle(); });
+syncThemeToggle();
 /* la sidebar fixed démarre sous la topbar : on mesure la hauteur réelle de la topbar
    (elle wrap sur les fenêtres étroites) pour éviter tout chevauchement */
 const syncTopbarH = () => {

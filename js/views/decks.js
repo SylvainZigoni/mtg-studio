@@ -425,7 +425,7 @@ function typeBucket(m){
 }
 const fmtQty = q => Number.isInteger(q) ? String(q) : q.toFixed(1).replace('.', ',');
 const DV_CNAMES = {W:'Blanc',U:'Bleu',B:'Noir',R:'Rouge',G:'Vert',C:'Incolore'};
-const DV_CCOL = {W:'#f4e8a6',U:'#6db3f2',B:'#b5a6f4',R:'#f26a6a',G:'#7ec97e',C:'#c8c8c8'};
+const DV_CCOL = {W:'var(--cW)',U:'var(--cU)',B:'var(--cB)',R:'var(--cR)',G:'var(--cG)',C:'var(--cC)'};   // résolu par chartDonut (canvas) ; natif en inline HTML
 /* [[name,qty]] → groupé par type (TYPE_ORDER) puis CMC croissant puis nom */
 const dvCollapsed = new Set();   // groupes de type pliés (Land, Instant, …, Sideboard), persistant entre les rendus
 function dvGroups(list, ctx){

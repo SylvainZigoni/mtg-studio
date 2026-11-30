@@ -41,7 +41,7 @@ function vStatsColl(app){
     <p style="font-size:26px;font-weight:700">${entries.length} groupes · ${totalQty} exemplaires</p>
     <p class="hint">${withMeta.length === entries.length ? 'métadonnées complètes' : `métadonnées chargées pour ${withMeta.length}/${entries.length} (affichez la collection pour compléter)`}</p>`;
   const cy = app.querySelector('#scyears');
-  if(ykeys.length) chartBars(cy, ykeys, ykeys.map(k => years[k]), ['#5b8cff']);
+  if(ykeys.length) chartBars(cy, ykeys, ykeys.map(k => years[k]), ['var(--accent)']);
   else cy.replaceWith('<p class="hint">Métadonnées pas encore chargées.</p>');
   // ---- top extensions / top cartes
   const setCount = {};
