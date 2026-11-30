@@ -61,6 +61,36 @@ header {
     height: 36px;
     cursor: pointer;
 }
+/* switch dark/light du header : pastille sun (lightmode) + moon (darkmode),
+   l'icône du thème actif est mise en évidence (html[data-theme] posé par js/core/themes.js) */
+#theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    height: 36px;
+    padding: 0 9px;
+    cursor: pointer;
+}
+#theme-toggle img {
+    width: 17px;
+    height: 17px;
+    display: block;
+    padding: 3px;
+    border-radius: 50%;
+    opacity: 0.4;
+    /* SVG en fill="currentColor" servi via <img> = noir ; on le rend blanc comme --topbar-text
+       (la topbar reste sombre dans les deux thèmes) */
+    filter: brightness(0) invert(1);
+}
+html[data-theme="darkmode"] #theme-toggle img[data-ticon="darkmode"],
+html[data-theme="lightmode"] #theme-toggle img[data-ticon="lightmode"] {
+    opacity: 1;
+    background: var(--accent-soft);
+    outline: 1px solid var(--accent);
+}
 #topbar h1 {
     font-size: 19px;
 }

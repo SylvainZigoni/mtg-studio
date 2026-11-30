@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="2026-11-29v">
+<meta name="version" content="2026-11-30a">
 <title>MTG Studio — Collection & Decks 2026</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="css/reset.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/themes.css">
-<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("mtg_theme")||'"darkmode"')}catch(e){document.documentElement.dataset.theme="darkmode"}</script>
+<script>try{var t=JSON.parse(localStorage.getItem("mtg_theme")||'"darkmode"');document.documentElement.dataset.theme=(t==="darkmode"||t==="lightmode")?t:(t==="refreshing-summer"?"lightmode":"darkmode")}catch(e){document.documentElement.dataset.theme="darkmode"}</script>
 </head>
 <body>
 <div id="loader"><div class="spin"></div><div id="loadmsg">Chargement de MTG Studio…</div>
@@ -19,6 +19,10 @@
   <button id="burger" title="Menu">☰</button>
   <h1><img class="logo" src="assets/logo.svg" alt="">MTG <span>Studio</span></h1>
   <span class="tagline">Collection · Decks MTGTop8 2026 · Matchs &amp; Stats · Données en BDD SQLite</span>
+  <button id="theme-toggle" type="button" title="Basculer dark / light mode" aria-label="Basculer entre dark mode et light mode">
+    <img src="assets/sun.svg" alt="Light mode" data-ticon="lightmode">
+    <img src="assets/moon.svg" alt="Dark mode" data-ticon="darkmode">
+  </button>
   <span id="syncdot" class="syncdot off">…</span>
 </div>
 <div id="scrim"></div>
