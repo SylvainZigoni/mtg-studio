@@ -51,7 +51,7 @@ async function vArchetypes(app){
         <option value="">Archétype…</option>
         ${archs.map(a => `<option value="${esc(a.arch)}" ${a.arch===ar.arch?'selected':''}>${esc(a.arch)} (${a.n.toLocaleString('fr-FR')})</option>`).join('')}
       </select>
-      <button type="button" class="btn ghost${ar.low5 ? ' active' : ''}" id="a-low5" title="Masquer les cartes dont le taux de présence est inférieur à 5 %">Masquer &lt; 5 %</button>
+      <button type="button" class="btn ghost${ar.low5 ? ' active' : ''}" id="a-low5" title="Masquer les cartes dont l’intégration est inférieure à 5 %">Masquer les cartes dont l’intégration est inférieure à 5 %</button>
     </div>
     <div class="row" style="margin-top:12px">
       <span class="hint">Date :</span>
@@ -157,10 +157,10 @@ function tableHTML(){
       <tbody>${rows}</tbody>
     </table></div>
     <div class="row archpg">
-      <button type="button" class="btn ghost" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>← Précédent</button>
+      <button type="button" class="btn ghost" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Précédent</button>
       ${btns.join('')}
-      <button type="button" class="btn ghost" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Suivant →</button>
-      <span class="hint">Page ${page}/${pages} · ${tbl.total.toLocaleString('fr-FR')} decks</span>
+      <button type="button" class="btn ghost" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Suivant</button>
+      <span class="hint">Page ${page}/${pages} - ${tbl.total.toLocaleString('fr-FR')} decks</span>
     </div>`;
 }
 
