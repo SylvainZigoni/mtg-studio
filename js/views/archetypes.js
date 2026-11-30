@@ -207,7 +207,6 @@ async function renderDV(app){
       <p class="hint" style="margin:4px 0 0">${tbl.total.toLocaleString('fr-FR')} decks · ${agg.rows.length} cartes suivies (main + ${edh ? 'commander' : 'sideboard'}) · quantités moyennes</p></div>
       <div class="dv-kpi">
         <div class="box"><div class="v warn">${tbl.total.toLocaleString('fr-FR')}</div><div class="l">decks</div></div>
-        <div class="box"><div class="v ok">${agg.rows.length ? Math.round(agg.rows[0].taux*100) : 0}%</div><div class="l">inclusion max</div></div>
       </div>`;
   }
   /* colonne droite : nom de l'archétype (clic = retour à l'agrégat) + tableau des decks paginé */
