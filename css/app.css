@@ -236,6 +236,15 @@ textarea {
 input[type="text"] {
     min-width: 200px;
 }
+/* date pickers : couleurs du thème (vars) + radius des panneaux ; le popup calendrier
+   natif suit color-scheme posé par le thème actif (html[data-theme]) dans themes.css */
+input[type="date"] {
+    border-radius: var(--radius);
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.75;
+}
 button.btn {
     background: var(--accent);
     color: var(--on-accent);
