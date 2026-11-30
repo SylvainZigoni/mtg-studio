@@ -207,10 +207,16 @@ function drawIndex(cv, index){
   cv.onmouseleave = () => paint(null);
 }
 
-/* grosse sparkline de la valorisation TOTALE des cartes filtrees : pts = [[iso, EUR]] ;
-   survol -> fenetre sous le pointeur avec date jj/mm/aaaa + montant */
-function drawTotal(cv, pts){
-  const H = 120;
+/* grosse courbe plein largeur — graphique global de l'onglet Marché (#mk-total : pts = [[iso, EUR]])
+   ET graphique de la popup carte (R.drawTotal avec opts.series = [{pts, color, label}…], ex. Normal/Foil) :
+   même design dans les deux cas — aire sous la courbe, axe des dates, infobulle au survol.
+   opts = { H, series } ; sans opts.series, un appel drawTotal(cv, pts) behave comme avant. */
+function drawTotal(cv, pts, opts){
+  opts = opts || {};
+  const H = opts.H || 120;
+  const series = (opts.series && opts.series.length) ? opts.series : [{ pts: pts || [], color: null, label: '' }];
+  const main = series.find(s => s.pts && s.pts.length) || { pts: [] };
+  const allPts = series.flatMap(s => s.pts || []);
   const dpr = window.devicePixelRatio || 1;
   const cs = getComputedStyle(document.documentElement);   // canvas ne résout pas var(--…)
   const accent = cs.getPropertyValue('--accent').trim() || '#5b8cff';
@@ -222,45 +228,71 @@ function drawTotal(cv, pts){
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const paint = (hov, mx, my) => {
     ctx.clearRect(0, 0, w, H);
-    if(!pts || !pts.length){
+    if(!allPts.length){
       ctx.fillStyle = cMuted; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('Aucun prix historise sur la periode.', 4, H / 2); return;
     }
-    const vals = pts.map(p => p[1]);
+    const vals = allPts.map(p => p[1]);
     const lo = Math.min(...vals), hi = Math.max(...vals);
     const span = Math.max(1e-9, hi - lo);
-    const X = i => 4 + (w - 8) * i / (pts.length - 1 || 1);
     const Y = v => H - 18 - (H - 32) * (v - lo) / span;
-    ctx.beginPath(); ctx.moveTo(X(0), H - 14);
-    pts.forEach((p, i) => ctx.lineTo(X(i), Y(p[1])));
-    ctx.lineTo(X(pts.length - 1), H - 14); ctx.closePath();
-    ctx.fillStyle = cSoft; ctx.fill();
-    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.beginPath();
-    pts.forEach((p, i) => { const x = X(i), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-    ctx.stroke();
+    for(const s of series){   // aire + courbe de chaque série (couleur propre ou accent)
+      if(!s.pts || !s.pts.length) continue;
+      const n = s.pts.length;
+      const X = i => 4 + (w - 8) * i / (n - 1 || 1);
+      ctx.beginPath(); ctx.moveTo(X(0), H - 14);
+      s.pts.forEach((p, i) => ctx.lineTo(X(i), Y(p[1])));
+      ctx.lineTo(X(n - 1), H - 14); ctx.closePath();
+      if(s.color){ ctx.globalAlpha = 0.12; ctx.fillStyle = s.color; ctx.fill(); ctx.globalAlpha = 1; }
+      else { ctx.fillStyle = cSoft; ctx.fill(); }
+      ctx.strokeStyle = s.color || accent; ctx.lineWidth = 2; ctx.beginPath();
+      s.pts.forEach((p, i) => { const x = X(i), y = Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+    }
+    const hasLegend = series.some(s => s.label);
     ctx.fillStyle = cMuted; ctx.font = '10px sans-serif';
-    ctx.textAlign = 'left'; ctx.fillText(isoFr(pts[0][0]) + ' - ' + eur(lo), 4, 12);
-    ctx.fillText(isoFr(pts[0][0]), 4, H - 4);
-    ctx.textAlign = 'right'; ctx.fillText(isoFr(pts[pts.length - 1][0]) + ' - ' + eur(pts[pts.length - 1][1]), w - 4, H - 4);
-    if(hov != null){
-      const p = pts[Math.max(0, Math.min(pts.length - 1, hov))];
+    ctx.textAlign = 'left';
+    if(main.pts.length){
+      if(!hasLegend) ctx.fillText(isoFr(main.pts[0][0]) + ' - ' + eur(lo), 4, 12);
+      ctx.fillText(isoFr(main.pts[0][0]), 4, H - 4);
+      ctx.textAlign = 'right';
+      ctx.fillText(isoFr(main.pts[main.pts.length - 1][0]) + ' - ' + eur(main.pts[main.pts.length - 1][1]), w - 4, H - 4);
+    }
+    if(hasLegend){   // légende en haut à gauche quand les séries ont un label (popup Normal/Foil)
+      let lx = 4; ctx.textAlign = 'left';
+      for(const s of series){
+        if(!s.label || !s.pts || !s.pts.length) continue;
+        ctx.fillStyle = s.color || accent; ctx.fillRect(lx, 3, 8, 3);
+        ctx.fillStyle = cMuted; ctx.fillText(s.label, lx + 12, 9);
+        lx += 12 + ctx.measureText(s.label).width + 10;
+      }
+    }
+    if(hov != null && main.pts.length){
+      const n = main.pts.length;
+      const X = i => 4 + (w - 8) * i / (n - 1 || 1);
+      const p = main.pts[Math.max(0, Math.min(n - 1, hov))];
       const x = X(hov), y = Y(p[1]);
       ctx.fillStyle = cText; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
-      const label = `${isoFr(p[0])} . ${eur(p[1])}`;
+      const lines = series.filter(s => s.pts && s.pts.length).map(s => {
+        const q = s.pts[Math.max(0, Math.min(s.pts.length - 1, hov))];
+        return { color: s.color || '#fff', txt: `${s.label ? s.label + ' · ' : ''}${isoFr(q[0])} · ${eur(q[1])}` };
+      });
       ctx.font = 'bold 11px sans-serif';
-      const tw = ctx.measureText(label).width + 10;
+      const tw = Math.max(...lines.map(l => ctx.measureText(l.txt).width)) + 10;
+      const th = lines.length * 13 + 6;
       const bx = Math.min(Math.max((mx != null ? mx : x) - tw / 2, 2), w - tw - 2);
-      const by = my != null ? Math.min(my + 12, H - 18) : 14;
-      ctx.fillStyle = 'rgba(20,22,30,.92)'; ctx.fillRect(bx, by, tw, 16);
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 15);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, bx + 5, by + 12);
+      const by = my != null ? Math.min(my + 12, H - th - 2) : 14;
+      ctx.fillStyle = 'rgba(20,22,30,.92)'; ctx.fillRect(bx, by, tw, th);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, th - 1);
+      lines.forEach((l, i) => { ctx.fillStyle = l.color; ctx.textAlign = 'left'; ctx.fillText(l.txt, bx + 5, by + 13 + i * 13); });
     }
   };
   paint(null);
   cv.onmousemove = e => {
     const r = cv.getBoundingClientRect();
-    const i = Math.round((e.clientX - r.left - 4) / (r.width - 8) * (pts.length - 1 || 0));
-    paint(Math.max(0, Math.min(pts.length - 1, i)), e.clientX - r.left, e.clientY - r.top);
+    const n = main.pts.length || 1;
+    const i = Math.round((e.clientX - r.left - 4) / (r.width - 8) * (n - 1 || 0));
+    paint(Math.max(0, Math.min(n - 1, i)), e.clientX - r.left, e.clientY - r.top);
   };
   cv.onmouseleave = () => paint(null);
 }
@@ -753,6 +785,6 @@ async function loadPriceChart(c, modal){
   drawPriceChart(box.querySelector('#pricecv'), series);
 }
 
-R.views.market = vMarket; R.loadPriceChart = loadPriceChart; R.drawPriceChart = drawPriceChart; R.drawSpark = drawSpark; R.rarityDotHTML = rarityDotHTML;
+R.views.market = vMarket; R.loadPriceChart = loadPriceChart; R.drawPriceChart = drawPriceChart; R.drawSpark = drawSpark; R.drawTotal = drawTotal; R.rarityDotHTML = rarityDotHTML;
 
 export { vMarket, drawPriceChart, loadPriceChart };
