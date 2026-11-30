@@ -21,6 +21,7 @@ Liste des skills (voir chaque SKILL.md pour la procédure) :
 | `git-workflow` | toute tâche git : branche, commit, PR |
 | `pr-review` | avant de merger une PR : review critique du diff |
 | `test-smoke` | après chaque modification de code |
+| `lighthouse-perf` | dès qu'on travaille sur le score Lighthouse performance (rapport JSON, objectif 100) : run local hors dépôt, lecture du JSON, checklist boot |
 | `security-check` | avant chaque commit/PR |
 | `db-rules` | dès qu'on touche à SQLite (mtg_data.db, prices.db, mtgtop8.sqlite) |
 | `api-design` | dès qu'on ajoute/modifie un endpoint ou une source de données |
