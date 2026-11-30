@@ -7,7 +7,7 @@
 import { $, esc, norm } from './core/util.js';
 import { pullState, myDecks } from './core/model.js';
 import { sfAutocomplete } from './core/scryfall.js';
-import { loadLastPrices, loadPriceDays } from './core/pricedb.js';
+import { loadPriceDays } from './core/pricedb.js';
 import { R, S } from './core/registry.js';
 import { currentTheme, applyTheme, toggleTheme } from './core/themes.js';
 import './views/collection.js';
@@ -130,10 +130,13 @@ R.setView = setView;
 window.__booted = true;
 
 pullState().then(async () => {
-  await Promise.all([loadLastPrices(), loadPriceDays()]);   // prix affichés = prices.db (map scryfall_id + jours historisés)
-  // Decks MTGTop8 servis à la demande (/api/decks/search|deck|playable|arch|topcards) :
-  // plus de chargement du dataset complet au boot -> le navigateur ne garde plus les 200k+ decks en RAM.
-  await render();   // 1er rendu APRÈS la 1re page de la vue : le panneau n'est peint qu'une fois, avec ses données (évite le layout shift CLS au boot)
+  loadPriceDays();   // jours historisés (timeline) : réponse minuscule, hors impact
+  // 1er rendu APRÈS la 1re page de la vue : le panneau n'est peint qu'une fois, avec ses
+  // données (évite le layout shift CLS au boot). Decks MTGTop8 servis à la demande.
+  // PAS de /api/prices/last au boot (~2,5 Mo gzip) : la map des prix est chargée à la
+  // demande par les vues qui en ont besoin (loadLastPrices) — le 1er paint (LCP) n'attend
+  // plus dessus, et la vue collection tient de toute façon ses prix du serveur (e.price).
+  await render();
   const l = document.getElementById('loader');
   if(l) l.style.display = 'none';
 });

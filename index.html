@@ -24,6 +24,7 @@
     <span class="tcell" data-ticon="darkmode"><span class="ticon t-moon" role="img" aria-label="Dark mode"></span></span>
   </button>
 </div>
+<script>/* mesure la topbar AVANT le 1er paint : --topbar-h ne change plus ensuite (évite un shift CLS de la sidebar) */var tb=document.getElementById('topbar');if(tb)document.documentElement.style.setProperty('--topbar-h',tb.offsetHeight+'px');</script>
 <div id="scrim"></div>
 <aside id="sidebar">
   <div class="side-search">

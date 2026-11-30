@@ -5,7 +5,7 @@ import { sfAutocomplete, sfArtists, sfPrints, sfSetPrints, getPrintCache, sfSets
 import { cardImgTag, cardImgCDN } from '../core/cardimg.js';
 import { openModal, closeModal, priceRangeHTML, wirePriceRange } from '../ui.js';
 import { R } from '../core/registry.js';
-import { dbFoil } from '../core/pricedb.js';
+import { dbFoil, loadLastPrices } from '../core/pricedb.js';
 
 /* ============================================================
    VUE COLLECTION — 100 % pilotée par l'API (/api/collection/*) :
@@ -187,13 +187,30 @@ async function fillSetSelect(app, j){
   sel.onchange = e => { collF.set = e.target.value; collPageN = 1; loadPage(app); };
 }
 
+/* vignettes de la collection : lazy MANUEL (IntersectionObserver, rootMargin étroit) —
+   le loading="lazy" natif charge ~3 000 px d'avance, ce qui alourdit le Speed Index au boot */
+const thumbIO = ('IntersectionObserver' in window) ? new IntersectionObserver(es => {
+  for(const en of es){
+    if(!en.isIntersecting) continue;
+    const im = en.target;
+    if(im.dataset.src){ im.src = im.dataset.src; delete im.dataset.src; }
+    thumbIO.unobserve(im);
+  }
+}, { rootMargin: '160px' }) : null;
+function armLazyThumbs(box){
+  if(!thumbIO || !box) return;
+  box.querySelectorAll('img[data-cardimg]').forEach(im => {
+    if(im.getAttribute('src') && !im.dataset.src){ im.dataset.src = im.getAttribute('src'); im.removeAttribute('src'); thumbIO.observe(im); }
+  });
+}
+
 function renderRows(app){
   const j = collResp; if(!j) return;
   const rows = j.rows;
   const head = app.querySelector('#collhead');
   if(head) head.innerHTML = `Ma collection — ${j.stats.qty} exemplaires · ${j.stats.distinct} cartes différentes · ${eur(j.stats.value)}${j.total!==j.stats.entries?` · ${j.total}/${j.stats.entries} groupes affichés`:''}`;
   const rowsEl = app.querySelector('#collrows');
-  if(rowsEl) rowsEl.innerHTML = collView === 'grid' ? collGridHTML(rows) : collTableHTML(rows);
+  if(rowsEl){ rowsEl.innerHTML = collView === 'grid' ? collGridHTML(rows) : collTableHTML(rows); armLazyThumbs(rowsEl); }
   const pg = app.querySelector('#collpager');
   if(pg) pg.innerHTML = j.pages > 1 ? `<div class="row" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap;gap:8px">
     <span class="hint">Page ${j.page}/${j.pages} — ${j.total} groupe(s) filtré(s)</span>
@@ -228,7 +245,7 @@ function collTableHTML(rows){
     const rdot = rarityDotHTML(e);
     return `<tr class="entryrow" data-id="${esc(e.id)}">
       <td><input type="checkbox" class="rowchk" ${collChecked.has(e.id)?'checked':''}></td>
-      <td>${e.sfid ? cardImgTag(e.sfid, 'normal', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${cardImgCDN(e.sfid, 'large')}" loading="lazy"`) : '<span class="hint">…</span>'}</td>
+      <td>${e.sfid ? cardImgTag(e.sfid, 'small', 'collthumb cinfo', '', `data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}" data-zoom="${cardImgCDN(e.sfid, 'large')}" loading="lazy"`) : '<span class="hint">…</span>'}</td>
       <td><div class="cellname">${rdot}<span class="link cinfo" data-name="${esc(e.name)}" data-set="${esc(e.set||'')}" data-cn="${esc(e.cn??'')}">${esc(e.name)}</span></div><div class="pillrow">${langFlagHTML(e.lang)}<span class="pill infopill cond-${esc(e.cond||'NM')}" title="État : ${esc(COND_LABEL[e.cond]||e.cond||'NM')}">${esc(e.cond||'NM')}</span>${e.foil?'<span class="pill infopill icpill" title="Foil"><i class="ic ic-foil"></i></span>':''}${e.signed?'<span class="pill infopill icpill" title="Signée"><i class="ic ic-signed"></i></span>':''}${e.reserved?'<span class="rl-badge" title="Reserved List">RL</span>':''}</div></td>
       <td class="hint">${e.set ? `${esc(String(e.set).toUpperCase())} <span class="pill">${(e.released_at||'').slice(0,4)||''}</span>` : '…'}</td>
       <td><div class="qty-ctl"><button data-a="dec">−</button><b>${e.qty}</b><button data-a="inc">+</button></div></td>
@@ -493,6 +510,7 @@ function bindShell(app){
 
 /* modal : modifier une entrée (édition, langue, état, foil, signée, tags) — patch unitaire API */
 async function openEntryEditor(e, app){
+  await loadLastPrices();   // dbFoil() ci-dessous lit prices.db — chargement à la demande, jamais au boot
   let prints = getPrintCache()[norm(e.name)] || [];
   if(!prints.length){ try{ prints = await sfPrints(e.name); }catch(err){} }
   if(!prints.length){ alert('Métadonnées indisponibles pour cette carte.'); return; }

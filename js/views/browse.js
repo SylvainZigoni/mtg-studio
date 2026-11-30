@@ -4,7 +4,7 @@ import { collStats, collQtyPairs, collOwnedTerms, collNoSetEntries } from '../co
 import { sfFetch, sfPump, sfCardByName, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, setIcon, sfSearchUrl, sfSearch, sfSets, sfArtists, entryPrintSync, sfCache, saveCache, sfQueue, PRINT_CACHE_KEY, ALL_LANGS_Q, SET_ICONS } from '../core/scryfall.js';
 import { cardImgTag } from '../core/cardimg.js';
 
-import { dbPrice } from '../core/pricedb.js';
+import { dbPrice, loadLastPrices } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, allTags, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
 import { openModal, closeModal, priceRangeHTML, wirePriceRange, setPriceBounds } from '../ui.js';
 import { R, S } from '../core/registry.js';
@@ -139,7 +139,8 @@ function wireAdvFilters(app){
   }).catch(()=>{});
 }
 
-function vBrowse(app){
+async function vBrowse(app){
+  await loadLastPrices();   // prix prices.db chargés à la demande (jamais au boot) avant tout affichage/filtre de prix
   if(browseSet) return vSetDetail(app);
   // conserve le focus si on est en train de taper dans une barre de recherche (le re-rendu recrée le DOM)
   const ae = document.activeElement;
@@ -538,8 +539,8 @@ function renderCardGrid(box, cards, ownMap){
   box.querySelectorAll('.cardtile').forEach(tl => tl.onclick = () =>
     R.showCardInfo(tl.dataset.name, undefined, {set: tl.dataset.set, cn: tl.dataset.cn}));
 }
-const wrapSets = a => { browseMode='sets'; browseSet=null; vBrowse(a); };
-const wrapSearch = a => { browseMode='search'; browseSet=null; browsePage=1; vBrowse(a); };
+const wrapSets = a => { browseMode='sets'; browseSet=null; return vBrowse(a); };
+const wrapSearch = a => { browseMode='search'; browseSet=null; browsePage=1; return vBrowse(a); };
 R.views.advsearch = wrapSearch; R.views['browse-sets'] = wrapSets; R.views.browse = vBrowse; R.vBrowse = vBrowse;
 R.gotoAdvSearch = name => { browseQuery = `!"${name}"`; browseMode='search'; browseSet=null; browsePage=1; R.setView('advsearch'); };
 R.gotoSets = code => { browseMode='sets'; browseSet=code; browsePage=1; R.setView('browse'); };

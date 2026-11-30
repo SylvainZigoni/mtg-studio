@@ -32,7 +32,7 @@ Schémas :
 
 **Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`js/core/pricedb.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
 
-**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée au boot dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`). Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
+**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée **à la demande** (lazy, une seule fois) par les vues qui affichent des prix — `loadLastPrices()` dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`), jamais au boot. Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
 
 **Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
 
@@ -82,7 +82,7 @@ Schémas :
 |---|---|---|---|
 | `GET /api/price` | `?sfid=` **ou** `?uuid=` **ou** `?set=&cn=` | `{ok, uuid, normal:[["YYYY-MM-DD", prix]…], foil:[[…]…], last, last_date}` (404 si carte/série inconnue) | `prices.db` `cards`+`series` |
 
-### Prix — maps globales (boot client)
+### Prix — maps globales (chargement lazy côté client, PAS au boot)
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|

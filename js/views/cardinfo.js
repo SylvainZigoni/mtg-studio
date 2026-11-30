@@ -2,7 +2,7 @@ import { $, $$, esc, norm, eur, CONDS, COND_LABEL, LANGS, frDate, langFlagHTML }
 import { setTags, tags, saveTags, collQtyNames, collQtyPairs, collEntriesOf, collAdd } from '../core/model.js';
 import { sfAutocomplete, sfCardByName, sfPrints, sfSetPrints, sfSearch, sfCache } from '../core/scryfall.js';
 import { cardImgTag } from '../core/cardimg.js';
-import { dbPrices, dbFoil, lastPoint } from '../core/pricedb.js';
+import { dbPrices, dbFoil, lastPoint, loadLastPrices } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, similarQuery, similarityLabels } from '../core/cards.js';
 import { openModal, closeModal } from '../ui.js';
 import { R } from '../core/registry.js';
@@ -67,6 +67,7 @@ async function loadSpark(c){
 async function showCardInfo(name, _box, ctx){
 
   ctx = ctx || {};
+  await loadLastPrices();   // prix prices.db à la demande (la popup affiche des prix) — jamais chargé au boot
   openModal('<p class="hint">Chargement…</p>');
   $('#modal').classList.add('wide');
 
