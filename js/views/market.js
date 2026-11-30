@@ -7,7 +7,7 @@ import { cardImgTag } from '../core/cardimg.js';
 
 import { R } from '../core/registry.js';
 
-import { loadPriceDays, mountPriceTimeline, priceDays, frOfDay } from '../core/pricedb.js';
+import { loadPriceDays, mountPriceTimeline, priceDays, frOfDay, ordOf, isoOf } from '../core/pricedb.js';
 
 /* ============================================================
    VUE MARCHÉ — évolutions de prix Cardmarket depuis prices.db
@@ -95,12 +95,18 @@ function wireDateGauge(app, onChange){
   const i1 = Math.min(n - 1, Math.max(i0, days.indexOf(mk.to ?? D.to)));
   const rmin = box.querySelector('#dtmin'), rmax = box.querySelector('#dtmax');
   const lmin = app.querySelector('#dtminlab'), lmax = app.querySelector('#dtmaxlab');
+  const dfrom = app.querySelector('#dtdfrom'), dto = app.querySelector('#dtdto');   // date pickers calendrier
   rmin.max = rmax.max = String(n - 1);
   rmin.value = String(i0); rmax.value = String(i1);
+  if(dfrom){ dfrom.min = isoOf(D.from); dfrom.max = isoOf(D.to); }
+  if(dto){ dto.min = isoOf(D.from); dto.max = isoOf(D.to); }
+  const nearest = o => { let bi = 0, bd = Infinity; days.forEach((d, i) => { const dd = Math.abs(d - o); if(dd < bd){ bd = dd; bi = i; } }); return bi; };   // indice du jour historisé le plus proche
   const paint = () => {
     const a = +rmin.value, b = +rmax.value;
     lmin.textContent = frOfDay(days[Math.min(a, b)]);
     lmax.textContent = frOfDay(days[Math.max(a, b)]);
+    if(dfrom) dfrom.value = isoOf(days[Math.min(a, b)]);   // la jauge met à jour les date pickers
+    if(dto) dto.value = isoOf(days[Math.max(a, b)]);
     rmin.style.zIndex = a > b - 2 ? 5 : 3;
   };
   const apply = () => {   // on mémorise les bornes ; elles seront appliquées au clic sur "Rechercher" (pas de filtre en direct)
@@ -112,6 +118,8 @@ function wireDateGauge(app, onChange){
   rmax.addEventListener('input', paint);
   rmin.addEventListener('change', apply);
   rmax.addEventListener('change', apply);
+  if(dfrom) dfrom.onchange = () => { if(dfrom.value){ rmin.value = String(nearest(ordOf(dfrom.value))); } apply(); };   // date picker -> curseur
+  if(dto)   dto.onchange   = () => { if(dto.value){ rmax.value = String(nearest(ordOf(dto.value))); } apply(); };
   paint();
 }
 
@@ -550,6 +558,11 @@ function vMarket(app){
     <div class="row" style="justify-content:space-between;margin-top:2px">
       <span class="hint" id="dtminlab" style="font-weight:600"></span>
       <span class="hint" id="dtmaxlab" style="font-weight:600"></span>
+    </div>
+    <div class="row" style="gap:6px;margin-top:2px">
+      <input type="date" id="dtdfrom" title="Date de début (calendrier)">
+      <span class="hint">→</span>
+      <input type="date" id="dtdto" title="Date de fin (calendrier)">
     </div>
     ${mk.mode==='cartes' ? '<div class="row" id="mk-kpi" style="gap:12px;flex-wrap:wrap;margin:10px 0 4px;align-items:stretch"></div>' : ''}
     <div id="mkres" style="margin-top:10px"><p class="hint">Chargement…</p></div>

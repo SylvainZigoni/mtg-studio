@@ -8,7 +8,7 @@ import { cardImgTag } from '../core/cardimg.js';
 import { chartBars, chartDonut } from './stats.js';
 import { ordOf, isoOf } from '../core/pricedb.js';
 import { deriveTags, getCustomTags, addCustomTag, removeCustomTag, functionalProfile, similarQuery, similarityLabels, CUSTOM_TAGS, SIGS } from '../core/cards.js';
-import { openModal, closeModal, setModalBack } from '../ui.js';
+import { openModal, closeModal, setModalBack, evRangeHTML, wireEvRange } from '../ui.js';
 import { R, S } from '../core/registry.js';
 
 /* ============================================================
@@ -123,15 +123,7 @@ async function vDecks(app){
         return `<span class="gosearch-wrap"><input type="radio" name="t8mode" value="${m}" class="t8radio" ${active?'checked':''} title="Recherche : ${ph.replace('Rechercher un ','')}"><span class="gosearch"><input type="text" id="t8q-${m}" placeholder="${ph}" value="${esc(t8.q)}"${active?'':' disabled'}><button type="button" class="btn" id="t8go-${m}"${active?'':' disabled'} title="Lancer la recherche">Go</button>${(m==='cd'||m==='pl') ? `<div class="suggestions" id="t8sugg-${m}" style="display:none"></div>` : ''}</span></span>`;
       }).join('')}
     </div>
-    <div class="row" style="margin-top:12px">
-      <span class="hint">Date :</span>
-      <div class="evrange">
-        <div class="ev-track"><div class="ev-fill" id="evfill"></div></div>
-        <input type="range" id="evmin" min="${b.min}" max="${b.max}" step="1" value="${t8.dateFrom}">
-        <input type="range" id="evmax" min="${b.min}" max="${b.max}" step="1" value="${t8.dateTo}">
-        <div class="ev-labs"><span id="evlabmin">${frDate(isoOf(t8.dateFrom))}</span><span id="evlabmax">${frDate(isoOf(t8.dateTo))}</span></div>
-      </div>
-    </div>
+    ${evRangeHTML('ev', b, t8.dateFrom, t8.dateTo)}
   </div>
   <div class="t8grid">
     <div>
@@ -197,22 +189,10 @@ async function vDecks(app){
   };
   wireT8Sugg('cd', 'card');
   wireT8Sugg('pl', 'player');
-  const evmin = app.querySelector('#evmin'), evmax = app.querySelector('#evmax');
-  const labs = () => {
-    app.querySelector('#evlabmin').textContent = frDate(isoOf(+evmin.value));
-    app.querySelector('#evlabmax').textContent = frDate(isoOf(+evmax.value));
-    const f = app.querySelector('#evfill'), mn = +evmin.min, mx = +evmax.max;
-    f.style.left  = ((+evmin.value - mn) / (mx - mn) * 100) + '%';
-    f.style.right = (100 - (+evmax.value - mn) / (mx - mn) * 100) + '%';
-  };
-  const onrange = () => {
-    evmin.max = evmax.value; evmax.min = evmin.value;
-    labs();
-    clearTimeout(t8._rt);
-    t8._rt = setTimeout(() => { t8.dateFrom = +evmin.value; t8.dateTo = +evmax.value; t8.page = 1; t8.cursors = []; renderT8Results(app); }, 250);
-  };
-  evmin.oninput = onrange; evmax.oninput = onrange;
-  labs();
+  // frise de dates + date pickers calendrier (helper partagé ui.js)
+  wireEvRange(app, { p: 'ev', min: b.min, max: b.max, onCommit: (f, t) => {
+    t8.dateFrom = f; t8.dateTo = t; t8.page = 1; t8.cursors = []; renderT8Results(app);
+  }});
   renderT8Results(app);
 }
 
