@@ -57,6 +57,15 @@ du navigateur et le badge affiche « ⚠ hors serveur ».
 - **Decks perso** : création, ajout de cartes (main/side), commentaires,
   historique automatique des modifications (changelog daté), comparaison
   avec votre collection.
+- **Archétypes (MTGTop8)** : par format, liste des archétypes (nb de decks) ;
+  fiche archétype avec filtres (format, archétype, plage de dates) : liste des
+  cartes agrégées main+sideboard avec **taux de présence**, **nombre moyen** et
+  **nb carte** (= taux × nombre moyen), distingués maindeck/sideboard (section
+  « Commander » en première position en Duel Commander), groupes de type
+  pliables, bouton « Masquer < 5 % », pastille collection (✘ = absente) ;
+  colonne droite = tableau des decks de l'archétype paginé (joueur, date,
+  joueurs, position ; clic = le deck s'affiche dans le visualiseur, clic sur le
+  nom de l'archétype = retour à l'agrégat).
 - **Visualiseur de decks** (MTGTop8, perso et archétype) : grande fenêtre en
   3 colonnes — aperçu de la carte survolée (clic sur le nom = fiche carte, même
   popup que la collection ; depuis la popup deck, fermer la fiche revient au deck),

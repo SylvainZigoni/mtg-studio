@@ -447,45 +447,74 @@ const fmtQty = q => Number.isInteger(q) ? String(q) : q.toFixed(1).replace('.', 
 const DV_CNAMES = {W:'Blanc',U:'Bleu',B:'Noir',R:'Rouge',G:'Vert',C:'Incolore'};
 const DV_CCOL = {W:'#f4e8a6',U:'#6db3f2',B:'#b5a6f4',R:'#f26a6a',G:'#7ec97e',C:'#c8c8c8'};
 /* [[name,qty]] → groupé par type (TYPE_ORDER) puis CMC croissant puis nom */
-function dvGroups(list){
+const dvCollapsed = new Set();   // groupes de type pliés (Land, Instant, …, Sideboard), persistant entre les rendus
+function dvGroups(list, ctx){
+  const sideKey = (ctx && ctx.sideLabel) || 'Sideboard';   // « Commander » en Duel Commander (ctx.sideLabel)
   const g = new Map();
-  for(const [n,q] of list){
-    const key = typeBucket(metaOf(n));
-    if(!g.has(key)) g.set(key, []);
-    g.get(key).push([n,q]);
+  const put = (key, n, q) => { if(!g.has(key)) g.set(key, []); g.get(key).push([n,q]); };
+  for(const [n,q] of list) put(typeBucket(metaOf(n)), n, q);
+  if(ctx && ctx.sideInList && ctx.side) for(const [n,q] of ctx.side) put(sideKey, n, q);   // section side dans la liste
+  let keys = TYPE_ORDER.filter(k => g.has(k)).concat([...g.keys()].filter(k => !TYPE_ORDER.includes(k)));
+  if(g.has(sideKey)){
+    keys = keys.filter(k => k !== sideKey);
+    if(ctx && ctx.sideFirst) keys.unshift(sideKey);   // ex. Duel Commander : le commandant en 1re position, avant les lands
+    else {
+      let ia = keys.indexOf('Planeswalker');          // sinon la section est placée juste après le bloc Planeswalker
+      if(ia < 0) ia = keys.indexOf('Artifact');
+      keys.splice(ia >= 0 ? ia + 1 : keys.length, 0, sideKey);
+    }
   }
-  const keys = TYPE_ORDER.filter(k => g.has(k)).concat([...g.keys()].filter(k => !TYPE_ORDER.includes(k)));
   keys.forEach(k => g.get(k).sort((a,b) => {
+    if(ctx && ctx.cardStats){   // mode agrégé archétype : tri par taux de présence décroissant (du board de la section)
+      const board = k === sideKey ? 'side' : 'main';
+      const sa = ctx.cardStats.get(norm(a[0])), sb = ctx.cardStats.get(norm(b[0]));
+      const va = sa && sa[board], vb = sb && sb[board];
+      return ((vb && vb.taux) || 0) - ((va && va.taux) || 0) || ((vb && vb.nb) || 0) - ((va && va.nb) || 0) || norm(a[0]).localeCompare(norm(b[0]));
+    }
     const ma = metaOf(a[0]), mb = metaOf(b[0]);
     return ((ma && ma.mv) ?? 99) - ((mb && mb.mv) ?? 99) || norm(a[0]).localeCompare(norm(b[0]));
   }));
   return keys.map(k => [k, g.get(k)]);
 }
-/* une ligne de carte : qty, nom (clic = zoom), coût en vrais symboles, pastille collection */
+/* une ligne de carte : qty, nom (clic = zoom), coût en vrais symboles, pastille collection.
+   Mode agrégé archétype (ctx.cardStats) : le Nb carte (taux × nombre moyen) en préfixe gras
+   devant le nom (comme un deck classique), puis taux de présence et nombre moyen du board
+   de la ligne (maindeck, ou sideboard pour la section Sideboard). */
 function dvLineHTML(ctx, n, q, board){
   const k = norm(n);
-  const v = ctx.need.get(k) || [n, q, Math.min(collection[k]?.qty || 0, q)];
+  const collQty = collection[k]?.qty || 0;
+  const v = ctx.need.get(k) || [n, q, Math.min(collQty, q)];
   const need = v[1], own = v[2];
-  const full = own >= need;
-  const cls = full ? 'full' : own > 0 ? 'part' : 'none';
-  const lab = full ? '✓' : fmtQty(need - own);
-  const title = full ? 'Complet dans la collection' : `Il manque ${fmtQty(need-own)} exemplaire(s)`;
+  let cls, lab, title;
+  if(collQty === 0){ cls = 'part'; lab = '✘'; title = 'Carte absente de la collection'; }   // absente de la collection -> ✘, même si nb carte = 0
+  else if(own >= need){ cls = 'full'; lab = '✓'; title = 'Complet dans la collection'; }
+  else { cls = 'part'; lab = fmtQty(need - own); title = `Il manque ${fmtQty(need-own)} exemplaire(s)`; }
   const m = metaOf(n);
-  const pct = ctx.archPct ? ctx.archPct.get(k) : null;
-  return `<div class="cardline dv" data-n="${esc(n)}" data-q="${q}" data-own="${own}" data-board="${board}">
-    <span class="qty">${fmtQty(q)}×</span>
-    <span class="nm" data-ci="${esc(n)}" title="Fiche carte (popup collection)">${esc(n)}</span>
-    ${pct != null ? `<span class="hint dv-pct" title="% d'inclusion dans l'archétype">${Math.round(pct)}%</span>` : ''}
+  const st = ctx.cardStats ? ctx.cardStats.get(k) : null;
+  const s = st ? (st[board === 'side' ? 'side' : 'main'] || st.main) : null;
+  const bl = board === 'side' ? 'sideboard' : 'maindeck';
+  const head = s
+    ? `<span class="qty" title="Nb carte = taux de présence × nombre moyen (${bl})">${fmtQty(s.nb)}×</span>`
+      + `<span class="nm" data-ci="${esc(n)}" title="Fiche carte (popup collection)">${esc(n)}</span>`
+      + `<span class="st" title="Taux de présence (${bl}) = nb de decks listant la carte / échantillon">${Math.round(s.taux*100)}%</span>`
+      + `<span class="st" title="Nombre moyen (${bl}) = qté totale / nb de decks listant la carte, quand listée">${fmtQty(s.moy)}</span>`
+    : `<span class="qty">${fmtQty(q)}×</span>`
+      + `<span class="nm" data-ci="${esc(n)}" title="Fiche carte (popup collection)">${esc(n)}</span>`;
+  return `<div class="cardline dv" data-n="${esc(n)}" data-q="${q}" data-own="${collQty}" data-board="${board}">
+    ${head}
     <span class="mc">${m ? manaCostHTML(m.mana_cost) : ''}</span>
     <span class="own ${cls}" title="${esc(title)}">${lab}</span>
     ${ctx.editable ? `<span class="row" style="gap:4px"><button class="btn ghost dv-mq" data-mq="dec" title="Retirer 1">−</button><button class="btn ghost dv-mq" data-mq="inc" title="Ajouter 1">+</button><span class="trash dv-rm" title="Retirer la carte">🗑</span></span>` : ''}
   </div>`;
 }
 function dvListHTML(ctx, list){
-  return dvGroups(list).map(([type, items]) => {
+  const sideKey = (ctx && ctx.sideLabel) || 'Sideboard';
+  return dvGroups(list, ctx).map(([type, items]) => {
     const tot = items.reduce((a,[,q]) => a+q, 0);
-    return `<div class="dvh-group"><h4>${esc(type)} <span class="cnt">(${fmtQty(tot)})</span><span class="rule"></span></h4>` +
-      items.map(([n,q]) => dvLineHTML(ctx, n, q, 'main')).join('') + '</div>';
+    const collapsed = dvCollapsed.has(type);
+    return `<div class="dvh-group${collapsed ? ' collapsed' : ''}" data-grp="${esc(type)}"><h4 title="Plier/déplier ce groupe"><span class="chev">${collapsed ? '▸' : '▾'}</span> ${esc(type)} <span class="cnt">(${fmtQty(tot)})</span><span class="rule"></span></h4>` +
+      `<div class="dvh-items"${collapsed ? ' style="display:none"' : ''}>` +
+      items.map(([n,q]) => dvLineHTML(ctx, n, q, type === sideKey ? 'side' : 'main')).join('') + '</div></div>';
   }).join('');
 }
 function manaCurve(list){            // nb de cartes par CMC (main uniquement, terrains exclus)
@@ -610,8 +639,10 @@ function dvSideHTML(ctx){
     const w = (why[k] || []).join(' ; ');
     return `<span class="pill" style="margin:2px;color:${v==='legal'?'var(--ok)':v==='not'?'var(--bad)':'var(--muted)'}"${w ? ` title="${esc(w)}"` : ''}>${LEGAL_FMTS.find(x=>x[0]===k)[1]} : ${v==='legal'?'✔':v==='not'?'✘':'?'}</span>`;
   }).join('');
-  return `<div class="dvh-group"><h4>Sideboard <span class="cnt">(${fmtQty(tot)})</span><span class="rule"></span></h4>
-    ${ctx.side.map(([n,q]) => dvLineHTML(ctx, n, q, 'side')).join('')}</div>
+  const sideKey = (ctx && ctx.sideLabel) || 'Sideboard';
+  const sc = dvCollapsed.has(sideKey);
+  return `<div class="dvh-group${sc ? ' collapsed' : ''}" data-grp="${esc(sideKey)}"><h4 title="Plier/déplier ce groupe"><span class="chev">${sc ? '▸' : '▾'}</span> ${esc(sideKey)} <span class="cnt">(${fmtQty(tot)})</span><span class="rule"></span></h4>
+    <div class="dvh-items"${sc ? ' style="display:none"' : ''}>${ctx.side.map(([n,q]) => dvLineHTML(ctx, n, q, 'side')).join('')}</div></div>
     <div class="dv-side"><div class="dv-legal"><h4>Légalité du deck</h4><div>${legal}</div></div>
     ${hypHTML()}</div>`;
 }
@@ -663,6 +694,7 @@ function hypergeo(N,K,n,k){
 }
 function bindHyp(root){
   const inp = t => root.querySelector(`[data-hp="${t}"]`);
+  if(!inp('n')) return;   // pas de calculateur hypergéométrique (vue archétypes, ctx.noRules)
   const upd = () => {
     const p = hypergeo(+inp('n').value, +inp('k').value, +inp('d').value, +inp('x').value);
     inp('p').textContent = (p*100).toLocaleString('fr-FR', {maximumFractionDigits:1}) + ' %';
@@ -687,7 +719,7 @@ function renderDeckViewer(root, ctx){
     <div class="dv-body">
       ${dvHoverHTML()}
       <div class="dv-list">${dvListHTML(ctx, ctx.main)}</div>
-      <div class="dv-right">${dvSideHTML(ctx)}</div>
+      <div class="dv-right">${ctx.rightHTML != null ? ctx.rightHTML : dvSideHTML(ctx)}</div>
     </div>
     ${dvStatsHTML(ctx)}`;
   bindDeckViewer(root, ctx);
@@ -696,19 +728,27 @@ function drawDvCharts(root, main){
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5b8cff';
   const cv = s => root.querySelector(`canvas[data-ch="${s}"]`);
   const a = cv('curve');
-  if(a) chartBars(a, ['0','1','2','3','4','5','6','7+'], manaCurve(main), [accent]);
+  if(a) chartBars(a, ['0','1','2','3','4','5','6','7+'], manaCurve(main), [accent], v => v.toFixed(1).replace('.', ','));   // 1 chiffre après la virgule
   const mk = obj => Object.entries(obj).filter(([,v]) => v>0).sort((x,y) => y[1]-x[1]);
   for(const [ch, entries] of [['pie1', mk(costColors(main))], ['pie2', mk(landProduces(main))]]){
     const c = cv(ch); if(!c) continue;
     chartDonut(c, entries.map(x=>x[1]), entries.map(x=>DV_CNAMES[x[0]]||x[0]), entries.map(x=>DV_CCOL[x[0]]||'#c8c8c8'));
     const leg = root.querySelector(`[data-leg="${ch}"]`);
     if(leg) leg.innerHTML = entries.length
-      ? entries.map(([k,v]) => `<div><i style="background:${DV_CCOL[k]}"></i>${DV_CNAMES[k]} <b>${v}</b></div>`).join('')
+      ? entries.map(([k,v]) => `<div><i style="background:${DV_CCOL[k]}"></i>${DV_CNAMES[k]} <b>${v.toFixed(1).replace('.', ',')}</b></div>`).join('')
       : '<span class="hint">—</span>';
   }
 }
 function bindDeckViewer(root, ctx){
   bindHover(root);
+  // groupes de type pliables : clic sur le h4
+  root.querySelectorAll('.dvh-group > h4').forEach(h => h.addEventListener('click', () => {
+    const g = h.closest('.dvh-group'), items = g.querySelector('.dvh-items');
+    const collapsed = g.classList.toggle('collapsed');
+    if(items) items.style.display = collapsed ? 'none' : '';
+    const chev = h.querySelector('.chev'); if(chev) chev.textContent = collapsed ? '▸' : '▾';
+    if(collapsed) dvCollapsed.add(g.dataset.grp); else dvCollapsed.delete(g.dataset.grp);
+  }));
   // clic sur le nom -> popup fiche carte (identique collection / recherche avancée) ;
   // depuis la modale deck, la fermeture de la fiche restaure le deck (setModalBack)
   root.querySelectorAll('.cardline .nm').forEach(el => el.addEventListener('click', () => {
@@ -743,7 +783,7 @@ async function showDeckData(d){
   openModal(`<button class="close" id="mclose2">✕</button><div id="dvroot"><div class="dv-head">${headHTML}</div><p class="hint" style="margin-top:14px">Chargement des cartes…</p></div>`, 'xl');
   $('#mclose2').onclick = closeModal;
   await gatherMeta([...new Set(main.concat(side).map(([n]) => n))]);
-  renderDeckViewer($('#dvroot'), { headHTML, main, side, need: a.need, isModal: true });
+  renderDeckViewer($('#dvroot'), { headHTML, main, side, need: a.need, isModal: true, sideLabel: d[1] === 'EDH' ? 'Commander' : 'Sideboard' });
 }
 
 /* ============================================================
@@ -802,65 +842,8 @@ async function runPlayable(app){
   box.querySelectorAll('.deck').forEach(el => el.onclick = () => showDeckByDid(+el.dataset.did));
 }
 
-/* ============================================================
-   VUE ARCHÉTYPES (analyse d'inclusion — point 1)
-   ============================================================ */
-let ar = {fmt:'PAU', arch:null};
-async function vArchetypes(app){
-  if(ar.arch) return vArchetypeAnalysis(app);
-  let j = null;
-  try{ j = await (await fetch('/api/decks/stats?fmt=' + encodeURIComponent(ar.fmt))).json(); }catch(e){}
-  const list = (j && j.ok ? j.archetypes : []).map(a => [a.arch, a.n]).sort((a,b)=>b[1]-a[1]);
-  app.innerHTML = `
-  <div class="panel"><div class="row">
-    <select id="a-fmt">${Object.entries(FMT_NAMES).map(([k,v])=>`<option value="${k}" ${k===ar.fmt?'selected':''}>${v}</option>`).join('')}</select>
-    <span class="hint">${list.length} archétypes</span>
-  </div></div>
-  <div class="panel">
-    <h3 style="margin-bottom:10px">Archétypes ${fmtName(ar.fmt)} 2026</h3>
-    <div class="row">${list.map(([a,n])=>`<span class="binderchip" data-a="${esc(a)}">${esc(a)} <span class="pill">${n} decks</span></span>`).join('')}</div>
-  </div>`;
-  app.querySelector('#a-fmt').onchange = e => { ar.fmt = e.target.value; ar.arch=null; vArchetypes(app); };
-  app.querySelectorAll('[data-a]').forEach(ch => ch.onclick = () => { ar.arch = ch.dataset.a; vArchetypes(app); });
-}
-let archSide = false;
-async function vArchetypeAnalysis(app){
-  let j = null;
-  try{
-    j = await (await fetch('/api/decks/arch?fmt=' + encodeURIComponent(ar.fmt) + '&arch=' + encodeURIComponent(ar.arch) + (archSide ? '&side=1' : ''))).json();
-  }catch(e){}
-  if(!j || !j.ok){ app.innerHTML = '<div class="panel"><p class="hint">⚠ Analyse indisponible (GET /api/decks/arch).</p></div>'; return; }
-  const total = j.total;
-  const rows = (j.cards || []).map(c => ({
-    n: c.card, pct: total ? c.decks/total*100 : 0, avg: c.decks ? c.qty/c.decks : 0,
-  })).sort((a,b)=>b.pct-a.pct || b.avg-a.avg);
-  app.innerHTML = `
-  <div class="panel"><div class="row" style="justify-content:space-between;flex-wrap:wrap">
-    <button class="btn ghost" id="back">← Archétypes ${fmtName(ar.fmt)}</button>
-    <label class="hint"><input type="checkbox" id="a-side" ${archSide?'checked':''}> Inclure le sideboard</label>
-  </div></div>
-  <div class="panel" id="archdv"><p class="hint">Chargement des métadonnées des cartes…</p></div>`;
-  app.querySelector('#back').onclick = () => { ar.arch=null; vArchetypes(app); };
-  app.querySelector('#a-side').onchange = e => { archSide = e.target.checked; vArchetypeAnalysis(app); };
-  // même visualiseur que les decks, en mode agrégé : qty = quantité moyenne par deck, % = inclusion
-  const list = rows.map(r => [r.n, Math.round(r.avg*10)/10]);
-  await gatherMeta([...new Set(list.map(([n]) => n))]);
-  const need = new Map(), archPct = new Map();
-  list.forEach(([n,q]) => { const k = norm(n); need.set(k, [n, q, Math.min(collection[k]?.qty||0, q)]); });
-  rows.forEach(r => archPct.set(norm(r.n), r.pct));
-  const headHTML = `<div class="col"><h2 class="dv-h2">${esc(ar.arch)} <span class="fmt">${esc(fmtName(ar.fmt))}</span></h2>
-    <p class="hint" style="margin:4px 0 0">${total} decks en 2026 · ${rows.length} cartes suivies${archSide?' (main + sideboard)':''} · quantités moyennes</p></div>
-    <div class="dv-kpi">
-      <div class="box"><div class="v">${total}</div><div class="l">decks</div></div>
-      <div class="box"><div class="v ok">${rows.length?Math.round(rows[0].pct):0}%</div><div class="l">inclusion max</div></div>
-
-    </div>`;
-  renderDeckViewer(app.querySelector('#archdv'), { headHTML, main: list, side: [], need, archPct });
-}
-
 R.views.decks = vDecks;   // le burger rouvre la liste des tournois (état des filtres conservé)
 R.views.playable = vPlayable;
-R.views.archetypes = a => { ar.arch = null; vArchetypes(a); };
 R.showDeckByDid = showDeckByDid;
 
-export { vDecks, analyzeList, gatherMeta, metaOf, typeBucket, manaCurve, costColors, landProduces, deckLegalities, renderDeckViewer, showDeckByDid, showDeckData, vPlayable, runPlayable, vArchetypes, vArchetypeAnalysis, TYPE_ORDER, LEGAL_FMTS, pf, ar, archSide };
+export { vDecks, analyzeList, gatherMeta, metaOf, typeBucket, manaCurve, costColors, landProduces, deckLegalities, renderDeckViewer, showDeckByDid, showDeckData, vPlayable, runPlayable, loadFmtMeta, t8dateBounds, dvHeadT8, TYPE_ORDER, LEGAL_FMTS, pf };

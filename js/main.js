@@ -2,7 +2,7 @@
 /* ============================================================
    MTG Studio — point d'entrée (js/main.js)
    Collection + Decks MTGTop8 2026 + Matchs + Stats + Tags
-   Version 2026-11-16b (phase 2 : serveur Node zéro-dep dans server/, client en modules ES) */
+   Version 2026-11-29n (phase 2 : serveur Node zéro-dep dans server/, client en modules ES) */
 
 import { $, esc, norm } from './core/util.js';
 import { pullState, myDecks } from './core/model.js';
@@ -12,6 +12,7 @@ import { R, S } from './core/registry.js';
 import './views/collection.js';
 import './views/browse.js';
 import './views/decks.js';
+import './views/archetypes.js';
 import './views/matches.js';
 import './views/stats.js';
 import './views/cardinfo.js';
