@@ -1,0 +1,86 @@
+# MIGRATION-SVELTEKIT.md — plan de la migration du client vers SvelteKit
+
+Décision actée le 2026-12-01 par Sylvain. Branche de travail : `dev-migrationSvelteKit` (créée depuis `developpement`, SHA 68fdb80).
+Ce fichier est la **référence complète et autonome** du chantier : toute personne ou agent (y compris sans historique de conversation) reprend ici.
+
+## 1. Architecture cible (choices figés, ne pas rouvrir sans demande)
+
+- **SPA, pas de SSR** : `export const ssr = false` + `adapter-static` avec `fallback` (app locale, zéro besoin SEO).
+- **Le serveur Node actuel reste la seule source de vérité** : aucun endpoint `/api/*` n'est réimplémenté dans SvelteKit (règle « jamais de logique parallèle » conservée). `server/` reste en **stdlib Node, zéro dépendance npm**.
+- **Dépendances npm autorisées uniquement hors `server/`** (SvelteKit, Vite, plugins). Voir AGENTS.md → Règles absolues.
+- **Ports** : dev = client SvelteKit sur **:5173** (port Vite par défaut) avec proxy Vite `/api` → `http://localhost:3000` (le serveur Node doit tourner à côté). Prod = build statique servi par le serveur Node sur **:3000**, un seul process, `node server/server.js` inchangé.
+- **Transitoire** : le client vanilla (`index.html` + `js/` + `css/`) continue de fonctionner sur :3000 jusqu'au cutover (branche 11) ; il sert de référence de parité et de filet de sécurité. Ne pas le modifier, ne pas le supprimer avant le cutover.
+
+## 2. Structure SvelteKit (conventions officielles)
+
+```
+src/
+├── app.css                      # styles globaux (variables de thème portées depuis css/themes.css)
+├── app.html                     # template racine (remplacera index.html)
+├── routes/
+│   ├── +layout.svelte           # shell : topbar, sidebar, burger, toggle thème
+│   ├── +layout.js               # ssr = false, prerender SPA
+│   ├── +page.svelte             # redirection par défaut → /collection
+│   ├── collection/+page.svelte
+│   ├── decks/+page.svelte       # decks MTGTop8
+│   ├── archetypes/+page.svelte
+│   ├── mydecks/+page.svelte
+│   ├── matches/+page.svelte
+│   ├── stats/+page.svelte
+│   ├── statscoll/+page.svelte
+│   ├── market/+page.svelte
+│   ├── browse/+page.svelte
+│   └── settings/+page.svelte
+├── lib/
+│   ├── api/                     # client typé de l'API (collection.js, decks.js, prices.js, state.js…)
+│   ├── stores/                  # stores Svelte : SYNC_KEYS via /api/state, sélection, thème
+│   ├── components/              # CardInfo.svelte (popup fiche carte), DeckViewer.svelte (visualiseur
+│   │                            # partagé modale/page), CardThumb.svelte (lazy), Sparkline.svelte,
+│   │                            # RarityDot.svelte, ManaCost.svelte
+│   ├── model/                   # JS pur réutilisé depuis js/ : deckLegalities, colorIdentity,
+│   │                            # BASIC_LANDS, deckRules, norm()
+│   └── scryfall/                # intégration Scryfall client (sfNamesBatch, gatherMeta, autocomplete)
+static/                          # favicon, assets non traités par Vite
+vite.config.js                   # server.proxy: '/api' → http://localhost:3000
+svelte.config.js                 # adapter-static, fallback SPA
+```
+
+Points de conformité : routage par fichiers (`src/routes`), `$lib` alias, styles globaux dans `app.css` + `<style>` scopé par composant (résout nativement les pièges de sélecteurs globaux `$` et `.rarity-dot` partagé — voir gotchas.md → Client).
+
+## 3. Découpage en branches (créées depuis et mergées dans `dev-migrationSvelteKit`)
+
+| # | Branche | Contenu | Demo à la fin ? |
+|---|---|---|---|
+| 1 | `dev-svelte-init` | Scaffolding SvelteKit, vite.config (proxy), adapter-static, ssr=false, svelte-check + ESLint Svelte, structure `src/lib/*`, `npm run build` | Page d'accueil SvelteKit |
+| 2 | `dev-svelte-shell` | Layout + sidebar + topbar + routage (vues placeholders), toggle thème, portage themes.css/app.css, burger mobile | Navigation complète |
+| 3 | `dev-svelte-api` | Client API typé (`src/lib/api/`), stores SYNC_KEYS via /api/state, gestion d'erreurs unifiée | Oui |
+| 4 | `dev-svelte-cardinfo` | Composant fiche carte (popup), le plus partagé — AVANT les vues qui l'appellent | Oui |
+| 5 | `dev-svelte-collection` | Vue collection : pagination serveur, filtres/tri, sélection, lazy images, mutations SANS rechargement de page (stores) | Oui |
+| 6 | `dev-svelte-decks` | Decks MTGTop8 : recherche, DeckViewer partagé (modale/page), gatherMeta | Oui |
+| 7 | `dev-svelte-archetypes` | Archétypes + profil d'archétype | Oui |
+| 8 | `dev-svelte-mydecks` | Decks perso : affichage uniquement (le builder est un MVP post-migration) | Oui |
+| 9 | `dev-svelte-misc-views` | matches, stats, statscoll, browse, market, settings (découper en sous-branches si besoin) | Oui |
+| 10 | `dev-svelte-perf` | Transitions Svelte entre vues, squelettes, data loading + préchargement, re-check Lighthouse (cible ≥ scores actuels) | Oui |
+| 11 | `dev-svelte-cutover` | Parité vérifiée, suppression de index.html + js/ + css/ (remplacés), docs réécrites (AGENTS.md, API.md §3, gotchas.md, README-APP.md), smoke CI | App finale |
+
+Règles de flux :
+- Ordre obligatoire : 1 → 2 → 3 séquentiels ; 4 avant 5-8 ; 5-9 parallélisables.
+- Une branche = 1-3 jours, testable ; merge dans `dev-migrationSvelteKit` seulement si l'app boote et que le smoke des routes touchées passe.
+- À la fin : merge `dev-migrationSvelteKit` → `developpement` (jamais main directement).
+
+## 4. Après la migration : MVP (décision 2026-12-01, l'agent AI embarqué N'EST PAS un MVP)
+
+- `dev-mvp-buildable` : vue « decks MTGTop8 / archétypes constructibles avec ma collection » — la partie serveur EXISTE DÉJÀ, ne créer que la vue Svelte.
+- `dev-mvp-deckbuilder` : construction des decks utilisateur + affichage (réutiliser `src/lib/model/deckRules`).
+
+## 5. Ce qui est conservé tel quel
+
+- `server/` entier (routes, contrôleurs, middleware, utils), les 3 bases (`mtg_data.db`, `prices.db`, `mtgtop8.sqlite`), les scripts Python (`price_seed.py`, `scraper.py`…), `skills/`.
+- Les règles non-client de AGENTS.md/gotchas.md restent valables : LF partout, prix = prices.db uniquement, `.db` jamais servis ni commités, grep avant d'écrire, skill docs-update dans le même commit.
+
+## 6. Points d'attention de la migration (issus de gotchas.md)
+
+- CLS : le pattern « 1re vue attend sa 1re réponse API avant le 1er paint » ne s'applique qu'au boot ; ensuite squelettes/remplacement partiel.
+- Le client vanilla reste la référence de parité vue par vue jusqu'au cutover.
+- `npm run dev` sur :5173, le serveur sur :3000 à lancer séparément ; Ctrl+F5 sur :5173 pour le cache Vite.
+- Après le cutover : mettre à jour ce fichier (statut « terminé ») puis le garder comme historique de décision.
