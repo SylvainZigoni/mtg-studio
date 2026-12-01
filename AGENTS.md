@@ -1,9 +1,13 @@
 # MTG Studio — instructions pour l'agent
 
 Application web **locale** de collection Magic: The Gathering + méta MTGTop8 2026.
-Serveur Node.js **zéro dépendance npm** (`node:http` + `node:sqlite`, Node ≥ 22.5) :
+Serveur Node.js en **stdlib uniquement** (`node:http` + `node:sqlite`, Node ≥ 22.5, **pas de dépendances npm dans `server/`**) :
 `node server/server.js [port]` (défaut 3000, `npm start` équivalent) → http://localhost:3000
 (Ctrl+F5 pour vider le cache). Windows, machine de Sylvain. Projet perso, 100 % local.
+
+Le **client migre vers SvelteKit** (décision actée 2026-12-01, branche `dev-migrationSvelteKit`) :
+les **dépendances npm sont autorisées** pour le client et son outillage (SvelteKit, Vite, adapter-static),
+uniquement hors `server/`.
 
 ## Lecture obligatoire avant toute tâche
 
@@ -18,20 +22,23 @@ Serveur Node.js **zéro dépendance npm** (`node:http` + `node:sqlite`, Node ≥
 - **`*.db` jamais servis en HTTP** ; ne jamais lire/éditer les fichiers `.env` ; l'app n'est jamais exposée publiquement.
 - **Grepper avant d'écrire** : jamais de fonction ou d'endpoint parallèle à un existant — réutiliser ou généraliser.
 - **Lire un fichier avant de l'éditer** ; diff minimal ; ne toucher que ce qui est demandé.
-- **`index.html` + `js/` toujours modifiés de façon cohérente** (js récent + index ancien = boot bloqué avant tout fetch ; garde `if(!$('#sidebar') || !$('#burger'))` dans `js/main.js`).
+- **`index.html` + `js/` toujours modifiés de façon cohérente** (js récent + index ancien = boot bloqué avant tout fetch ; garde `if(!$('#sidebar') || !$('#burger'))` dans `js/main.js`). Règle transitoire : elle disparaît au cutover SvelteKit (suppression de `index.html`/`js/`).
 - **Ne jamais tuer un process node à l'aveugle** (`pkill` n'existe pas en Git Bash ; le serveur de l'utilisateur tourne sur :3000) : tester sur un **port neuf**, tuer ciblé par PID (`netstat -ano | findstr :PORT` + `taskkill //PID <pid> //F`).
 - **Jamais `2>nul`** (crée un fichier littéral `nul`) ni `/tmp` pour Python sous Windows → utiliser `price_cache/` (gitigné).
 - Ne jamais suggérer `python -m http.server` (pas de POST).
+- **Dépendances npm** : autorisées uniquement pour le client et son build (SvelteKit/Vite et plugins). `server/` reste en stdlib Node, **zéro dépendance npm** — ne jamais y ajouter de `require`/`import` npm ni y lancer d'outil de build.
 
 ## Commandes
 
 | Action | Commande |
 |---|---|
-| Lancer l'app | `node server/server.js` (ou `npm start`), port 3000 |
+| Lancer l'app (prod) | `node server/server.js` (ou `npm start`), port 3000 |
+| Dev SvelteKit (client) | `npm run dev` → http://localhost:5173 (proxy Vite `/api` → :3000 ; serveur Node à lancer à côté) |
+| Build client | `npm run build` (sortie statique servie par le serveur Node) |
 | Health check | `curl http://localhost:3000/api/health` |
 | Tester un changement | `node server/server.js 3999` + `curl` des endpoints touchés, puis kill par PID |
-| Syntaxe JS modifiée | `node --check <fichier.js>` |
-| Syntaxe Python modifiée | `python -m py_compile <fichier.py>` |
+| Syntaxe JS modifié | `node --check <fichier.js>` ; côté Svelte : `npm run check` (svelte-check) |
+| Syntaxe Python modifié | `python -m py_compile <fichier.py>` |
 | Prix du jour / fusion hebdo | `python price_seed.py today` / `weekly` (aussi via `POST /api/price/today`) |
 | Scrape MTGTop8 | `python scrape_run.py`, ou `POST /api/scrape` (status : `GET /api/scrape/status`) ; ciblé : `python scrape_year.py <annee> <FORMAT> [secs] [--recheck]` ou `POST /api/scrape/one` |
 
@@ -39,8 +46,9 @@ Serveur Node.js **zéro dépendance npm** (`node:http` + `node:sqlite`, Node ≥
 
 ```
 MTG Studio/                  racine du dépôt
-├── server/                  serveur HTTP zéro dep : server.js, app.js + routes/ controllers/ middleware/ utils/
-├── index.html + css/ + js/  client monopage en modules ES (main.js, ui.js, core/, views/)
+├── server/                  serveur HTTP (stdlib Node, pas de npm) : server.js, app.js + routes/ controllers/ middleware/ utils/
+├── index.html + css/ + js/  client monopage vanilla (transitoire, supprimé au cutover SvelteKit)
+├── src/                     client SvelteKit (routes/, lib/) — ajoutez-y le nouveau front
 ├── skills/                  skills réutilisables (index dans skills/README.md)
 ├── mtg_data.db              état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL, jamais servie
 ├── prices.db                prix Cardmarket + métadonnées cartes + séries temporelles (price_seed.py / MTGJSON)
@@ -58,23 +66,24 @@ MTG Studio/                  racine du dépôt
 Vibe charge automatiquement l'AGENTS.md du dossier touché (découverte lazy) :
 
 - `server/AGENTS.md` — serveur : routage, conventions de réponse, caches mtime/WAL, pièges SQLite
-- `js/AGENTS.md` — client : modules ES, `esc()`, prix = `prices.db` uniquement, index DECKS, popup carte, thèmes
+- `js/AGENTS.md` — client vanilla (transitoire) : modules ES, `esc()`, prix = `prices.db` uniquement, index DECKS, popup carte, thèmes
 - Communs : `API.md` (endpoints + schémas des 3 BDD), `gotchas.md` (pièges, lu avant toute tâche), `skills/` (procédures)
 
 Invariants clés : 3 bases = `mtg_data.db` (état, `SYNC_KEYS`) / `prices.db` (prix + métas) / `mtgtop8.sqlite` (decks) ; prix affichés côté client = `GET /api/prices/last` → `dbPrice()` ; decks servis à la demande via `/api/decks/search|deck|meta|stats|playable|arch|topcards` (`decks.json.gz` abandonné) ; MTGJSON ~3 mois d'historique → `price_seed.py today` quotidien + `weekly`.
 
 ## Git
 
-Base de travail = `developpement` (jamais `main` directement), une branche `dev-<sujet>` par tâche, PR avec CI verte (`smoke`) obligatoire — procédure complète dans le **skill `git-workflow`**. Ne jamais pousser sur `developpement`/`main` sans demande explicite.
+Base de travail = `developpement` (jamais `main` directement), une branche `dev-<sujet>` par tâche, PR avec CI verte (`smoke`) obligatoire — procédure complète dans le **skill `git-workflow`**. Ne jamais pousser sur `developpement`/`main` sans demande explicite. Migration SvelteKit : les branches `dev-svelte-*` se basent sur et se mergent dans `dev-migrationSvelteKit`.
 
 ## Avant de livrer (definition of done)
 
-1. `node --check` sur chaque JS modifié, `python -m py_compile` sur chaque Python modifié.
+1. `node --check` sur chaque JS modifié (côté Svelte : `npm run check`), `python -m py_compile` sur chaque Python modifié.
 2. Boot sur un **port neuf** + `curl` des endpoints touchés (JSON parsé).
 3. Skill `test-smoke` ; documentation à jour dans le **même commit** (skill `docs-update` : `README-APP.md` / `API.md` / `AGENTS.md` / `gotchas.md` selon le cas).
 
 ## Décisions actées (ne pas rouvrir sans demande)
 
+- **Migration SvelteKit (2026-12-01)** : le client passe sur SvelteKit (branche `dev-migrationSvelteKit`, branches `dev-svelte-*`). Dépendances npm autorisées côté client/build uniquement ; `server/` reste en stdlib Node. Dev : client sur :5173 (proxy Vite `/api` → :3000). Prod : build statique (`adapter-static`, ssr désactivé) servi par le serveur Node sur :3000. L'ancien client vanilla (`index.html` + `js/`) reste en place jusqu'au cutover final.
 - Decks MTGTop8 servis depuis `mtgtop8.sqlite` via `/api/decks` (décision 2026-11-17, remplace `decks.json.gz`).
 - L'app reste locale ; pas d'exposition publique.
 - Mise à jour hebdo des prix/decks gérée via `price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
