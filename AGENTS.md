@@ -13,7 +13,8 @@ uniquement hors `server/`.
 
 1. `gotchas.md` — pièges et règles « ne jamais » (à lire en entier).
 2. `API.md` — §0 (les 3 bases, quelle source de données pour quoi) puis §2/§3 (endpoints) avant toute fonctionnalité.
-3. `skills/<nom>/SKILL.md` (index : `skills/README.md`) — invoquer dès que la tâche correspond à la `description` du skill (git, tests, sécurité, SQLite, endpoints, front, pipelines, fins de ligne, doc, release, packaging).
+3. `MIGRATION-SVELTEKIT.md` — plan complet du chantier client SvelteKit (architecture, branches `dev-svelte-*`, cutover) : à lire AVANT toute tâche touchant le front.
+4. `skills/<nom>/SKILL.md` (index : `skills/README.md`) — invoquer dès que la tâche correspond à la `description` du skill (git, tests, sécurité, SQLite, endpoints, front, pipelines, fins de ligne, doc, release, packaging).
 
 ## Règles absolues (ne jamais violer)
 
@@ -83,7 +84,7 @@ Base de travail = `developpement` (jamais `main` directement), une branche `dev-
 
 ## Décisions actées (ne pas rouvrir sans demande)
 
-- **Migration SvelteKit (2026-12-01)** : le client passe sur SvelteKit (branche `dev-migrationSvelteKit`, branches `dev-svelte-*`). Dépendances npm autorisées côté client/build uniquement ; `server/` reste en stdlib Node. Dev : client sur :5173 (proxy Vite `/api` → :3000). Prod : build statique (`adapter-static`, ssr désactivé) servi par le serveur Node sur :3000. L'ancien client vanilla (`index.html` + `js/`) reste en place jusqu'au cutover final.
+- **Migration SvelteKit (2026-12-01)** : le client passe sur SvelteKit (branche `dev-migrationSvelteKit`, branches `dev-svelte-*`) — **plan détaillé : `MIGRATION-SVELTEKIT.md`, obligatoire avant toute tâche front**. Dépendances npm autorisées côté client/build uniquement ; `server/` reste en stdlib Node. Dev : client sur :5173 (proxy Vite `/api` → :3000). Prod : build statique (`adapter-static`, ssr désactivé) servi par le serveur Node sur :3000. L'ancien client vanilla (`index.html` + `js/`) reste en place jusqu'au cutover final.
 - Decks MTGTop8 servis depuis `mtgtop8.sqlite` via `/api/decks` (décision 2026-11-17, remplace `decks.json.gz`).
 - L'app reste locale ; pas d'exposition publique.
 - Mise à jour hebdo des prix/decks gérée via `price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
