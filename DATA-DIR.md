@@ -17,10 +17,10 @@ Déplacer les 3 bases SQLite de la racine du projet vers un dossier `data/` :
 5. **Caches mtime** : `dataMtimeMs()` (`utils/db.js`) et `pricesMtimeMs()` doivent pointer sur les NOUVEAUX chemins via `paths.js` (mtg_data.db + `-wal`/`-shm`). Le piège WAL de `gotchas.md` reste valable tel quel.
 6. **Docs dans le MÊME commit** (skill `docs-update`) : arborescence de `AGENTS.md`, `API.md` §0 (chemins des 3 bases), `gotchas.md` (passages citant les fichiers en racine), `README-APP.md` si chemins mentionnés. `MIGRATION-SVELTEKIT.md` (branche `dev-migrationSvelteKit`) cite aussi les bases en racine au §5 : à ajuster au moment du merge des deux branches.
 7. **Smoke de bout en bout sur un PORT NEUF** (boot `node server/server.js 3999`), pas seulement le health check :
-   - `curl /api/health` puis `/api/collection?page=1` (lecture mtg_data.db), `/api/decks/search?q=…` (mtgtop8.sqlite), `/api/prices/last` (prices.db) ;
-   - **ajout d'une carte à la collection** (écriture + invalidation de cache WAL + relecture) ;
-   - **`python price_seed.py today`** (script Python + écriture prices.db + caches) ;
-   - vérifier que la collection existe toujours après redémarrage (rien de perdu au déplacement).
+    - `curl /api/health` puis `/api/collection?page=1` (lecture mtg_data.db), `/api/decks/search?q=…` (mtgtop8.sqlite), `/api/prices/last` (prices.db) ;
+    - **ajout d'une carte à la collection** (écriture + invalidation de cache WAL + relecture) ;
+    - **`python price_seed.py today`** (script Python + écriture prices.db + caches) ;
+    - vérifier que la collection existe toujours après redémarrage (rien de perdu au déplacement).
 
 ## Points d'attention
 
@@ -28,3 +28,7 @@ Déplacer les 3 bases SQLite de la racine du projet vers un dossier `data/` :
 - Ne pas déplacer les bases pendant que le serveur ou un script tourne (WAL détaché, verrous SQLite).
 - Les chemins apparaissent aussi dans les scripts `price_cache/` (gitignés) : les vérifier au passage.
 - Après le merge dans `developpement`, mettre à jour ce fichier (statut « terminé ») et le garder comme historique de décision.
+
+## Statut
+
+terminé
