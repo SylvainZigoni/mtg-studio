@@ -10,7 +10,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { dataMtimeMs, normName } from '../utils/db.js';
-import { DB_PATH } from '../utils/paths.js';
 import { playableVersion, buildPlayable } from '../utils/playable.js';
 
 /* GET /api/decks/meta — compteurs pour le loader et le panneau de scraping. */
@@ -319,7 +318,7 @@ function requestPlayableBuild(key) {
   if (playableWorker) return;                       // un build est déjà en cours
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const w = new Worker(path.join(dir, '../utils/playableWorker.js'), {
-    workerData: { SNAPSHOT_DB, DB_PATH, key },
+    workerData: { SNAPSHOT_DB, key },
   });
   playableWorker = w;
   w.on('message', m => {

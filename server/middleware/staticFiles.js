@@ -1,7 +1,7 @@
 /* Sert les fichiers statiques de l'app depuis la racine du projet
    (équivalent SimpleHTTPRequestHandler de server.py, avec les mêmes idées :
    / -> index.html, Last-Modified + If-Modified-Since -> 304, no-cache sur le HTML).
-   Les *.db ne sont PAS servis (données personnelles).
+   Les *.db ne sont PAS servis (données personnelles), ni aucun fichier du dossier data/.
    Perf : Cache-Control différencié (HTML revalidé, /assets/* immutable 1 an — noms UUID/icônes
    qui ne changent jamais, css/js 1 jour) + compression gzip à la volée (zlib) des ressources
    texte (html/css/js/svg/json >= 1 Ko) quand le client accepte gzip. */
@@ -39,6 +39,10 @@ export function staticFiles(req, res) {
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT + path.sep) && file !== ROOT) {
     return sendJson(res, 403, { ok: false, error: 'forbidden' });
+  }
+  // data/ (bases SQLite) : jamais servi, quoi qu'il contienne — garde-fou en plus du blocage par extension
+  if (p === '/data' || p.startsWith('/data/')) {
+    return sendJson(res, 404, { ok: false, error: 'not found' });
   }
   // jamais de base servie en HTTP : .db, .sqlite, .sqlite3 + sidecars WAL (-wal/-shm/-journal)
   if (/\.(db|sqlite|sqlite3)(-wal|-shm|-journal)?$/i.test(file)) {

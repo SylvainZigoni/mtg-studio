@@ -5,7 +5,7 @@
    Serveur Node.js ZÉRO DÉPENDANCE (node:http + node:sqlite, Node >= 22.5).
    Sert l'app (index.html, css/, js/) ET enregistre les saisies
    (collection, classeurs, matchs, tags, decks perso, réglages Cardmarket)
-   dans mtg_data.db (SQLite, à côté). Les prix sont lus dans prices.db
+   dans data/mtg_data.db (SQLite). Les prix sont lus dans data/prices.db
    (généré/maintenu par price_seed.py, resté en Python).
 
    Lancement :   node server/server.js          (port 3000)
@@ -40,7 +40,7 @@ import { jsonBody } from './middleware/jsonBody.js';
 import { staticFiles } from './middleware/staticFiles.js';
 import { sendJson } from './utils/http.js';
 import { getDb } from './utils/db.js';
-import { PORT, DB_PATH } from './utils/paths.js';
+import { PORT, DATA_DB } from './utils/paths.js';
 
 getDb(); // initialise les tables si besoin
 
@@ -63,6 +63,6 @@ server.on('error', e => {
 });
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`MTG Studio : http://localhost:${PORT}`);
-  console.log(`Données enregistrées dans : ${DB_PATH}`);
+  console.log(`Données enregistrées dans : ${DATA_DB}`);
 });
 process.on('SIGINT', () => { console.log('\nArrêt du serveur.'); server.close(() => process.exit(0)); });

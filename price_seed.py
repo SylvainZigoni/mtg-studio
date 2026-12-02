@@ -13,7 +13,8 @@ import gzip, io, json, os, re, sqlite3, struct, sys, time, urllib.request
 
 BASE_URL = "https://mtgjson.com/api/v5"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(HERE, "prices.db")
+DB_DIR = os.path.join(HERE, "data")   # les 3 bases vivent dans data/ (voir DATA-DIR.md)
+DB_PATH = os.path.join(DB_DIR, "prices.db")
 CACHE_DIR = os.path.join(HERE, "price_cache")
 EPOCH_DAY = 24 * 60 * 60
 
@@ -22,6 +23,7 @@ def log(msg):
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 def db():
+    os.makedirs(DB_DIR, exist_ok=True)
     con = sqlite3.connect(DB_PATH)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA synchronous=OFF")
@@ -37,8 +39,8 @@ def init_db():
         cmc REAL, rarity TEXT, image TEXT, reserved INTEGER DEFAULT 0, lang TEXT);
     CREATE INDEX IF NOT EXISTS cards_setcn ON cards("set", cn);
     CREATE INDEX IF NOT EXISTS cards_name ON cards(name);
-    # index NOCASE indispensable à GET /api/cards/meta (name COLLATE NOCASE IN (...)) :
-    # sans lui, chaque nom = balayage complet (~90 ms x 100 noms = 8 s par deck non caché)
+    -- index NOCASE indispensable à GET /api/cards/meta (name COLLATE NOCASE IN (...)) :
+    -- sans lui, chaque nom = balayage complet (~90 ms x 100 noms = 8 s par deck non caché)
     CREATE INDEX IF NOT EXISTS cards_name_nocase ON cards(name COLLATE NOCASE);
     CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
     """)

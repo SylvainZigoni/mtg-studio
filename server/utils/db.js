@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 
 import { DatabaseSync } from 'node:sqlite';
-import { DB_PATH } from './paths.js';
+import { DB_DIR, DATA_DB } from './paths.js';
 
 export const SYNC_KEYS = ['mtg_collection', 'mtg_binders', 'mtg_matches', 'mtg_custom_tags', 'mtg_decks'];
 export const MAX_SNAPSHOTS = 100;
@@ -11,7 +11,8 @@ let db = null;
 
 export function getDb() {
   if (!db) {
-    db = new DatabaseSync(DB_PATH);
+    fs.mkdirSync(DB_DIR, { recursive: true });   // fresh clone : data/ est gitigné, le créer avant d'ouvrir la base
+    db = new DatabaseSync(DATA_DB);
     db.exec('PRAGMA journal_mode=WAL');
     db.exec(`CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at REAL)`);
     db.exec(`CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, v TEXT)`);
@@ -26,7 +27,7 @@ export function getDb() {
 export function dataMtimeMs() {
   let m = 0;
   for (const suffix of ['', '-wal', '-shm']) {
-    try { m = Math.max(m, fs.statSync(DB_PATH + suffix).mtimeMs); } catch {}
+    try { m = Math.max(m, fs.statSync(DATA_DB + suffix).mtimeMs); } catch {}
   }
   return m;
 }

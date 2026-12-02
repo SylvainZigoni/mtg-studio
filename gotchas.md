@@ -14,10 +14,11 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 - `"set"` est un mot-clé → toujours quoter `"set"` ; `last_date` a une affinité TEXT.
 - Blob de prix (`prices.db.series`) : `uint32 count` puis paires `(int32 jour_ordinal, float32 prix)` little-endian — décoder avec `blobPoints`/`blobAt` (`server/utils/pricesDb.js`).
+- Jamais de commentaire `#` dans un `executescript` SQL : SQLite ne connaît que `--` (`#` → `OperationalError: unrecognized token: "#"` — a planté `price_seed.py` au boot jusqu'au 2026-12-02).
 
 ### Fichiers servis en HTTP
 
-- Le middleware statique bloque les bases par **extension** : `.db`, `.sqlite`, `.sqlite3` + sidecars `-wal`/`-shm`/`-journal` (regex dans `server/middleware/staticFiles.js`). Avant 2026-11-27, seul `.db` était bloqué → `mtgtop8.sqlite` (197 Mo) et `mtg_data.db-wal` étaient servis en clair (200). Tester avec `curl -o /dev/null -w '%{http_code}' http://localhost:PORT/mtgtop8.sqlite` → attendu 404.
+- Le middleware statique bloque les bases par **extension** : `.db`, `.sqlite`, `.sqlite3` + sidecars `-wal`/`-shm`/`-journal` (regex dans `server/middleware/staticFiles.js`). Avant 2026-11-27, seul `.db` était bloqué → `mtgtop8.sqlite` (197 Mo) et `mtg_data.db-wal` étaient servis en clair (200). Tester avec `curl -o /dev/null -w '%{http_code}' http://localhost:PORT/mtgtop8.sqlite` → attendu 404. Depuis le 2026-12-02 (chantier `data/`, `DATA-DIR.md`) les bases vivent dans `data/`, **exclu globalement du statique** (404 quoi qu'il contienne) : tester aussi `curl -o /dev/null -w '%{http_code}' http://localhost:PORT/data/prices.db` → attendu 404.
 - **Cache + compression des statiques** (perf 2026-11-30) : `Cache-Control` — HTML `no-cache`, `/assets/*` `immutable` 1 an (noms UUID), autres statiques 1 jour, tous avec revalidation `Last-Modified`/304 ; les ressources texte ≥ 1 Ko (html/css/js/svg/json) sont gzippées à la volée si `Accept-Encoding: gzip` (`Vary: Accept-Encoding` ; JPEG/PNG jamais). Ne pas remettre un TTL 0 sur les statiques : pénalisé par l'insight `cache-insight` de Lighthouse. Les réponses JSON (`sendJson`) étaient déjà gzippées (niveau 9 au-delà de 1 Mo, ex. `/api/prices/last` ~5 Mo → ~2,5 Mo).
 
 ### Python sqlite3 (scraper)
@@ -26,7 +27,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 ### Caches & mtime
 
-- Tout cache serveur est invalidé par le **mtime de tous les fichiers lus** : marché = `prices.db` **et** `mtg_data.db` (la collection change les quantités) ; decks = `mtgtop8.sqlite`.
+- Tout cache serveur est invalidé par le **mtime de tous les fichiers lus** : marché = `data/prices.db` **et** `data/mtg_data.db` (la collection change les quantités) ; decks = `data/mtgtop8.sqlite`.
 - **Piège WAL** : `mtg_data.db` est en mode WAL — les écritures partent dans `mtg_data.db-wal` et le mtime du `.db` principal ne bouge pas. Pour invalider un cache sur la collection, prendre le max des mtime de `.db` + `-wal` + `-shm` (`dataMtimeMs()` dans `server/utils/db.js`, utilisé par `/api/market/cards` et `/api/market/sets`) ; sinon le cache 12 h ressert les anciens résultats même après un ajout de carte.
 
 ### Collection servie par API — jamais chargée en bloc côté client
