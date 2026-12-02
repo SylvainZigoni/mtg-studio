@@ -15,9 +15,11 @@ autre source » : lire cette table avant toute nouvelle fonctionnalité.
 
 | Fichier | Rôle | Alimentation | Servie en HTTP ? |
 |---|---|---|---|
-| `mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`*.db` bloqués par le middleware statique) |
-| `prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
-| `mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scraper.py` / `scrape_run.py` / `scrape_year.py` | NON, exposée via `/api/decks*` |
+| `data/mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`data/` exclu du statique + `*.db` bloqués) |
+| `data/prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
+| `data/mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scraper.py` / `scrape_run.py` / `scrape_year.py` | NON, exposée via `/api/decks*` |
+
+Chemins : les 3 bases vivent dans `data/` à la racine du projet (décision `DATA-DIR.md`) — constantes centralisées dans `server/utils/paths.js` (`DB_DIR`, `DATA_DB`, `PRICES_DB`, `MTGTOP8_DB`) et `DB_DIR` côté Python (`price_seed.py`, `scraper.py` ; `crawl.py`, `scrape_run.py`, `scrape_year.py`, `check_scrape.py` héritent de `scraper.DB`).
 
 Schémas :
 
@@ -44,7 +46,7 @@ Schémas :
 
 - Réponses JSON : `{ ok: true, … }` ; erreurs `{ ok: false, error }` avec 400 (params), 404 (inconnu), 409 (déjà en cours), 500 (erreur interne), 501 (non implémenté), 502 (calcul en échec), 503 (base absente — message dit quoi lancer).
 - Caches serveur : TTL 12 h (`MARKET_TTL`), invalidés par le **mtime des fichiers lus** (`prices.db` + `mtg_data.db` pour le marché, `mtgtop8.sqlite` pour les decks) — piège WAL (mtime `-wal`/`-shm`, `dataMtimeMs()`) : `gotchas.md` → « Caches & mtime ».
-- Fichiers statiques : `/` → `index.html` (`Cache-Control: no-cache`), autres fichiers avec `Last-Modified` + `304` ; **les `*.db` ne sont jamais servis**.
+- Fichiers statiques : `/` → `index.html` (`Cache-Control: no-cache`), autres fichiers avec `Last-Modified` + `304` ; **les `*.db` et tout le dossier `data/` ne sont jamais servis** (404).
 
 ---
 

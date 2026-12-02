@@ -3,7 +3,9 @@
 import datetime, os, re, sys, time, sqlite3, urllib.request, gzip
 
 BASE = "https://www.mtgtop8.com/"
-DB = os.environ.get("MTGTOP8_DB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "mtgtop8.sqlite")
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB_DIR = os.path.join(HERE, "data")   # les 3 bases vivent dans data/ (voir DATA-DIR.md)
+DB = os.environ.get("MTGTOP8_DB") or os.path.join(DB_DIR, "mtgtop8.sqlite")
 YEAR = int(datetime.date.today().year)  # année en cours : en 2027, scrappe 2027
 DELAY = 0.12
 FORMATS = {
@@ -45,6 +47,7 @@ def get(url, tries=3):
             time.sleep(1.5)
 
 def db():
+    os.makedirs(DB_DIR, exist_ok=True)
     c = sqlite3.connect(DB, check_same_thread=False)
     c.executescript("""
     CREATE TABLE IF NOT EXISTS formats(code TEXT PRIMARY KEY, name TEXT, meta_2026 INTEGER);

@@ -6,8 +6,9 @@
 - `server/server.js` : le serveur à lancer (Node >= 22.5, zéro dépendance npm : `node:http` + `node:sqlite`). Sert l'app + enregistre vos données dans SQLite
 - `server/` : routes (`routes/`), contrôleurs (`controllers/`), middlewares (`middleware/`), utilitaires (`utils/`)
 - `index.html` + `css/` + `js/` : l'application (client en modules ES, `css/reset.css` puis `css/app.css`)
-- `mtgtop8.sqlite` : base du scraper MTGTop8 (tournois 2026, decks, cartes) ; l'app la lit via `/api/decks/*` (`search`, `deck`, `meta`, `stats`, `playable`, `arch`, `topcards`), servie par le serveur Node
-- `price_seed.py` : construit/met à jour `prices.db` depuis MTGJSON (reste en Python, appelé aussi par le serveur pour les prix du jour)
+- `data/` : les 3 bases SQLite (`mtg_data.db`, `prices.db`, `mtgtop8.sqlite`) — jamais servies en HTTP, jamais commitées
+- `data/mtgtop8.sqlite` : base du scraper MTGTop8 (tournois 2026, decks, cartes) ; l'app la lit via `/api/decks/*` (`search`, `deck`, `meta`, `stats`, `playable`, `arch`, `topcards`), servie par le serveur Node
+- `price_seed.py` : construit/met à jour `data/prices.db` depuis MTGJSON (reste en Python, appelé aussi par le serveur pour les prix du jour)
 
 ## Lancer l'app (recommandé)
 ```
@@ -16,10 +17,10 @@ node server/server.js        # ou : npm start
 Ouvrez http://localhost:3000 (port personnalisable : `node server/server.js 8000`)
 
 Le serveur n'a **aucune dépendance** (API standard de Node) et crée
-automatiquement à côté de lui un fichier `mtg_data.db` : c'est la base SQLite
+automatiquement un fichier `data/mtg_data.db` : c'est la base SQLite
 où sont enregistrées vos saisies (collection avec éditions/foil/tags,
-classeurs-tags, matchs), à chaque modification. Les fichiers `*.db` ne sont
-pas servis en HTTP.
+classeurs-tags, matchs), à chaque modification. Les fichiers `*.db` (et tout
+le dossier `data/`) ne sont pas servis en HTTP.
 
 Un badge en haut à droite de l'app indique « ✔ sauvegardé dans la BDD ».
 En ouvrant la page hors serveur (file://), l'app retombe sur le localStorage
@@ -31,11 +32,11 @@ modification est enregistrée unitairement (`POST /api/collection/…`) — voir
 matchs, decks perso et tags restent en localStorage).
 
 ## Sauvegarde et sécurité des données
-- `mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.
+- `data/mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder (avec son sidecar `-wal` s'il existe — serveur arrêté de préférence, sinon des écritures récentes peuvent manquer).
 - À chaque enregistrement, le serveur garde aussi un **snapshot** des 100
   dernières versions (table `snapshots`) : en cas de fausse manipulation,
   l'historique est récupérable.
-- La BDD fait foi : au démarrage, l'app restaure depuis `mtg_data.db`.
+- La BDD fait foi : au démarrage, l'app restaure depuis `data/mtg_data.db`.
 - Les boutons Exporter/Importer (JSON) restent disponibles.
 
 ## Fonctionnalités clés
@@ -103,9 +104,9 @@ matchs, decks perso et tags restent en localStorage).
 
 ### Activer le marché (le plus simple)
 Téléchargez directement `prices.db` (déjà construit, mis à jour chaque lundi
-par une tâche planifiée) et déposez-le à côté de `server/`. Sinon, construisez-le :
+par une tâche planifiée) et déposez-le dans `data/`. Sinon, construisez-le :
 ```
-python3 price_seed.py prices   # télécharge AllPrices.json.gz (~150 Mo), construit prices.db (~2 min)
+python3 price_seed.py prices   # télécharge AllPrices.json.gz (~150 Mo), construit data/prices.db (~2 min)
 python3 price_seed.py cards    # télécharge les extensions MTGJSON : noms + ids Scryfall (~2 min)
 ```
 Puis relancez le serveur Node : la page Marché, les statistiques et la courbe de
@@ -128,13 +129,13 @@ prix fonctionnent.
   les fenêtres du Marché plus larges comparent au plus ancien prix connu,
   et l'historique s'allonge au fil des mises à jour.
 - `price_cache/` : téléchargements MTGJSON mis en cache (peut être vidé).
-- `prices.db` : historique de prix compact (binaire) ; sauvegardez-le.
+- `data/prices.db` : historique de prix compact (binaire) ; sauvegardez-le.
 
 ## Mise à jour des decks
 - La tâche planifiée du lundi 9 h (`0 9 * * 1`) met à jour la base SQLite du scraper
   et fusionne les prix (`price_seed.py weekly`).
 - Depuis l'app : Paramètres → panneau « Mise à jour MTGTop8 » → « Lancer le scraping »
-  (`scraper.py phase1` + `crawl.py 3600`, base `mtgtop8.sqlite`).
+  (`scraper.py phase1` + `crawl.py 3600`, base `data/mtgtop8.sqlite`).
   En ligne de commande : `python scraper.py phase1` puis `python crawl.py 3600`.
 - L'appli lit les decks **à la demande dans la base SQLite** via `/api/decks/search`,
   `/api/decks/deck`, `/api/decks/meta`, `/api/decks/stats`, `/api/decks/playable`,
@@ -142,7 +143,7 @@ prix fonctionnent.
   automatiquement quand la base change). Rechargez ensuite la page (Ctrl+F5).
 - **Contrôle d'exhaustivité** (outil de dev, non publié dans le client) :
   `python check_scrape.py [FORMAT] [ANNEE] [--decks] [--max-events N]` compare le site
-  à `mtgtop8.sqlite` (events, puis decks did par did avec `--decks`) et écrit
+  à `data/mtgtop8.sqlite` (events, puis decks did par did avec `--decks`) et écrit
   `check_report.json`. Ex : `python check_scrape.py PREM 2022 --decks`.
 - Le panneau affiche aussi un **tableau formats x années** (année en cours + 4
   précédentes, générées automatiquement) : case verte avec le nombre de decks

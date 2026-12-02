@@ -15,7 +15,7 @@ Serveur Node.js **zéro dépendance npm** (`node:http` + `node:sqlite`, Node ≥
 
 - **LF partout** : dépôt et disque en LF (`.gitattributes` `eol=lf`, `core.autocrlf=false`) — modifier les fichiers directement, jamais de réécriture en CRLF (hook pre-commit anti-`\r`).
 - **Prix = `prices.db` uniquement** : jamais de prix ni de recherche Marché via Scryfall (Scryfall = métadonnées/recherche avancée uniquement, toujours `game:paper`). Lire `API.md` §0/§3 avant de choisir une source de données.
-- **`*.db` jamais servis en HTTP** ; ne jamais lire/éditer les fichiers `.env` ; l'app n'est jamais exposée publiquement.
+- **`*.db` jamais servis en HTTP (ni aucun fichier du dossier `data/`)** ; ne jamais lire/éditer les fichiers `.env` ; l'app n'est jamais exposée publiquement.
 - **Grepper avant d'écrire** : jamais de fonction ou d'endpoint parallèle à un existant — réutiliser ou généraliser.
 - **Lire un fichier avant de l'éditer** ; diff minimal ; ne toucher que ce qui est demandé.
 - **`index.html` + `js/` toujours modifiés de façon cohérente** (js récent + index ancien = boot bloqué avant tout fetch ; garde `if(!$('#sidebar') || !$('#burger'))` dans `js/main.js`).
@@ -42,14 +42,17 @@ MTG Studio/                  racine du dépôt
 ├── server/                  serveur HTTP zéro dep : server.js, app.js + routes/ controllers/ middleware/ utils/
 ├── index.html + css/ + js/  client monopage en modules ES (main.js, ui.js, core/, views/)
 ├── skills/                  skills réutilisables (index dans skills/README.md)
-├── mtg_data.db              état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL, jamais servie
-├── prices.db                prix Cardmarket + métadonnées cartes + séries temporelles (price_seed.py / MTGJSON)
-├── mtgtop8.sqlite           tournois/decks MTGTop8 2026 — exposés via /api/decks/*
+├── data/                    les 3 bases SQLite — jamais servies en HTTP ni commitées (.gitignore) ; chemins centralisés :
+│   │                        server/utils/paths.js (DB_DIR, DATA_DB, PRICES_DB, MTGTOP8_DB) + DB_DIR Python (voir DATA-DIR.md)
+│   ├── mtg_data.db          état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL
+│   ├── prices.db            prix Cardmarket + métadonnées cartes + séries temporelles (price_seed.py / MTGJSON)
+│   └── mtgtop8.sqlite       tournois/decks MTGTop8 2026 — exposés via /api/decks/*
 ├── price_seed.py            seed/màj de prices.db (modes : today, weekly, cards, cardsmeta, prices) — Python stdlib
 ├── scraper.py, crawl.py, scrape_run.py, scrape_year.py, check_scrape.py   scraping MTGTop8 (check_scrape.py = lecture seule, non publié dans le client)
 ├── API.md                   source de vérité des endpoints + schémas des 3 BDD
 ├── README-APP.md            mode d'emploi humain (3 niveaux de mise à jour)
 ├── gotchas.md               pièges du projet — à lire avant toute tâche
+├── DATA-DIR.md              décision actée 2026-12-02 : les 3 bases vivent dans data/ (plan + historique)
 └── AGENTS.md                ce fichier
 ```
 
@@ -61,7 +64,7 @@ Vibe charge automatiquement l'AGENTS.md du dossier touché (découverte lazy) :
 - `js/AGENTS.md` — client : modules ES, `esc()`, prix = `prices.db` uniquement, index DECKS, popup carte, thèmes
 - Communs : `API.md` (endpoints + schémas des 3 BDD), `gotchas.md` (pièges, lu avant toute tâche), `skills/` (procédures)
 
-Invariants clés : 3 bases = `mtg_data.db` (état, `SYNC_KEYS`) / `prices.db` (prix + métas) / `mtgtop8.sqlite` (decks) ; prix affichés côté client = `GET /api/prices/last` → `dbPrice()` ; decks servis à la demande via `/api/decks/search|deck|meta|stats|playable|arch|topcards` (`decks.json.gz` abandonné) ; MTGJSON ~3 mois d'historique → `price_seed.py today` quotidien + `weekly`.
+Invariants clés : 3 bases dans `data/` = `mtg_data.db` (état, `SYNC_KEYS`) / `prices.db` (prix + métas) / `mtgtop8.sqlite` (decks) ; prix affichés côté client = `GET /api/prices/last` → `dbPrice()` ; decks servis à la demande via `/api/decks/search|deck|meta|stats|playable|arch|topcards` (`decks.json.gz` abandonné) ; MTGJSON ~3 mois d'historique → `price_seed.py today` quotidien + `weekly`.
 
 ## Git
 
