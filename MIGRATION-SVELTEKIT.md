@@ -31,7 +31,7 @@ src/
 │   ├── market/+page.svelte
 │   ├── browse/+page.svelte
 │   └── settings/+page.svelte
-├── lib/
+├── lib/                         # importé via l'alias #lib (package.json "imports" ; $lib supprimé en SvelteKit 3)
 │   ├── api/                     # client typé de l'API (collection.js, decks.js, prices.js, state.js…)
 │   ├── stores/                  # stores Svelte : SYNC_KEYS via /api/state, sélection, thème
 │   ├── components/              # CardInfo.svelte (popup fiche carte), DeckViewer.svelte (visualiseur
@@ -41,15 +41,15 @@ src/
 │   │                            # BASIC_LANDS, deckRules, norm()
 │   └── scryfall/                # intégration Scryfall client (sfNamesBatch, gatherMeta, autocomplete)
 static/                          # favicon, assets non traités par Vite
-vite.config.js                   # server.proxy: '/api' → http://localhost:3000
-svelte.config.js                 # adapter-static, fallback SPA
+vite.config.js                   # config SvelteKit (adapter-static, fallback SPA) + server.proxy: '/api' → http://localhost:3000
+                                 # (SvelteKit 3 : plus de svelte.config.js)
 ```
 
-Points de conformité : routage par fichiers (`src/routes`), `$lib` alias, styles globaux dans `app.css` + `<style>` scopé par composant (résout nativement les pièges de sélecteurs globaux `$` et `.rarity-dot` partagé — voir gotchas.md → Client).
+Points de conformité : routage par fichiers (`src/routes`), alias `#lib` (SvelteKit 3 ; `$lib` n'existe plus), styles globaux dans `app.css` + `<style>` scopé par composant (résout nativement les pièges de sélecteurs globaux `$` et `.rarity-dot` partagé — voir gotchas.md → Client).
 
 ## 3. Découpage en branches (créées depuis et mergées dans `dev-migrationSvelteKit`)
 
-> Statut : branche 1 `dev-svelte-init` livrée (SvelteKit 3 + Vite 8 + adapter-static fallback `200.html`, `ssr=false`, proxy `/api`→:3000, svelte-check + ESLint, `npm run build` OK). Spécificités SvelteKit 3 découvertes : config dans `vite.config.js` (plus de `svelte.config.js`), `jsconfig.json` étend `$app/tsconfig` — voir gotchas.md → « Client SvelteKit ».
+> Statut : branche 1 `dev-svelte-init` livrée (SvelteKit 3 + Vite 8 + adapter-static fallback `200.html`, `ssr=false`, proxy `/api`→:3000, svelte-check + ESLint, `npm run build` OK). Branche 2 `dev-svelte-shell` livrée (layout topbar+sidebar+burger, 10 routes placeholder, toggle thème dark/light + anti-FOUC, portage reset/app.css/themes.css dans `src/app.css`, store `#lib/stores/theme.js`). Spécificités SvelteKit 3 découvertes : config dans `vite.config.js` (plus de `svelte.config.js`), `jsconfig.json` étend `$app/tsconfig`, alias `#lib` via `package.json "imports"` (`$lib` supprimé) — voir gotchas.md → « Client SvelteKit ».
 
 | # | Branche | Contenu | Demo à la fin ? |
 |---|---|---|---|
