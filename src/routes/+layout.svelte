@@ -7,6 +7,7 @@
 	import { pullState, syncStatus } from '#lib/stores/state.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
 	import DeckViewerModal from '#lib/components/DeckViewerModal.svelte';
+	import Zoomer from '#lib/components/Zoomer.svelte';
 
 	let { children } = $props();
 
@@ -158,4 +159,5 @@
 
 	<CardInfoModal />
 	<DeckViewerModal />
+	<Zoomer />
 </div>

@@ -2209,3 +2209,17 @@ tr.dkrow2:hover td {
     color: var(--muted);
     white-space: nowrap;
 }
+#zoomer {
+    position: fixed;
+    z-index: 150;
+    pointer-events: none;
+    display: none;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--border);
+}
+#zoomer img {
+    display: block;
+    width: 300px;
+}

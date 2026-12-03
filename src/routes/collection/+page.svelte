@@ -551,7 +551,7 @@
 					<label class="chkb"><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
 					{#if e.sfid}
 						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)} title={e.name}>
-							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" />
+							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" zoom />
 						</button>
 					{:else}
 						<div style="padding:20px" class="hint">chargement…</div>
@@ -596,7 +596,7 @@
 						<td>
 							{#if e.sfid}
 								<button type="button" style="all:unset;cursor:pointer" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)}>
-									<CardThumb sfid={e.sfid} size="small" cls="collthumb cinfo" alt={e.name} loading="lazy" />
+									<CardThumb sfid={e.sfid} size="small" cls="collthumb cinfo" alt={e.name} loading="lazy" zoom />
 								</button>
 							{:else}<span class="hint">…</span>{/if}
 						</td>
