@@ -516,6 +516,10 @@ button.btn.danger {
 .modal-bg.open {
     display: block;
 }
+/* fiche carte ouverte depuis la modale deck : au-dessus (z-index 100), le deck reste derrière */
+.modal-bg.above {
+    z-index: 110;
+}
 .modal {
     background: var(--panel);
     border: 1px solid var(--border);
