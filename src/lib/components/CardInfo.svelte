@@ -238,7 +238,7 @@
 				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection">×{qAll}</span>
 			</div>
 			<select class="cp-set" title="Toutes les éditions où cette carte a été imprimée" value={cur.set} onchange={onSetChange}>
-				{#each [...prints].sort((a, b) => String(a.set_name || a.set).localeCompare(String(b.set_name || b.set), 'fr')) as p (p.set)}
+				{#each [...new Map(prints.map((p) => [p.set, p])).values()].sort((a, b) => String(a.set_name || a.set).localeCompare(String(b.set_name || b.set), 'fr')) as p (p.set)}
 					<option value={p.set}>{p.set_name || p.set}</option>
 				{/each}
 			</select>

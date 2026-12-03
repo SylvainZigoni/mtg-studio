@@ -771,3 +771,407 @@ button.btn.danger {
 .langdd-item:hover {
     background: var(--panel2);
 }
+
+/* ---- vue collection (portage css/app.css : filtres, tuiles, liste, pager, jauge de prix) — branche dev-svelte-collection ---- */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+th {
+    color: var(--muted);
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    font-size: 13px;
+}
+td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.qty-ctl {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0;
+}
+.qty-ctl button {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 16px;
+}
+.qty-ctl button:hover {
+    border-color: var(--accent);
+}
+.qty-ctl b {
+    min-width: 26px;
+    text-align: center;
+}
+.binderchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.binderchip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.tilerow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+.tilerow .qty-ctl {
+    margin-right: auto;
+}
+.colltile .pillrow,
+.colltile .tilerow {
+    justify-content: flex-start;
+}
+.colltile .setline {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.colltile .pricerow {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.colltile .pricerow b {
+    color: var(--text);
+    font-weight: 600;
+}
+.coll-list th {
+    text-align: center;
+}
+.coll-list td:nth-child(5),
+.coll-list td:nth-child(6),
+.coll-list td:nth-child(7) {
+    text-align: center;
+}
+.coll-list {
+    table-layout: fixed;
+}
+.coll-list td {
+    overflow-wrap: anywhere;
+}
+.coll-list .qty-ctl {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.coll-list .cellname {
+    overflow-wrap: anywhere;
+}
+.link {
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: underline;
+}
+.collthumb {
+    width: 70px;
+    height: 95px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #000;
+    cursor: zoom-in;
+    display: block;
+}
+.gridthumb {
+    width: 100%;
+    aspect-ratio: 488/680;
+    object-fit: cover;
+    border-radius: 8px 8px 0 0;
+    background: #000;
+    cursor: zoom-in;
+}
+.tagchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 12px;
+    padding: 1px 8px;
+    font-size: 11.5px;
+    margin: 1px;
+    white-space: nowrap;
+}
+.tagchip.filled {
+    background: rgba(62, 207, 111, 0.15);
+    color: var(--ok);
+    cursor: pointer;
+}
+.tagchip .x {
+    cursor: pointer;
+    font-weight: 700;
+    opacity: 0.7;
+}
+.tagchip .x:hover {
+    opacity: 1;
+    color: var(--bad);
+}
+.filterbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 10px 0;
+    padding: 10px;
+    background: var(--panel2);
+    border-radius: 10px;
+}
+.filterbar select,
+.filterbar input {
+    padding: 6px 9px;
+    font-size: 13px;
+}
+.filterbar input[type="number"] {
+    width: 90px;
+}
+.pricerange {
+    position: relative;
+    width: 230px;
+    min-width: 180px;
+    height: 44px;
+}
+.pricerange input[type="range"] {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: none;
+    pointer-events: none;
+}
+.pricerange input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+.pricerange input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+.filterbar input[type="text"] {
+    min-width: 160px;
+}
+.colorpick {
+    display: inline-flex;
+    gap: 2px;
+}
+.colorpick span {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--panel);
+}
+.colorpick span.on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+.bulkbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 10px 0;
+}
+.bulkbar select {
+    padding: 5px 8px;
+}
+.trash {
+    cursor: pointer;
+    color: var(--muted);
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxZW0iIGhlaWdodD0iMWVtIiB2aWV3Qm94PSIwIDAgMTYgMTYiPgoJPHBhdGggZD0iTTAgMGgxNnYxNkgweiIgZmlsbD0ibm9uZSIgLz4KCTxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTIgNXYxMGMwIC41NS40NSAxIDEgMWg5Yy41NSAwIDEtLjQ1IDEtMVY1em0zIDlINFY3aDF6bTIgMEg2VjdoMXptMiAwSDhWN2gxem0yIDBoLTFWN2gxem0yLjI1LTEySDEwVi43NUEuNzUzLjc1MyAwIDAgMCA5LjI1IDBoLTMuNUEuNzUzLjc1MyAwIDAgMCA1IC43NVYySDEuNzVhLjc1Ljc1IDAgMCAwLS43NS43NVY0aDEzVjIuNzVhLjc1Ljc1IDAgMCAwLS43NS0uNzVNOSAySDZ2LS45ODdoM3oiIC8+Cjwvc3ZnPgo=")
+        center/contain no-repeat;
+    mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxZW0iIGhlaWdodD0iMWVtIiB2aWV3Qm94PSIwIDAgMTYgMTYiPgoJPHBhdGggZD0iTTAgMGgxNnYxNkgweiIgZmlsbD0ibm9uZSIgLz4KCTxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTIgNXYxMGMwIC41NS40NSAxIDEgMWg5Yy41NSAwIDEtLjQ1IDEtMVY1em0zIDlINFY3aDF6bTIgMEg2VjdoMXptMiAwSDhWN2gxem0yIDBoLTFWN2gxem0yLjI1LTEySDEwVi43NUEuNzUzLjc1MyAwIDAgMCA5LjI1IDBoLTMuNUEuNzUzLjc1MyAwIDAgMCA1IC43NVYySDEuNzVhLjc1Ljc1IDAgMCAwLS43NS43NVY0aDEzVjIuNzVhLjc1Ljc1IDAgMCAwLS43NS0uNzVNOSAySDZ2LS45ODdoM3oiIC8+Cjwvc3ZnPgo=")
+        center/contain no-repeat;
+}
+.trash:hover {
+    color: var(--bad);
+}
+.editic {
+    cursor: pointer;
+    color: var(--muted);
+    width: 24px;
+    height: 24px;
+    display: inline-block;
+    background-color: currentColor;
+    vertical-align: middle;
+    -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxZW0iIGhlaWdodD0iMWVtIiB2aWV3Qm94PSIwIDAgMjQgMjQiPgoJPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIgLz4KCTxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTguNzA3IDE5LjcwN0wxOCAxMC40MTRMMTMuNTg2IDZsLTkuMjkzIDkuMjkzYTEgMSAwIDAgMC0uMjYzLjQ2NEwzIDIxbDUuMjQyLTEuMDNjLjE3Ni0uMDQ0LjMzNy0uMTM1LjQ2NS0uMjYzTTIxIDcuNDE0YTIgMiAwIDAgMCAwLTIuODI4TDE5LjQxNCAzYTIgMiAwIDAgMC0yLjgyOCAwTDE1IDQuNTg2TDE5LjQxNCA5eiIgLz4KPC9zdmc+Cg==")
+        center/contain no-repeat;
+    mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxZW0iIGhlaWdodD0iMWVtIiB2aWV3Qm94PSIwIDAgMjQgMjQiPgoJPHBhdGggZD0iTTAgMGgyNHYyNEgweiIgZmlsbD0ibm9uZSIgLz4KCTxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTguNzA3IDE5LjcwN0wxOCAxMC40MTRMMTMuNTg2IDZsLTkuMjkzIDkuMjkzYTEgMSAwIDAgMC0uMjYzLjQ2NEwzIDIxbDUuMjQyLTEuMDNjLjE3Ni0uMDQ0LjMzNy0uMTM1LjQ2NS0uMjYzTTIxIDcuNDE0YTIgMiAwIDAgMCAwLTIuODI4TDE5LjQxNCAzYTIgMiAwIDAgMC0yLjgyOCAwTDE1IDQuNTg2TDE5LjQxNCA5eiIgLz4KPC9zdmc+Cg==")
+        center/contain no-repeat;
+}
+.editic:hover {
+    color: var(--accent);
+}
+.collgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+.colltile {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+.colltile .info {
+    padding: 6px 8px;
+    font-size: 11.5px;
+    flex: 1;
+    text-align: left;
+}
+.colltile .name {
+    font-weight: 600;
+    font-size: 12.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.colltile .info > * + * {
+    margin-top: 4px;
+} /* espacement identique entre chaque ligne de la vignette */
+.colltile .qtyb {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-weight: 700;
+}
+.colltile .chkb {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+.multisel {
+    position: relative;
+}
+.multisel .opts {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px;
+    z-index: 70;
+    max-height: 240px;
+    overflow: auto;
+    min-width: 160px;
+}
+.multisel.open .opts {
+    display: block;
+}
+.multisel .opts label {
+    display: flex;
+    gap: 8px;
+    padding: 3px 4px;
+    font-size: 13px;
+    cursor: pointer;
+}
+.multisel .opts label:hover {
+    background: var(--panel2);
+}
+.evrange {
+    position: relative;
+    flex: 1;
+    min-width: 280px;
+    height: 46px;
+}
+.evrange input[type="range"] {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: none;
+    pointer-events: none;
+}
+.evrange input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+.evrange input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+td.c-deck {
+    color: var(--accent);
+    font-weight: 600;
+}
