@@ -175,7 +175,9 @@
 	}
 
 	function toggleColor(c) {
-		f.colors = f.colors.includes(c) ? f.colors.filter((x) => x !== c) : [...f.colors, c];
+		// C (incolore) est exclusif : sélectionner C n'envoie que C, sélectionner une couleur retire C
+		if (c === 'C') f.colors = f.colors.includes('C') ? [] : ['C'];
+		else f.colors = f.colors.includes(c) ? f.colors.filter((x) => x !== c) : [...f.colors.filter((x) => x !== 'C'), c];
 		reload();
 	}
 	function toggleType(t, on) {
