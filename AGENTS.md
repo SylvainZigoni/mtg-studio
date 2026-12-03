@@ -23,6 +23,7 @@ uniquement hors `server/`.
 - **`*.db` jamais servis en HTTP** ; ne jamais lire/éditer les fichiers `.env` ; l'app n'est jamais exposée publiquement.
 - **Grepper avant d'écrire** : jamais de fonction ou d'endpoint parallèle à un existant — réutiliser ou généraliser.
 - **Lire un fichier avant de l'éditer** ; diff minimal ; ne toucher que ce qui est demandé.
+- **Ne pas coder sans informations suffisantes** : si un détail manque et que deviner changerait matériellement le résultat, poser la question avant d'écrire la moindre ligne — jamais d'hypothèses silencieuses ni de code jetable pour « tester une idée ».
 - **`index.html` + `js/` toujours modifiés de façon cohérente** (js récent + index ancien = boot bloqué avant tout fetch ; garde `if(!$('#sidebar') || !$('#burger'))` dans `js/main.js`). Règle transitoire : elle disparaît au cutover SvelteKit (suppression de `index.html`/`js/`).
 - **Ne jamais tuer un process node à l'aveugle** (`pkill` n'existe pas en Git Bash ; le serveur de l'utilisateur tourne sur :3000) : tester sur un **port neuf**, tuer ciblé par PID (`netstat -ano | findstr :PORT` + `taskkill //PID <pid> //F`).
 - **Jamais `2>nul`** (crée un fichier littéral `nul`) ni `/tmp` pour Python sous Windows → utiliser `price_cache/` (gitigné).
