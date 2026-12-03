@@ -5,7 +5,7 @@
 import { writable } from 'svelte/store';
 import { getState } from '#lib/api/state.js';
 
-export const SYNC_KEYS = ['mtg_binders', 'mtg_matches', 'mtg_custom_tags', 'mtg_decks'];
+export const SYNC_KEYS = ['mtg_binders', 'mtg_matches', 'mtg_custom_tags', 'mtg_decks', 'mtg_deck_folders'];
 
 /** @type {Record<string, string>} miroir mémoire (protection quota localStorage) */
 const mem = {};
@@ -67,6 +67,7 @@ export const syncStatus = writable(/** @type {boolean | null} */ (null)); // nul
 export const tags = writable(/** @type {string[]} */ ([]));
 export const matches = writable(/** @type {any[]} */ ([]));
 export const myDecks = writable(/** @type {any[]} */ ([]));
+export const deckFolders = writable(/** @type {{id: string, name: string}[]} */ ([]));
 
 /* migration classeurs v1 -> tags (objets {name} -> noms) */
 function migrateTags() {
@@ -120,6 +121,7 @@ export async function pullState() {
 			migrateTags();
 			matches.set(getLocal('mtg_matches', []));
 			myDecks.set(getLocal('mtg_decks', []));
+			deckFolders.set(getLocal('mtg_deck_folders', []));
 		} else {
 			// BDD vide : on y pousse les données locales existantes (première utilisation)
 			const hasLocal = SYNC_KEYS.some((k) => {
@@ -148,4 +150,8 @@ export const saveMatches = (v) => {
 export const saveDecks = (v) => {
 	myDecks.set(v);
 	setLocal('mtg_decks', v);
+};
+export const saveDeckFolders = (v) => {
+	deckFolders.set(v);
+	setLocal('mtg_deck_folders', v);
 };
