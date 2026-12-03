@@ -67,7 +67,8 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - **`jsconfig.json` étend `"$app/tsconfig"`** (et PAS `./.svelte-kit/tsconfig.json`) : depuis SvelteKit 3, le tsconfig généré est écrit dans `node_modules/$app/tsconfig.json`. Restreindre `include` à `src/**/*` + configs racine, sinon svelte-check scanne tout le dépôt (js/ vanilla, skills/*.cjs…).
 - **Fallback SPA : ne pas nommer le fallback `index.html`** (`adapter_fallback_overwrites`) — utiliser `200.html` pour ne pas écraser la page racine pré-rendue.
 - **ESLint flat config** : les dossiers legacy du dépôt (`server/`, `js/`, `css/`, `skills/`, `assets/`, `price_cache/`, `.vibe*/`) doivent être dans `ignores`, sinon 1000+ erreurs `no-undef` sur les scripts Node/CJS hors périmètre client.
-- Le proxy Vite `/api` → `http://localhost:3000` ne répond que si le serveur Node tourne sur :3000 (`ECONNREFUSED` sinon) — le lancer à côté en dev.
+- Le proxy Vite `/api` → `http://localhost:3000` ne répond que si le serveur Node tourne sur :3000 (`ECONNREFUSED` sinon) — le lancer à côté en dev. Idem `/assets` (proxyé vers :3000 aussi) : le cache local d'images `assets/cards/…` n'est servi en dev que via ce proxy.
+- **CardThumb : le repli CDN d'une image manquante en local doit être clé par `sfid`** (`resolved = { sfid, url }` + garde `inFlight` remis à zéro dans `finally`). Un état `fallback`/`busy` global latche dès la 1ʳᵉ erreur 404 : survol rapide de centaines de cartes (vue archétypes), toutes les erreurs suivantes sont ignorées (`busy` reste true) → icônes cassées + fetchs Scryfall à répétition, alors que l'image existe bien en local. Symptôme Chrome > Firefox.
 
 ### Données externes (MTGJSON / Scryfall)
 
