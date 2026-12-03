@@ -69,7 +69,7 @@ Sous-étapes de la branche 9 (décision 2026-12 : `dev-svelte-misc-views` décou
 
 | Sous-étape | Branche | Vue | Statut |
 |---|---|---|---|
-| 9.1 | `dev-svelte-matches` | matches (historique des matchs) | à faire |
+| 9.1 | `dev-svelte-matches` | matches (saisie + historique : formulaire manches/mulligans, édition/suppression, autocomplétion decks perso & historique, `mtg_last_fmt` en localStorage) | livrée |
 | 9.2 | `dev-svelte-stats` | stats (statistiques des matchs) | à faire |
 | 9.3 | `dev-svelte-browse` | browse (navigateur de cartes) | à faire |
 | 9.4 | `dev-svelte-market` | market (Marché MKM) | à faire |
