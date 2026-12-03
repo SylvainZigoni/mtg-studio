@@ -23,7 +23,7 @@ Schémas :
 
 - `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks` ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
 - `prices.db` :
-  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `price_seed.py cardsmeta` (NULL avant la prochaine exécution).
+  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, color_identity (JSON, identité recto+verso), type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, set_type)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `price_seed.py cardsmeta` (NULL avant la prochaine exécution).
   - `series(uuid PK, normal BLOB, foil BLOB, last_norm, last_foil, last_date)` — lien `cards.uuid = series.uuid`.
   - `meta(k, v)` — `today_done`, `last_weekly`, `run` (pid en cours).
   - **Blob de prix** : `uint32 count` (little-endian) puis `count` paires `(int32 jour_ordinal, float32 prix)` triées par jour. Décodage Node : `server/utils/pricesDb.js` (`blobPoints`, `blobAt`).
@@ -64,7 +64,7 @@ Schémas :
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|
-| `GET /api/collection` | `page` (défaut 1), `limit` (1–500, défaut 100, `all` = tout filtré), `sort` (`name\|date\|set\|price\|val\|type\|cmc\|qty` + `-asc\|-desc`, défaut `name-asc`) + filtres `q, tags(CSV), set, foil=0\|1, signed=1, reserved=1, colors=W,U,…, types, cmc, artist, pmin, pmax` | `{ok, total, page, limit, pages, filteredValue, stats:{entries,qty,distinct,value,noSet,tagCounts,perSet:CODE->{distinct,qty,value},topCards:[{name,qty}],years}, rows:[{id,name,norm,set,cn,foil,signed,cond,lang,qty,tags,addedAt, sfid,rarity,type_line,mv,colors,released_at,artist,reserved,price}]}` — `price` = prix de la finition possédée (normal/foil) | `mtg_data.db` + `prices.db` |
+| `GET /api/collection` | `page` (défaut 1), `limit` (1–500, défaut 100, `all` = tout filtré), `sort` (`name\|date\|set\|price\|val\|type\|cmc\|qty` + `-asc\|-desc`, défaut `name-asc`) + filtres `q, tags(CSV), set, foil=0\|1, signed=1, reserved=1, colors=W,U,…` (`C` = incolore, union ; filtrage sur `color_identity` quand dispo, sinon `colors`), types, cmc, artist, pmin, pmax` | `{ok, total, page, limit, pages, filteredValue, stats:{entries,qty,distinct,value,noSet,tagCounts,perSet:CODE->{distinct,qty,value},topCards:[{name,qty}],years}, rows:[{id,name,norm,set,cn,foil,signed,cond,lang,qty,tags,addedAt, sfid,rarity,type_line,mv,colors,released_at,artist,reserved,price}]}` — `price` = prix de la finition possédée (normal/foil) | `mtg_data.db` + `prices.db` |
 | `GET /api/collection/stats` | — | `{ok, …stats}` (idem ci-dessus, sans lignes) | idem (cache mtime) |
 | `GET /api/collection/qty` | `names=A\|B` (≤500) → `{ok, qty:{norm:qty}}` ; ou `pairs=name\|set\|…` (≤500) → `{ok, qty:[n…]}` aligné | quantités possédées (badges ×N des tuiles, analyse « possédé » des decks) | `mtg_data.db` |
 | `GET /api/collection/entries` | `name=X[&set=Y]` ou `noset=1` (≤500) | `{ok, n, entries:[…]}` entrées brutes | idem |

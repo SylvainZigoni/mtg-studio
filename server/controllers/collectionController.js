@@ -65,13 +65,13 @@ function metaMap() {
   const map = new Map();
   if (pricesAvailable()) {
     const c = getPricesDb();
-    const rows = c.prepare('SELECT c."set" AS st, c.cn, c.lang, c.scryfall_id, c.rarity, c.type_line, c.cmc, c.colors, c.released_at, c.artist, c.reserved, s.last_norm, s.last_foil ' +
+    const rows = c.prepare('SELECT c."set" AS st, c.cn, c.lang, c.scryfall_id, c.rarity, c.type_line, c.cmc, c.colors, c.color_identity, c.released_at, c.artist, c.reserved, s.last_norm, s.last_foil ' +
       'FROM cards c LEFT JOIN series s ON s.uuid=c.uuid').all();
     for (const r of rows) {
       const k = String(r.st).toUpperCase() + '|' + String(r.cn);
       const prev = map.get(k);
       if (!prev || (r.lang === 'English' && prev.lang !== 'English')) {
-        map.set(k, { scryfall_id: r.scryfall_id, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors,
+        map.set(k, { scryfall_id: r.scryfall_id, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, color_identity: r.color_identity,
           released_at: r.released_at, artist: r.artist, reserved: !!r.reserved, last_norm: r.last_norm, last_foil: r.last_foil, lang: r.lang });
       }
     }
@@ -146,7 +146,12 @@ function filterEntries(entries, q) {
   const needMeta = !!(q.colors || q.types || hasCmc || q.artist || String(q.reserved) === '1' || hasP || META_SORTS.has(base));
   const metaOf = e => metaFor(e.set, e.cn);
   if (q.colors) { const cols = String(q.colors).split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-    if (cols.length) list = list.filter(e => { const m = metaOf(e); return m && cols.some(c => String(m.colors || '').includes(c)); }); }
+    if (cols.length) { const wantC = cols.includes('C'); const rest = cols.filter(c => c !== 'C');
+      list = list.filter(e => { const m = metaOf(e); if (!m) return false;
+        // identity (recto+verso) quand dispo — sinon champ colors (vide pour les double face)
+        let id = null; try { id = m.color_identity ? JSON.parse(m.color_identity) : null; } catch { id = null; }
+        const cs = Array.isArray(id) && id.length ? id.join(',') : String(m.colors || '');
+        if (wantC && !/[WUBRG]/.test(cs)) return true; return rest.some(c => cs.includes(c)); }); } }
   if (q.types) { const ts = String(q.types).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
     if (ts.length) list = list.filter(e => { const m = metaOf(e); return m && ts.some(t => String(m.type_line || '').toLowerCase().includes(t)); }); }
   if (hasCmc) list = list.filter(e => { const m = metaOf(e); const mv = m && m.cmc != null ? m.cmc : 0; return String(q.cmc) === '7+' ? mv >= 7 : mv === +q.cmc; });
@@ -164,7 +169,7 @@ function rowOf(e) {
     foil: !!e.foil, signed: !!e.signed, cond: e.cond || 'NM', lang: e.lang || 'en', qty: +e.qty || 0,
     tags: e.tags || [], addedAt: e.addedAt || null,
     sfid: (m && m.scryfall_id) || null, rarity: (m && m.rarity) || null, type_line: (m && m.type_line) || null,
-    mv: m && m.cmc != null ? m.cmc : null, colors: (m && m.colors) || null, released_at: (m && m.released_at) || null,
+    mv: m && m.cmc != null ? m.cmc : null, colors: (m && m.colors) || null, color_identity: (m && m.color_identity) || null, released_at: (m && m.released_at) || null,
     artist: (m && m.artist) || null, reserved: !!(m && m.reserved), price: priceOf(e, m),
   };
 }

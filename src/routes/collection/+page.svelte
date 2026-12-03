@@ -14,6 +14,7 @@
 	import LangFlag from '#lib/components/LangFlag.svelte';
 	import RarityDot from '#lib/components/RarityDot.svelte';
 	import PriceRange from '#lib/components/PriceRange.svelte';
+	import ColorFilter from '#lib/components/ColorFilter.svelte';
 
 	const COLL_SORTS = [
 		['', 'Par défaut (nom A → Z)'],
@@ -31,7 +32,6 @@
 		['cmc-asc', 'Coût de mana ↑'],
 		['cmc-desc', 'Coût de mana ↓']
 	];
-	const COLOR_VARS = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)' };
 
 	let f = $state({ q: '', tags: [], colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, foil: '', signed: false });
 	let sort = $state('');
@@ -175,7 +175,9 @@
 	}
 
 	function toggleColor(c) {
-		f.colors = f.colors.includes(c) ? f.colors.filter((x) => x !== c) : [...f.colors, c];
+		// C (incolore) est exclusif : sélectionner C n'envoie que C, sélectionner une couleur retire C
+		if (c === 'C') f.colors = f.colors.includes('C') ? [] : ['C'];
+		else f.colors = f.colors.includes(c) ? f.colors.filter((x) => x !== c) : [...f.colors.filter((x) => x !== 'C'), c];
 		reload();
 	}
 	function toggleType(t, on) {
@@ -438,7 +440,7 @@
 			{#if fqSuggOpen}
 				<div class="suggestions">
 					{#each fqItems.slice(0, 8) as n, i (n)}
-						<button type="button" onmousedown={(e) => { e.preventDefault(); pickFq(i); }}>🃏 {n}</button>
+						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFq(i); }} onkeydown={(e) => e.key === 'Enter' && pickFq(i)}>🃏 {n}</div>
 					{/each}
 				</div>
 			{/if}
@@ -448,16 +450,12 @@
 			{#if faSuggOpen}
 				<div class="suggestions">
 					{#each faItems as a, i (a)}
-						<button type="button" onmousedown={(e) => { e.preventDefault(); pickFa(i); }}>🎨 {a}</button>
+						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFa(i); }} onkeydown={(e) => e.key === 'Enter' && pickFa(i)}>🎨 {a}</div>
 					{/each}
 				</div>
 			{/if}
 		</div>
-		<span class="colorpick">
-			{#each ['W', 'U', 'B', 'R', 'G'] as c (c)}
-				<button type="button" class={f.colors.includes(c) ? 'on' : ''} style="color:{COLOR_VARS[c]}" onclick={() => toggleColor(c)}>{c}</button>
-			{/each}
-		</span>
+		<ColorFilter colors={f.colors} onToggle={toggleColor} />
 		<div class="multisel" class:open={typesOpen}>
 			<button class="btn ghost" type="button" style="padding:6px 10px" onclick={(e) => { e.stopPropagation(); typesOpen = !typesOpen; }}>
 				Type : {f.types.length || 'tous'} ▾
@@ -551,7 +549,7 @@
 					<label class="chkb"><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
 					{#if e.sfid}
 						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)} title={e.name}>
-							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" />
+							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" zoom />
 						</button>
 					{:else}
 						<div style="padding:20px" class="hint">chargement…</div>
@@ -596,7 +594,7 @@
 						<td>
 							{#if e.sfid}
 								<button type="button" style="all:unset;cursor:pointer" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)}>
-									<CardThumb sfid={e.sfid} size="small" cls="collthumb cinfo" alt={e.name} loading="lazy" />
+									<CardThumb sfid={e.sfid} size="small" cls="collthumb cinfo" alt={e.name} loading="lazy" zoom />
 								</button>
 							{:else}<span class="hint">…</span>{/if}
 						</td>

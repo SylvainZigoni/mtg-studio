@@ -103,6 +103,67 @@ function subFromCard(c) {
 	};
 }
 
+/** adapte une ligne de prices.db (GET /api/cards/meta) à la forme du cache (subFromCard),
+ *  pour résoudre les decks 100 % en local / hors-ligne */
+function subFromDbRow(r) {
+	let colors = [],
+		produced = null,
+		legalities = {};
+	try {
+		colors = String(r.colors || '').split(',').filter(Boolean);
+	} catch {
+		/* ignore */
+	}
+	try {
+		const pm = String(r.produced_mana || '').split(',').filter(Boolean);
+		produced = pm.length ? pm : null;
+	} catch {
+		/* ignore */
+	}
+	try {
+		const lg = JSON.parse(r.legalities || '{}') || {};
+		for (const [k, v] of Object.entries(lg)) legalities[k] = String(v).toLowerCase();
+	} catch {
+		/* ignore */
+	}
+	let cid = null;
+	try {
+		const ci = JSON.parse(r.color_identity || 'null');
+		if (Array.isArray(ci) && ci.length) cid = new Set(ci);
+	} catch {
+		/* ignore */
+	}
+	if (!cid) {
+		cid = new Set(colors);
+		for (const p of produced || []) if ('WUBRG'.includes(p)) cid.add(p);
+	}
+	return {
+		name: r.name,
+		set: r.set,
+		set_name: r.set,
+		set_type: 'db',
+		released_at: null,
+		id: r.scryfall_id,
+		image: null,
+		image_lg: null,
+		art: null,
+		eur: null,
+		eur_foil: null,
+		type_line: r.type_line || '',
+		mv: r.cmc,
+		colors,
+		color_identity: [...cid],
+		mana_cost: r.mana_cost ?? null, // NULL préservé : '' reste le coût vide légitime (land, suspend)
+		produced_mana: produced,
+		oracle: '',
+		rarity: r.rarity,
+		scryfall_uri: null,
+		oracle_id: null,
+		reserved: false,
+		legalities
+	};
+}
+
 /** printing le plus ancien, hors Art Series/memorabilia */
 async function sfCardByName(name) {
 	const k = norm(name);
@@ -339,4 +400,4 @@ async function sfArtists() {
 
 const setIcon = (code) => SET_ICONS[code] || null;
 
-export { sfFetch, sfPost, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
+export { sfFetch, sfPost, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
