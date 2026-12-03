@@ -1006,9 +1006,27 @@ td {
     font-weight: 700;
     background: var(--panel);
 }
-.colorpick span.on {
+.colorpick span.on,
+.colorpick button.on {
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);
+}
+.colorpick button {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    padding: 0;
+}
+.colorpick button .msym {
+    width: 15px;
+    height: 15px;
+    display: block;
 }
 .bulkbar {
     display: flex;

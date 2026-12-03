@@ -146,7 +146,9 @@ function filterEntries(entries, q) {
   const needMeta = !!(q.colors || q.types || hasCmc || q.artist || String(q.reserved) === '1' || hasP || META_SORTS.has(base));
   const metaOf = e => metaFor(e.set, e.cn);
   if (q.colors) { const cols = String(q.colors).split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-    if (cols.length) list = list.filter(e => { const m = metaOf(e); return m && cols.some(c => String(m.colors || '').includes(c)); }); }
+    if (cols.length) { const wantC = cols.includes('C'); const rest = cols.filter(c => c !== 'C');
+      list = list.filter(e => { const m = metaOf(e); if (!m) return false; const cs = String(m.colors || '');
+        if (wantC && !/[WUBRG]/.test(cs)) return true; return rest.some(c => cs.includes(c)); }); } }
   if (q.types) { const ts = String(q.types).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
     if (ts.length) list = list.filter(e => { const m = metaOf(e); return m && ts.some(t => String(m.type_line || '').toLowerCase().includes(t)); }); }
   if (hasCmc) list = list.filter(e => { const m = metaOf(e); const mv = m && m.cmc != null ? m.cmc : 0; return String(q.cmc) === '7+' ? mv >= 7 : mv === +q.cmc; });

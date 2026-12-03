@@ -14,6 +14,7 @@
 	import LangFlag from '#lib/components/LangFlag.svelte';
 	import RarityDot from '#lib/components/RarityDot.svelte';
 	import PriceRange from '#lib/components/PriceRange.svelte';
+	import ColorFilter from '#lib/components/ColorFilter.svelte';
 
 	const COLL_SORTS = [
 		['', 'Par défaut (nom A → Z)'],
@@ -31,7 +32,6 @@
 		['cmc-asc', 'Coût de mana ↑'],
 		['cmc-desc', 'Coût de mana ↓']
 	];
-	const COLOR_VARS = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)' };
 
 	let f = $state({ q: '', tags: [], colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, foil: '', signed: false });
 	let sort = $state('');
@@ -453,11 +453,7 @@
 				</div>
 			{/if}
 		</div>
-		<span class="colorpick">
-			{#each ['W', 'U', 'B', 'R', 'G'] as c (c)}
-				<button type="button" class={f.colors.includes(c) ? 'on' : ''} style="color:{COLOR_VARS[c]}" onclick={() => toggleColor(c)}>{c}</button>
-			{/each}
-		</span>
+		<ColorFilter colors={f.colors} onToggle={toggleColor} />
 		<div class="multisel" class:open={typesOpen}>
 			<button class="btn ghost" type="button" style="padding:6px 10px" onclick={(e) => { e.stopPropagation(); typesOpen = !typesOpen; }}>
 				Type : {f.types.length || 'tous'} ▾
