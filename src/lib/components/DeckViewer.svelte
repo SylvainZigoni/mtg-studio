@@ -2,7 +2,10 @@
 	/* DeckViewer — visualiseur de deck partagé (modale pour les decks MTGTop8, page pour
 	   archétypes/perso). Portage de renderDeckViewer (js/views/decks.js) :
 	   aperçu carte survolée, maindeck groupé par type puis CMC, sideboard + légalité +
-	   calculateur hypergéométrique, courbe de mana + donuts. */
+	   calculateur hypergéométrique, courbe de mana + donuts.
+	   Extensions branche 7 (vue archétypes) : snippets `head`/`right` (en-tête et colonne
+	   droite sur mesure), `cardStats` (mode agrégé : nb carte = taux × moy, tri par taux),
+	   `sideInList`/`sideFirst` (section side dans la liste principale). */
 	import { norm, frDate, fmtName } from '#lib/model/util.js';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
@@ -14,11 +17,25 @@
 	import CardThumb from './CardThumb.svelte';
 	import ManaCost from './ManaCost.svelte';
 
-	let { d, main, side, a, sideLabel = null, isModal = false, headExtra = null } = $props();
+	let {
+		d = null,
+		main,
+		side = [],
+		a,
+		sideLabel = null,
+		isModal = false,
+		headExtra = null,
+		head = null,
+		right = null,
+		cardStats = null,
+		sideInList = false,
+		sideFirst = false
+	} = $props();
 
 	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
 
 	let hovered = $state(null); // nom de la carte survolée
+	let hoveredQ = $state(0); // quantité affichée de la carte survolée
 	let collapsed = new SvelteSet(); // groupes de type pliés
 	let hyp = $state({ n: 60, k: 4, d: 7, x: 1 });
 
@@ -26,7 +43,8 @@
 	const DV_CNAMES = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
 	const DV_CCOL = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)', C: 'var(--cC)' };
 
-	/* groupes de la liste principale (+ side dans la liste si demandé) */
+	/* groupes de la liste principale (+ section side dans la liste si sideInList :
+	   1ʳᵉ position si sideFirst, sinon juste après le bloc Planeswalker) */
 	const groups = $derived.by(() => {
 		const g = new SvelteMap();
 		const put = (key, n, q) => {
@@ -34,18 +52,34 @@
 			g.get(key).push([n, q]);
 		};
 		for (const [n, q] of main) put(typeBucket(metaOf(n)), n, q);
+		if (sideInList) for (const [n, q] of side) put(sideKey, n, q);
 		let keys = TYPE_ORDER.filter((k) => g.has(k)).concat([...g.keys()].filter((k) => !TYPE_ORDER.includes(k)));
-		keys.forEach((k) =>
-			g.get(k).sort((x, y) => ((metaOf(x[0])?.mv ?? 99) - (metaOf(y[0])?.mv ?? 99)) || norm(x[0]).localeCompare(norm(y[0])))
-		);
+		if (sideInList && g.has(sideKey)) {
+			keys = keys.filter((k) => k !== sideKey);
+			if (sideFirst) keys.unshift(sideKey);
+			else {
+				let ia = keys.indexOf('Planeswalker');
+				if (ia < 0) ia = keys.indexOf('Artifact');
+				keys.splice(ia >= 0 ? ia + 1 : keys.length, 0, sideKey);
+			}
+		}
+		keys.forEach((k) => {
+			const board = k === sideKey ? 'side' : 'main';
+			g.get(k).sort((x, y) => {
+				if (cardStats) {
+					// mode agrégé archétype : tri par taux de présence décroissant (du board de la section)
+					const sa = cardStats.get(norm(x[0]))?.[board];
+					const sb = cardStats.get(norm(y[0]))?.[board];
+					return ((sb?.taux) || 0) - ((sa?.taux) || 0) || ((sb?.nb) || 0) - ((sa?.nb) || 0) || norm(x[0]).localeCompare(norm(y[0]));
+				}
+				return ((metaOf(x[0])?.mv ?? 99) - (metaOf(y[0])?.mv ?? 99)) || norm(x[0]).localeCompare(norm(y[0]));
+			});
+		});
 		return keys.map((k) => [k, g.get(k)]);
 	});
 
-	const sideGroups = $derived(
-		[sideKey, side.map(([n, q]) => [n, q])].filter(([, l]) => l.length).length
-			? [[sideKey, side]]
-			: []
-	);
+	/* section side de la colonne droite (absente si `right` sur mesure ou side dans la liste) */
+	const sideGroups = $derived(!right && !sideInList && side.length ? [[sideKey, side]] : []);
 
 	const legalities = $derived(deckLegalities(main, side));
 	const hoverMeta = $derived(hovered ? metaOf(hovered) : null);
@@ -103,6 +137,30 @@
 	}
 </script>
 
+{#snippet line(n, q, board)}
+	{@const st = lineState(n, q)}
+	{@const m = metaOf(n)}
+	{@const cs = cardStats?.get(norm(n))}
+	{@const s = cs ? cs[board] || cs.main : null}
+	{@const bl = board === 'side' ? 'sideboard' : 'maindeck'}
+	<div class="cardline dv" role="presentation" onmouseenter={() => { hovered = n; hoveredQ = q; }}>
+		{#if s}
+			<span class="qty" title="Nb carte = taux de présence × nombre moyen ({bl})">{fmtQty(s.nb)}×</span>
+			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+			<span class="st" title="Taux de présence ({bl}) = nb de decks listant la carte / échantillon">{Math.round(s.taux * 100)}%</span>
+			<span class="st" title="Nombre moyen ({bl}) = qté totale / nb de decks listant la carte, quand listée">{fmtQty(s.moy)}</span>
+		{:else}
+			<span class="qty">{fmtQty(q)}×</span>
+			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+		{/if}
+		<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
+		<span class="own {st.cls}" title={st.title}>{st.lab}</span>
+	</div>
+{/snippet}
+
+{#if head}
+	<div class="dv-head">{@render head()}</div>
+{:else}
 <div class="dv-head">
 	<div class="col">
 		<h2 class="dv-h2">{d ? d[3] || 'Deck' : ''} <span class="fmt">{d ? fmtName(d[1]) : ''}</span></h2>
@@ -121,6 +179,7 @@
 	{/if}
 	{#if headExtra}{@render headExtra()}{/if}
 </div>
+{/if}
 
 <div class="dv-body">
 	<aside class="dv-hover">
@@ -136,6 +195,7 @@
 			<div class="ctype">{hoverMeta?.type_line || ''}</div>
 			<div class="crow"><span class="hint">Coût</span><span class="mc">{#if hoverMeta}<ManaCost cost={hoverMeta.mana_cost} />{/if}</span></div>
 			<div class="crow"><span class="hint">Dans la collection</span><b>{hovered ? (a.qtyMap?.get(norm(hovered)) || 0) : ''}</b></div>
+			<div class="crow"><span class="hint">Requis par le deck</span><b>{hovered ? fmtQty(hoveredQ) : ''}</b></div>
 		</div>
 	</aside>
 
@@ -149,14 +209,7 @@
 				{#if !isCol}
 					<div class="dvh-items">
 						{#each items as [n, q] (n)}
-							{@const st = lineState(n, q)}
-							{@const m = metaOf(n)}
-							<div class="cardline dv" role="presentation" onmouseenter={() => (hovered = n)}>
-								<span class="qty">{fmtQty(q)}×</span>
-								<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
-								<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
-								<span class="own {st.cls}" title={st.title}>{st.lab}</span>
-							</div>
+							{@render line(n, q, type === sideKey ? 'side' : 'main')}
 						{/each}
 					</div>
 				{/if}
@@ -165,6 +218,9 @@
 	</div>
 
 	<div class="dv-right">
+		{#if right}
+			{@render right()}
+		{:else}
 		{#each sideGroups as [key, items] (key)}
 			{@const isCol = collapsed.has(key)}
 			<div class="dvh-group{isCol ? ' collapsed' : ''}">
@@ -174,14 +230,7 @@
 				{#if !isCol}
 					<div class="dvh-items">
 						{#each items as [n, q] (n)}
-							{@const st = lineState(n, q)}
-							{@const m = metaOf(n)}
-							<div class="cardline dv" role="presentation" onmouseenter={() => (hovered = n)}>
-								<span class="qty">{fmtQty(q)}×</span>
-								<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
-								<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
-								<span class="own {st.cls}" title={st.title}>{st.lab}</span>
-							</div>
+							{@render line(n, q, 'side')}
 						{/each}
 					</div>
 				{/if}
@@ -209,6 +258,7 @@
 				</div>
 			</div>
 		</div>
+		{/if}
 	</div>
 </div>
 

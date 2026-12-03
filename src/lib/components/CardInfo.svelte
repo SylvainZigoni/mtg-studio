@@ -38,6 +38,7 @@
 	let simLoading = $state(false);
 	let langOpen = $state(false);
 	let newTag = $state('');
+	let selSet = $state(null); // édition choisie dans le dropdown (prioritaire sur ctx.set)
 
 	/* état du formulaire d'ajout, conservé quand on change d'édition */
 	const form = $state({ lang: null, cond: 'NM', foil: false, signed: false, qty: 1, tags: [] });
@@ -100,19 +101,24 @@
 		loading = true;
 		notFound = false;
 		try {
-			await loadLastPrices(); // prix prices.db à la demande (jamais au boot)
 			try {
 				prints = await sfPrints(name);
 			} catch {
 				prints = [];
 			}
 			let c = null;
-			if (ctx.set) {
+			const wantSet = selSet || ctx.set; // l'édition choisie dans le dropdown prime sur ctx.set
+			// matching set insensible à la casse (collection en MAJUSCULES, Scryfall en minuscules)
+			if (wantSet) {
+				const ws = String(wantSet).toUpperCase();
 				c =
-					prints.find((p) => p.set === ctx.set && (!ctx.cn || String(p.cn) === String(ctx.cn))) ||
-					prints.find((p) => p.set === ctx.set) ||
+					prints.find((p) => String(p.set).toUpperCase() === ws && (!ctx.cn || String(p.cn) === String(ctx.cn))) ||
+					prints.find((p) => String(p.set).toUpperCase() === ws) ||
 					null;
 			}
+			// repli : ctx.sfid (fourni par la collection) = l'impression exacte possédée —
+			// JAMAIS prioritaire sur selSet (sinon le dropdown ne fonctionnerait plus)
+			if (!c && ctx.sfid) c = prints.find((p) => p.id === ctx.sfid) || null;
 			if (!c && prints.length) c = prints[0];
 			if (!c) {
 				try {
@@ -126,52 +132,68 @@
 				loading = false;
 				return;
 			}
-			if (!prints.length) prints = [{ name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at, lang: c.lang }];
+			if (!prints.length)
+				prints = [{ name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at, lang: c.lang, id: c.id, image: c.image || null, image_lg: c.image_lg || null }];
 			cur = c;
-
-			/* printings de l'édition courante, toutes langues */
-			let pool = prints.filter((p) => p.set === c.set);
-			try {
-				const sp = await sfSetPrints(name, c.set);
-				if (sp.length) pool = sp;
-			} catch {
-				/* garde pool */
-			}
-			let langs = [...new Set(pool.filter((x) => x.set === c.set).map((x) => x.lang).filter(Boolean))];
-			if (!langs.length) langs = [...new Set(pool.map((x) => x.lang).filter(Boolean))];
-			if (!langs.length) langs = [...new Set(prints.map((x) => x.lang).filter(Boolean))];
-			if (!langs.length) langs = ['en'];
-			langList = langs;
-			form.lang = langList.includes(form.lang) ? form.lang : langList.includes('en') ? 'en' : langList[0];
-
-			const k = norm(name);
-			let cp = c.id ? dbPrices(c.id) : null;
-			if (!cp) {
-				const other = prints.find((p) => p.id && dbPrices(p.id));
-				if (other) cp = dbPrices(other.id);
-			}
-			cpN = cp ? (cp[0] ?? cp[1]) : null;
-			cpF = cp ? cp[1] : null;
-			foilOk = (c.finishes || []).includes('foil') || (c.id && dbFoil(c.id) != null);
-
-			const qp = await collQtyPairs([{ name, set: c.set }]);
-			qSet = qp[0] || 0;
-			qAll = (await collQtyNames([name])).get(k) || 0;
-			mine = (await collEntriesOf(name, c.set)).entries;
-
-			await loadSpark(c);
-			await loadSims(false);
-		} finally {
+			loading = false; // 1er rendu immédiat (comme le vanilla : la fiche avant spark/sims)
+			await loadCardData(c);
+		} catch {
 			loading = false;
 		}
 	}
 
+	/* données liées à l'édition courante : langues, prix (map lazy ~2,5 Mo, ne bloque pas
+	   le 1er rendu), quantités collection, sparkline, similaires — au fil de l'eau */
+	async function loadCardData(c) {
+		const k = norm(name);
+		/* printings de l'édition courante, toutes langues */
+		let pool = prints.filter((p) => p.set === c.set);
+		try {
+			const sp = await sfSetPrints(name, c.set);
+			if (sp.length && cur === c) pool = sp;
+		} catch {
+			/* garde pool */
+		}
+		if (cur !== c) return;
+		let langs = [...new Set(pool.filter((x) => x.set === c.set).map((x) => x.lang).filter(Boolean))];
+		if (!langs.length) langs = [...new Set(pool.map((x) => x.lang).filter(Boolean))];
+		if (!langs.length) langs = [...new Set(prints.map((x) => x.lang).filter(Boolean))];
+		if (!langs.length) langs = ['en'];
+		langList = langs;
+		form.lang = langList.includes(form.lang) ? form.lang : langList.includes('en') ? 'en' : langList[0];
+
+		try {
+			await loadLastPrices(); // prix prices.db à la demande (jamais au boot)
+		} catch {
+			/* hors serveur : pas de prix */
+		}
+		if (cur !== c) return;
+		let cp = c.id ? dbPrices(c.id) : null;
+		if (!cp) {
+			const other = prints.find((p) => p.id && dbPrices(p.id));
+			if (other) cp = dbPrices(other.id);
+		}
+		cpN = cp ? (cp[0] ?? cp[1]) : null;
+		cpF = cp ? cp[1] : null;
+		foilOk = (c.finishes || []).includes('foil') || (c.id && dbFoil(c.id) != null);
+
+		const qp = await collQtyPairs([{ name, set: c.set }]);
+		if (cur !== c) return;
+		qSet = qp[0] || 0;
+		qAll = (await collQtyNames([name])).get(k) || 0;
+		mine = (await collEntriesOf(name, c.set)).entries;
+
+		await loadSpark(c);
+		await loadSims(false);
+	}
+
 	async function onSetChange(e) {
 		const p = prints.find((x) => x.set === e.currentTarget.value);
-		if (p) {
-			cur = p;
-			await render();
-		}
+		if (!p) return;
+		selSet = p.set; // mémorisé : render() ne retombe pas sur ctx.set / prints[0]
+		cur = p;
+		loading = true;
+		await render();
 	}
 
 	async function onAdd() {
@@ -217,6 +239,7 @@
 	$effect(() => {
 		name;
 		ctx;
+		selSet = null; // nouvelle carte : le dropdown repart de ctx.set
 		render();
 	});
 </script>

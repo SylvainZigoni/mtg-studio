@@ -13,7 +13,7 @@
 </script>
 
 {#if $cardInfo}
-	<div class="modal-bg open" role="presentation" onclick={onBgClick} onkeydown={onKey}>
+	<div class="modal-bg open above" role="presentation" onclick={onBgClick} onkeydown={onKey}>
 		<div class="modal wide" role="dialog" aria-label="Fiche carte {$cardInfo.name}">
 			<button class="close" type="button" onclick={closeCardInfo} aria-label="Fermer">✕</button>
 			<CardInfo name={$cardInfo.name} ctx={$cardInfo.ctx} />

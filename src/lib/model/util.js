@@ -59,4 +59,13 @@ const frDate = (iso) => {
 	return m ? `${m[3]}/${m[2]}/${m[1]}` : iso ? String(iso) : '—';
 };
 
-export { FMT_NAMES, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TYPES_LIST, frDate };
+/** ordinal de jour proleptique -> ISO 'YYYY-MM-DD' (inverse de ordOf) */
+const isoOf = (o) => new Date((o - 719163) * 86400000).toISOString().slice(0, 10);
+
+/** ISO 'YYYY-MM-DD' -> ordinal de jour proleptique (inverse de isoOf) */
+const ordOf = (iso) => {
+	const p = String(iso).split('-').map(Number);
+	return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000) + 719163;
+};
+
+export { FMT_NAMES, esc, norm, eur, fmtName, CONDS, COND_LABEL, LANGS, TYPES_LIST, frDate, isoOf, ordOf };
