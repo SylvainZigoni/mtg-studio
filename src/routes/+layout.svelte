@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { theme } from '#lib/stores/theme.js';
+	import { pullState, syncStatus } from '#lib/stores/state.js';
 
 	let { children } = $props();
 
@@ -45,6 +46,7 @@
 
 	onMount(() => {
 		theme.init();
+		pullState(); // boot : petites clés SYNC_KEYS depuis /api/state (jamais la collection en bloc)
 		const mq = window.matchMedia('(max-width:900px)');
 		isMobile = mq.matches;
 		const onMq = () => (isMobile = mq.matches);
@@ -92,6 +94,15 @@
 			MTG&nbsp;<span>Studio</span>
 		</h1>
 		<span class="tagline">Collection · Decks MTGTop8 2026 · Matchs &amp; Stats · Données en BDD SQLite</span>
+		<span
+			id="syncdot"
+			class="syncdot {$syncStatus === true ? 'ok' : $syncStatus === false ? 'off' : ''}"
+			title={$syncStatus === true
+				? 'Synchronisé avec la BDD'
+				: $syncStatus === false
+					? 'Hors serveur — saisies seulement dans le navigateur'
+					: 'Synchronisation…'}
+		></span>
 		<button
 			id="theme-toggle"
 			type="button"

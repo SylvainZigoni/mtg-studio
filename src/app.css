@@ -217,6 +217,22 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	color: var(--topbar-muted);
 	font-size: 12px;
 }
+/* voyant de synchro BDD (store #lib/stores/state.js) */
+#syncdot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--topbar-muted);
+	opacity: 0.6;
+}
+#syncdot.ok {
+	background: var(--topbar-ok, var(--ok));
+	opacity: 1;
+}
+#syncdot.off {
+	background: var(--bad);
+	opacity: 1;
+}
 #scrim {
 	position: fixed;
 	inset: 0;
