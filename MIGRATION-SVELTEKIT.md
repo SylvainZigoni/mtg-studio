@@ -49,6 +49,8 @@ Points de conformité : routage par fichiers (`src/routes`), `$lib` alias, style
 
 ## 3. Découpage en branches (créées depuis et mergées dans `dev-migrationSvelteKit`)
 
+> Statut : branche 1 `dev-svelte-init` livrée (SvelteKit 3 + Vite 8 + adapter-static fallback `200.html`, `ssr=false`, proxy `/api`→:3000, svelte-check + ESLint, `npm run build` OK). Spécificités SvelteKit 3 découvertes : config dans `vite.config.js` (plus de `svelte.config.js`), `jsconfig.json` étend `$app/tsconfig` — voir gotchas.md → « Client SvelteKit ».
+
 | # | Branche | Contenu | Demo à la fin ? |
 |---|---|---|---|
 | 1 | `dev-svelte-init` | Scaffolding SvelteKit, vite.config (proxy), adapter-static, ssr=false, svelte-check + ESLint Svelte, structure `src/lib/*`, `npm run build` | Page d'accueil SvelteKit |

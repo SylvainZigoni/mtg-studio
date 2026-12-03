@@ -1,0 +1,8 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"checkJs": true
+	},
+	"include": ["src/**/*", "vite.config.js", "eslint.config.js"],
+	"exclude": ["node_modules", ".svelte-kit", "build", "server", "js", "css"]
+}
