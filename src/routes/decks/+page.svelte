@@ -262,7 +262,7 @@
 			{:else if !isDecks}
 				<div class="evscroll">
 					<table class="evtable">
-						<colgroup>{#each T8_COLW as w (w)}<col style="width:{w}%" />{/each}</colgroup>
+						<colgroup>{#each T8_COLW as w, i (i)}<col style="width:{w}%" />{/each}</colgroup>
 						<thead>
 							<tr>
 								{#each T8_COLS as [c, label] (c)}
@@ -308,7 +308,7 @@
 			{:else}
 				<div class="evscroll">
 					<table class="evtable ptable">
-						<colgroup>{#each T8_PCOLW as w (w)}<col style="width:{w}%" />{/each}</colgroup>
+						<colgroup>{#each T8_PCOLW as w, i (i)}<col style="width:{w}%" />{/each}</colgroup>
 						<thead>
 							<tr>
 								{#each T8_PCOLS as [c, label] (c)}

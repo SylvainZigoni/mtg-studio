@@ -32,7 +32,7 @@
 {#if !toks.length}
 	<span class="hint">—</span>
 {:else}
-	{#each toks as tok (tok)}
+	{#each toks as tok, i (i)}
 		{@const code = String(tok).replace('/', '').toUpperCase()}
 		{#if !CODE_RE.test(code) || resolved[tok] === 'text'}
 			<span class="msymt" title={'{' + tok + '}'}>{'{' + tok + '}'}</span>
