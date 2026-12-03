@@ -108,16 +108,17 @@
 			}
 			let c = null;
 			const wantSet = selSet || ctx.set; // l'édition choisie dans le dropdown prime sur ctx.set
-			// ctx.sfid (fourni par la collection) = l'impression exacte possédée, prioritaire ;
-			// sinon matching set insensible à la casse (collection en MAJUSCULES, Scryfall en minuscules)
-			if (ctx.sfid) c = prints.find((p) => p.id === ctx.sfid) || null;
-			if (!c && wantSet) {
+			// matching set insensible à la casse (collection en MAJUSCULES, Scryfall en minuscules)
+			if (wantSet) {
 				const ws = String(wantSet).toUpperCase();
 				c =
 					prints.find((p) => String(p.set).toUpperCase() === ws && (!ctx.cn || String(p.cn) === String(ctx.cn))) ||
 					prints.find((p) => String(p.set).toUpperCase() === ws) ||
 					null;
 			}
+			// repli : ctx.sfid (fourni par la collection) = l'impression exacte possédée —
+			// JAMAIS prioritaire sur selSet (sinon le dropdown ne fonctionnerait plus)
+			if (!c && ctx.sfid) c = prints.find((p) => p.id === ctx.sfid) || null;
 			if (!c && prints.length) c = prints[0];
 			if (!c) {
 				try {
