@@ -39,7 +39,10 @@
 					let bin = '';
 					for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
 					const r2 = await cardsImage(id, size, btoa(bin)).catch(() => null);
-					if (r2) url = localUrl(id); // persistée : on recharge en local
+					// persistée : on recharge en local AVEC un query-param — sinon l'URL est
+					// identique au src courant et Svelte ne réécrit pas l'attribut : l'image
+					// reste cassée (barre noire) bien que le fichier existe désormais
+					if (r2) url = localUrl(id) + '?v=1';
 				}
 			}
 			if (sfid === id) resolved = { sfid: id, url }; // ne pas écraser si l'utilisateur a déjà survolé une autre carte

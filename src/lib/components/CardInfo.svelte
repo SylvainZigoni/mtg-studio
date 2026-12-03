@@ -127,7 +127,8 @@
 				loading = false;
 				return;
 			}
-			if (!prints.length) prints = [{ name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at, lang: c.lang }];
+			if (!prints.length)
+				prints = [{ name: c.name, set: c.set, set_name: c.set_name, released_at: c.released_at, lang: c.lang, id: c.id, image: c.image || null, image_lg: c.image_lg || null }];
 			cur = c;
 			loading = false; // 1er rendu immédiat (comme le vanilla : la fiche avant spark/sims)
 			await loadCardData(c);
