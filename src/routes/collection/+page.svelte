@@ -438,7 +438,7 @@
 			{#if fqSuggOpen}
 				<div class="suggestions">
 					{#each fqItems.slice(0, 8) as n, i (n)}
-						<button type="button" onmousedown={(e) => { e.preventDefault(); pickFq(i); }}>🃏 {n}</button>
+						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFq(i); }} onkeydown={(e) => e.key === 'Enter' && pickFq(i)}>🃏 {n}</div>
 					{/each}
 				</div>
 			{/if}
@@ -448,7 +448,7 @@
 			{#if faSuggOpen}
 				<div class="suggestions">
 					{#each faItems as a, i (a)}
-						<button type="button" onmousedown={(e) => { e.preventDefault(); pickFa(i); }}>🎨 {a}</button>
+						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFa(i); }} onkeydown={(e) => e.key === 'Enter' && pickFa(i)}>🎨 {a}</div>
 					{/each}
 				</div>
 			{/if}

@@ -2223,3 +2223,40 @@ tr.dkrow2:hover td {
     display: block;
     width: 300px;
 }
+.ev-track {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.ev-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--accent);
+    opacity: 0.65;
+    border-radius: 4px;
+}
+.ev-labs {
+    position: absolute;
+    top: 27px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.t8radio {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+    flex: none;
+}

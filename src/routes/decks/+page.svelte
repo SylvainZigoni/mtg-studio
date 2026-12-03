@@ -8,6 +8,7 @@
 	import { norm, frDate, FMT_NAMES } from '#lib/model/util.js';
 	import { decksMeta, decksSearch, decksNames } from '#lib/api/decks.js';
 	import { showDeckByDid } from '#lib/stores/deckviewer.js';
+	import EvRange from '#lib/components/EvRange.svelte';
 
 	const fmtN = (v) => (v || 0).toLocaleString('fr-FR');
 	const T8_BUCKETS = [['ALL', 'Nombre de joueur'], ['gt19', '+19 joueurs'], ['gt49', '+49 joueurs'], ['gt99', '+99 joueurs'], ['gt199', '+199 joueurs']];
@@ -199,7 +200,7 @@
 			<span class="gosearch-wrap">
 				<input type="radio" name="t8mode" value={m} class="t8radio" checked={t8.mode === m} title="Recherche : {ph.replace('Rechercher un ', '')}" onchange={() => { t8.mode = m; t8.q = ''; t8.arch = null; reload(); }} />
 				<span class="gosearch">
-					<input type="text" id="t8q-{m}" placeholder={ph} value={t8.q} disabled={t8.mode !== m}
+					<input type="text" id="t8q-{m}" placeholder={ph} value={t8.mode === m ? t8.q : ''} disabled={t8.mode !== m}
 						oninput={(e) => { t8.q = e.currentTarget.value; if (m === 'pl' || m === 'cd') onSuggInput(m, e); }}
 						onkeydown={(e) => { if (e.key === 'Enter') doSearch(); }}
 						onblur={() => setTimeout(() => { if (sugg.mode === m) sugg = { items: [], open: false, mode: null }; }, 150)} />
@@ -207,7 +208,7 @@
 					{#if (m === 'cd' || m === 'pl') && sugg.open && sugg.mode === m}
 						<div class="suggestions">
 							{#each sugg.items as n (n)}
-								<button type="button" onmousedown={(e) => { e.preventDefault(); pickSugg(n); }}>{m === 'cd' ? '🃏' : '👤'} {n}</button>
+								<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickSugg(n); }} onkeydown={(e) => { if (e.key === 'Enter') pickSugg(n); }}>{m === 'cd' ? '🃏' : '👤'} {n}</div>
 							{/each}
 						</div>
 					{/if}
@@ -215,12 +216,7 @@
 			</span>
 		{/each}
 	</div>
-	<div class="row" style="margin-top:12px">
-		<span class="hint">Date :</span>
-		<input type="date" value={t8.dateFrom != null ? isoOf(t8.dateFrom) : ''} min={isoOf(bounds.min)} max={isoOf(bounds.max)} onchange={(e) => { if (e.currentTarget.value) { t8.dateFrom = ordOf(e.currentTarget.value); reload(); } }} title="Date de début (calendrier)" />
-		<span class="hint">→</span>
-		<input type="date" value={t8.dateTo != null ? isoOf(t8.dateTo) : ''} min={isoOf(bounds.min)} max={isoOf(bounds.max)} onchange={(e) => { if (e.currentTarget.value) { t8.dateTo = ordOf(e.currentTarget.value); reload(); } }} title="Date de fin (calendrier)" />
-	</div>
+	<EvRange min={bounds.min} max={bounds.max} bind:from={t8.dateFrom} bind:to={t8.dateTo} oncommit={() => reload()} />
 </div>
 
 <div class="t8grid">
@@ -240,9 +236,9 @@
 			<div class="archlist">
 				{#if archList.length}
 					{#each archList as [aName, n] (aName)}
-						<button type="button" class="arch-item{t8.arch === aName ? ' active' : ''}" title="Filtrer sur cet archétype" onclick={() => { t8.arch = t8.arch === aName ? null : aName; reload(); }}>
+						<div class="arch-item{t8.arch === aName ? ' active' : ''}" role="button" tabindex="0" title="Filtrer sur cet archétype" onclick={() => { t8.arch = t8.arch === aName ? null : aName; reload(); }} onkeydown={(e) => { if (e.key === 'Enter') { t8.arch = t8.arch === aName ? null : aName; reload(); } }}>
 							<span>{aName}</span><span class="hint">{fmtN(n)} deck{n > 1 ? 's' : ''} · {j && (j.decksTotal || j.total) ? Math.round((n / (j.decksTotal || j.total)) * 100) : 0}%</span>
-						</button>
+						</div>
 					{/each}
 				{:else}
 					<p class="hint">Aucun deck dans les résultats filtrés.</p>
