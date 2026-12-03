@@ -60,6 +60,14 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - **Visualiseur de deck partagé** (`renderDeckViewer(root, ctx)`, `js/views/decks.js`) : modale `.xl` pour les decks MTGTop8, rendu en page pour decks perso / archétypes. Sélecteurs toujours scopés au conteneur (`root.querySelector`), jamais de `$` global sur les id/attributes du visualiseur (`data-hv`, `data-hp`, `data-ch`…).
 - **Modales imbriquées** : `setModalBack(fn)` (`js/ui.js`) — `closeModal()` (bouton ✕ ou clic sur le fond) exécute `fn` au lieu de fermer si un retour est posé. Utilisé par le visualiseur de deck en modale : clic sur une carte → `R.showCardInfo`, et la fermeture de la fiche ré-ouvre le deck (`showDeckData(dvLastDeck)`).
 
+### Client SvelteKit (migration, branche dev-migrationSvelteKit)
+
+- **SvelteKit 3 : plus de `svelte.config.js`** — toute la config (dont `adapter`) se passe dans le plugin `sveltekit({ adapter: adapter({...}) })` de `vite.config.js` ; un `svelte.config.js` restant fait échouer le build (`config_file_unsupported`).
+- **`jsconfig.json` étend `"$app/tsconfig"`** (et PAS `./.svelte-kit/tsconfig.json`) : depuis SvelteKit 3, le tsconfig généré est écrit dans `node_modules/$app/tsconfig.json`. Restreindre `include` à `src/**/*` + configs racine, sinon svelte-check scanne tout le dépôt (js/ vanilla, skills/*.cjs…).
+- **Fallback SPA : ne pas nommer le fallback `index.html`** (`adapter_fallback_overwrites`) — utiliser `200.html` pour ne pas écraser la page racine pré-rendue.
+- **ESLint flat config** : les dossiers legacy du dépôt (`server/`, `js/`, `css/`, `skills/`, `assets/`, `price_cache/`, `.vibe*/`) doivent être dans `ignores`, sinon 1000+ erreurs `no-undef` sur les scripts Node/CJS hors périmètre client.
+- Le proxy Vite `/api` → `http://localhost:3000` ne répond que si le serveur Node tourne sur :3000 (`ECONNREFUSED` sinon) — le lancer à côté en dev.
+
 ### Données externes (MTGJSON / Scryfall)
 
 - Ne jamais chercher un prix ou la liste des cartes sur Scryfall : les prix affichés viennent exclusivement de `prices.db` (`/api/prices/last` → `dbPrice()`), la recherche Marché est 100 % locale (`/api/market/cards`). Scryfall = métadonnées/recherche avancée uniquement, toujours avec `game:paper`. Lire `API.md` §0/§3 avant de choisir une source de données.

@@ -1,0 +1,21 @@
+/* Styles globaux — les variables de thème seront portées depuis css/themes.css (branche dev-svelte-shell) */
+
+:root {
+	--bg: #171a24;
+	--panel: #1f2430;
+	--panel2: #262c3b;
+	--text: #e8eaf0;
+	--muted: #9aa3b8;
+	--accent: #7aa2ff;
+}
+
+html {
+	overflow-y: scroll;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: system-ui, sans-serif;
+}
