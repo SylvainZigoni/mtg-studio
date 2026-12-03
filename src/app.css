@@ -1860,6 +1860,12 @@ td.c-deck {
     margin: 0 0 8px;
     font-size: 13.5px;
 }
+.dv-stats .stat > canvas.chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
 .donut-wrap {
     display: flex;
     align-items: center;
