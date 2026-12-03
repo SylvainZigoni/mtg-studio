@@ -1175,3 +1175,1009 @@ td.c-deck {
     color: var(--accent);
     font-weight: 600;
 }
+
+/* ---- vue decks MTGTop8 + visualiseur de deck (portage css/app.css) — branche dev-svelte-decks ---- */
+.fmt {
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.deck-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 12px;
+}
+.deck {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+.deck:hover {
+    border-color: var(--accent);
+}
+.deck h3 {
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+.deck .meta {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+.bar {
+    height: 8px;
+    background: var(--panel2);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 8px 0;
+}
+.bar div {
+    height: 100%;
+    border-radius: 6px;
+}
+.qty-ctl {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0;
+}
+.qty-ctl button {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 16px;
+}
+.qty-ctl button:hover {
+    border-color: var(--accent);
+}
+.qty-ctl b {
+    min-width: 26px;
+    text-align: center;
+}
+.cardline {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 8px;
+    border-radius: 6px;
+    align-items: center;
+}
+.cardline:nth-child(odd) {
+    background: var(--panel2);
+}
+.cardline img {
+    height: 20px;
+    border-radius: 2px;
+    vertical-align: -3px;
+    margin-right: 1px;
+}
+.cardline .n {
+    color: var(--ok);
+}
+.cardline .m {
+    color: var(--bad);
+}
+.spin {
+    width: 36px;
+    height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: sp 1s linear infinite;
+}
+.statgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+}
+.t8grid {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 16px;
+    align-items: stretch;
+}
+.t8grid > * {
+    height: calc(100vh - 230px);
+}
+.t8grid > div:first-child {
+    display: flex;
+    flex-direction: column;
+}
+.t8grid > div:first-child > .panel:last-child {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.t8grid .archpanel {
+    margin-bottom: 0;
+} /* même bas que le panneau des résultats (margin-bottom:0 des 2 côtés) */
+.t8grid > .panel:last-child {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-bottom: 0;
+}
+.t8kpi {
+    text-align: center;
+    padding: 10px 16px;
+    height: var(--t8kpi-h);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.t8kpi .big {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.25;
+}
+.t8kpi .big2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 4px;
+}
+.t8kpi .hint {
+    font-size: 12px;
+} /* label du spinner pendant la recherche */
+.t8kpi .spin {
+    width: 26px;
+    height: 26px;
+    border-width: 3px;
+} /* roue du spinner, plus petite dans le KPI */
+.archlist {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 8px;
+}
+.t8loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+} /* spinner .spin (défini plus haut) pendant la requête */
+.arch-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.arch-item:hover {
+    background: var(--panel2);
+}
+.arch-item.active {
+    background: var(--accent-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+} /* archétype sélectionné comme filtre */
+.arch-item .hint {
+    white-space: nowrap;
+}
+.dd {
+    position: relative;
+}
+.ddmenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    display: none;
+    z-index: 60;
+    min-width: 210px;
+    max-height: 320px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.dd.open .ddmenu {
+    display: block;
+}
+.ddmenu label {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.ddmenu label:hover {
+    background: var(--panel2);
+}
+.t8f input[type="text"] {
+    min-width: 170px;
+}
+.evtable th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    text-align: left;
+    padding: 6px 8px;
+}
+.evtable th .arr {
+    color: var(--accent);
+    margin-left: 4px;
+}
+.evtable td {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+}
+.decksub th {
+    text-align: left;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.decksub td {
+    padding: 4px 8px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+.evrange {
+    position: relative;
+    flex: 1;
+    min-width: 280px;
+    height: 46px;
+}
+.evrange input[type="range"] {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: none;
+    pointer-events: none;
+}
+.evrange input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+.evrange input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    cursor: grab;
+}
+.gosearch {
+    position: relative;
+    display: inline-flex;
+}
+.gosearch input[type="text"] {
+    min-width: 180px;
+    padding-right: 46px;
+}
+.gosearch .btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    height: auto;
+    transform: none;
+    padding: 0 12px;
+    font-size: 13px;
+    border: none;
+    border-radius: 0 8px 8px 0;
+}
+.evscroll {
+    flex: 1 1 auto;
+    min-height: 140px;
+    overflow-y: auto;
+}
+.evtable {
+    table-layout: fixed;
+}
+.evtable thead th {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 2;
+}
+.evtable td {
+    overflow: hidden;
+}
+.evtable td.c-place {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.evtable td.c-name {
+    overflow-wrap: break-word;
+}
+.evtable td.c-chev,
+.evtable th.c-chev {
+    text-align: center;
+}
+.evtable th {
+    padding: 6px 4px;
+    font-size: 13px;
+}
+.evtable td {
+    padding: 6px 4px;
+}
+.evtable td.c-date {
+    white-space: nowrap;
+}
+.gosearch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.t8f input:disabled,
+.t8f button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.arch-fmt {
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 12px;
+    margin: 10px 0 3px;
+    letter-spacing: 0.4px;
+}
+.ptable thead th{text-align:center}
+.ptable td.c-date,.ptable td.c-fmt,.ptable td.c-rank,.ptable td.c-players{text-align:center}
+
+/* ===== visualiseur de deck (dev-showDeck) : en-tête KPI + 3 colonnes + stats ===== */
+.modal.xl {
+    max-width: 1240px;
+}
+.dv-head {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    padding-right: 44px;
+} /* padding-right : le KPI ne chevauche plus le bouton ✕ (absolute top-right) */
+.dv-head .col {
+    flex: 1;
+    min-width: 300px;
+}
+.dv-h2 {
+    margin: 0 0 2px;
+    font-size: 20px;
+}
+.dv-kpi {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.dv-kpi .box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    text-align: center;
+}
+.dv-kpi .v {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.1;
+}
+.dv-kpi .v.ok {
+    color: var(--ok);
+}
+.dv-kpi .l {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+.dv-body {
+    display: grid;
+    grid-template-columns: 25fr 40fr 35fr;   /* 25% hover / 40% liste / 35% colonne droite (fr = proportionnel, compatible avec le gap) */
+    gap: 16px;
+    align-items: start;
+}
+.dv-hover {
+    position: sticky;
+    top: 10px;
+    min-width: 0;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+}
+.cardart {
+    width: 100%;
+    aspect-ratio: 488/680;
+    border-radius: 10px;
+    display: block;
+    margin: 0 auto 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.cardart img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+}
+.cardart.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 13px;
+    background: var(--panel);
+    border: 1px dashed var(--border);
+    box-shadow: none;
+}
+.dv-hover .cname {
+    font-weight: 700;
+    font-size: 16px;
+}
+.dv-hover .ctype {
+    color: var(--muted);
+    font-size: 12.5px;
+    margin-top: 2px;
+}
+.dv-hover .crow {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+}
+.dv-list {
+    min-width: 0;
+}
+.dvh-group {
+    margin: 0 0 4px;
+}
+.dvh-group h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 6px;
+    font-size: 14px;
+    letter-spacing: 0.3px;
+}
+.dvh-group h4 .cnt {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 12.5px;
+}
+.dvh-group h4 .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+.dvh-group > h4 { cursor: pointer; user-select: none; }
+.dvh-group h4 .chev { display: inline-block; transition: transform 0.15s; color: var(--muted); }
+.dvh-group.collapsed h4 .chev { transform: rotate(-90deg); }
+.cardline.dv {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+.cardline.dv:nth-child(odd) {
+    background: var(--panel2);
+}
+.cardline.dv:hover {
+    background: var(--accent-soft);
+    outline: 1px solid var(--accent);
+}
+.cardline.dv .qty {
+    font-weight: 700;
+    min-width: 30px;
+    text-align: right;
+}
+.cardline.dv .nm {
+    color: var(--accent);
+    cursor: pointer;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cardline.dv .mc {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 0;
+    align-items: center;
+}
+.dv-hover .mc {
+    display: inline-flex;
+    gap: 0;
+    align-items: center;
+}
+.dv-hover .mc .msym {
+    margin-right: 1px;   /* espacement des symboles de mana sur la carte du survol (les lignes du deck restent collées) */
+}
+.cardline.dv .st {
+    font-size: 11.5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.msym {
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    vertical-align: -3px;
+}
+.msymt {
+    font-size: 10.5px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    padding: 0 3px;
+    color: var(--muted);
+}
+.own {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 18px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 5px;
+}
+.own.full {
+    background: rgba(62, 207, 111, 0.15);
+    color: var(--ok);
+}
+.own.part {
+    background: rgba(255, 91, 106, 0.15);
+    color: var(--bad);
+}
+.dv-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+.dv-side {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+}
+.dv-side .dv-legal {
+    margin-top: 0;
+    border-top: none;
+    padding-top: 0;
+}
+.dv-legal {
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+}
+.dv-legal h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+} /* même rendu que .hyp h4 (Calculateur hypergéométrique) */
+.hyp {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+}
+.hyp h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+}
+.hyp .hr {
+    display: grid;
+    grid-template-columns: 1fr 60px;
+    gap: 6px;
+    align-items: center;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 4px 0;
+}
+.hyp input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 6px;
+    width: 100%;
+    font: inherit;
+    font-size: 13px;
+}
+.hyp .res {
+    margin-top: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+}
+.hyp .res b {
+    font-size: 20px;
+    color: var(--accent);
+}
+.hyp .rbar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--border);
+    margin-top: 6px;
+    overflow: hidden;
+}
+.hyp .rbar div {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+    transition: width 0.2s;
+}
+.dv-stats {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+}
+.dv-stats .stat {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+}
+.dv-stats .stat h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+}
+.donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.donut-wrap canvas {
+    flex: none;
+}
+.dleg {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+}
+.dleg i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    vertical-align: -1px;
+    margin-right: 5px;
+}
+.dleg b {
+    color: var(--text);
+}
+.fmt {
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.deck-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 12px;
+}
+.deck {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+.deck:hover {
+    border-color: var(--accent);
+}
+.deck h3 {
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+.deck .meta {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+.spin {
+    width: 36px;
+    height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: sp 1s linear infinite;
+}
+.t8grid {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 16px;
+    align-items: stretch;
+}
+.t8grid > * {
+    height: calc(100vh - 230px);
+}
+.t8grid > div:first-child {
+    display: flex;
+    flex-direction: column;
+}
+.t8grid > div:first-child > .panel:last-child {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.t8grid .archpanel {
+    margin-bottom: 0;
+} /* même bas que le panneau des résultats (margin-bottom:0 des 2 côtés) */
+.t8grid > .panel:last-child {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-bottom: 0;
+}
+.archlist {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 8px;
+}
+.t8loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+} /* spinner .spin (défini plus haut) pendant la requête */
+.arch-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.arch-item:hover {
+    background: var(--panel2);
+}
+.arch-item.active {
+    background: var(--accent-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+} /* archétype sélectionné comme filtre */
+.arch-item .hint {
+    white-space: nowrap;
+}
+.evtable th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    text-align: left;
+    padding: 6px 8px;
+}
+.evtable th .arr {
+    color: var(--accent);
+    margin-left: 4px;
+}
+.evtable td {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+}
+tr.evrow {
+    cursor: pointer;
+}
+tr.evrow:hover td {
+    background: var(--panel2);
+}
+tr.evrow.open td {
+    background: var(--accent-soft);
+}
+tr.evrow .chev {
+    display: inline-block;
+    transition: transform 0.15s;
+    color: var(--muted);
+}
+tr.evrow.open .chev {
+    transform: rotate(90deg);
+    color: var(--accent);
+}
+tr.evdetail > td {
+    background: var(--panel2);
+    padding: 10px 14px;
+    border-top: none;
+}
+tr.dkrow {
+    cursor: pointer;
+}
+tr.dkrow:hover td {
+    background: var(--panel);
+}
+tr.dkrow .arch {
+    color: var(--accent2);
+    font-weight: 600;
+}
+.evscroll {
+    flex: 1 1 auto;
+    min-height: 140px;
+    overflow-y: auto;
+}
+.evtable {
+    table-layout: fixed;
+}
+.evtable thead th {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 2;
+}
+.evtable td {
+    overflow: hidden;
+}
+.evtable td.c-place {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.evtable td.c-name {
+    overflow-wrap: break-word;
+}
+.evtable td.c-chev,
+.evtable th.c-chev {
+    text-align: center;
+}
+.evtable th {
+    padding: 6px 4px;
+    font-size: 13px;
+}
+.evtable td {
+    padding: 6px 4px;
+}
+.evtable td.c-date {
+    white-space: nowrap;
+}
+.arch-fmt {
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 12px;
+    margin: 10px 0 3px;
+    letter-spacing: 0.4px;
+}
+tr.dkrow2 {
+    cursor: pointer;
+}
+tr.dkrow2:hover td {
+    background: var(--panel2);
+}
+.msym {
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    vertical-align: -3px;
+}
+.msymt {
+    font-size: 10.5px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    padding: 0 3px;
+    color: var(--muted);
+}
+.dv-legal {
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+}
+.dv-legal h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+} /* même rendu que .hyp h4 (Calculateur hypergéométrique) */
+.hyp {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+}
+.hyp h4 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+}
+.hyp .hr {
+    display: grid;
+    grid-template-columns: 1fr 60px;
+    gap: 6px;
+    align-items: center;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 4px 0;
+}
+.hyp input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 3px 6px;
+    width: 100%;
+    font: inherit;
+    font-size: 13px;
+}
+.hyp .res {
+    margin-top: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+}
+.hyp .res b {
+    font-size: 20px;
+    color: var(--accent);
+}
+.hyp .rbar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--border);
+    margin-top: 6px;
+    overflow: hidden;
+}
+.hyp .rbar div {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+    transition: width 0.2s;
+}
+.dleg {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+}
+.dleg i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    vertical-align: -1px;
+    margin-right: 5px;
+}
+.dleg b {
+    color: var(--text);
+}

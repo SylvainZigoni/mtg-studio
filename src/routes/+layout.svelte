@@ -6,6 +6,7 @@
 	import { theme } from '#lib/stores/theme.js';
 	import { pullState, syncStatus } from '#lib/stores/state.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
+	import DeckViewerModal from '#lib/components/DeckViewerModal.svelte';
 
 	let { children } = $props();
 
@@ -156,4 +157,5 @@
 	</main>
 
 	<CardInfoModal />
+	<DeckViewerModal />
 </div>

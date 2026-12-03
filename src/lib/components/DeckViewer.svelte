@@ -1,0 +1,227 @@
+<script>
+	/* DeckViewer — visualiseur de deck partagé (modale pour les decks MTGTop8, page pour
+	   archétypes/perso). Portage de renderDeckViewer (js/views/decks.js) :
+	   aperçu carte survolée, maindeck groupé par type puis CMC, sideboard + légalité +
+	   calculateur hypergéométrique, courbe de mana + donuts. */
+	import { norm, frDate, fmtName } from '#lib/model/util.js';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import {
+		metaOf, typeBucket, manaCurve, costColors, landProduces, deckLegalities, LEGAL_FMTS, TYPE_ORDER
+	} from '#lib/model/decks.js';
+	import { chartBars, chartDonut } from '#lib/model/charts.js';
+	import { showCardInfo, setModalBack } from '#lib/stores/cardinfo.js';
+	import { reopenLastDeck } from '#lib/stores/deckviewer.js';
+	import CardThumb from './CardThumb.svelte';
+	import ManaCost from './ManaCost.svelte';
+
+	let { d, main, side, a, sideLabel = null, isModal = false, headExtra = null } = $props();
+
+	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
+
+	let hovered = $state(null); // nom de la carte survolée
+	let collapsed = new SvelteSet(); // groupes de type pliés
+	let hyp = $state({ n: 60, k: 4, d: 7, x: 1 });
+
+	const fmtQty = (q) => (Number.isInteger(q) ? String(q) : q.toFixed(1).replace('.', ','));
+	const DV_CNAMES = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+	const DV_CCOL = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)', C: 'var(--cC)' };
+
+	/* groupes de la liste principale (+ side dans la liste si demandé) */
+	const groups = $derived.by(() => {
+		const g = new SvelteMap();
+		const put = (key, n, q) => {
+			if (!g.has(key)) g.set(key, []);
+			g.get(key).push([n, q]);
+		};
+		for (const [n, q] of main) put(typeBucket(metaOf(n)), n, q);
+		let keys = TYPE_ORDER.filter((k) => g.has(k)).concat([...g.keys()].filter((k) => !TYPE_ORDER.includes(k)));
+		keys.forEach((k) =>
+			g.get(k).sort((x, y) => ((metaOf(x[0])?.mv ?? 99) - (metaOf(y[0])?.mv ?? 99)) || norm(x[0]).localeCompare(norm(y[0])))
+		);
+		return keys.map((k) => [k, g.get(k)]);
+	});
+
+	const sideGroups = $derived(
+		[sideKey, side.map(([n, q]) => [n, q])].filter(([, l]) => l.length).length
+			? [[sideKey, side]]
+			: []
+	);
+
+	const legalities = $derived(deckLegalities(main, side));
+	const hoverMeta = $derived(hovered ? metaOf(hovered) : null);
+
+	const hypP = $derived.by(() => {
+		const { n: N, k: K, d: n, x: k } = hyp;
+		const comb = (nn, r) => {
+			r = Math.min(r, nn - r);
+			if (r < 0) return 0;
+			let x = 1;
+			for (let i = 0; i < r; i++) x = (x * (nn - i)) / (i + 1);
+			return x;
+		};
+		if (n > N || k > n) return 0;
+		const dd = comb(N, n);
+		if (!dd) return 0;
+		let p = 0;
+		for (let i = Math.max(k, 0); i <= Math.min(K, n); i++) p += (comb(K, i) * comb(N - K, n - i)) / dd;
+		return Math.min(Math.max(p, 0), 1);
+	});
+
+	let cvCurve, cvPie1, cvPie2;
+
+	$effect(() => {
+		// redessine les graphiques quand les données changent (canvas = impératif)
+		main;
+		const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5b8cff';
+		if (cvCurve) chartBars(cvCurve, ['0', '1', '2', '3', '4', '5', '6', '7+'], manaCurve(main), [accent], (v) => v.toFixed(1).replace('.', ','));
+		const mk = (obj) => Object.entries(obj).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
+		for (const [cv, entries] of [
+			[cvPie1, mk(costColors(main))],
+			[cvPie2, mk(landProduces(main))]
+		]) {
+			if (cv) chartDonut(cv, entries.map((x) => x[1]), entries.map((x) => DV_CNAMES[x[0]] || x[0]), entries.map((x) => DV_CCOL[x[0]] || '#c8c8c8'));
+		}
+	});
+
+	function lineState(n, q) {
+		const k = norm(n);
+		const collQty = (a.qtyMap && a.qtyMap.get(k)) || 0;
+		const v = a.need.get(k) || [n, q, Math.min(collQty, q)];
+		const need = v[1],
+			own = v[2];
+		if (collQty === 0) return { cls: 'part', lab: '✘', title: 'Carte absente de la collection' };
+		if (own >= need) return { cls: 'full', lab: '✓', title: 'Complet dans la collection' };
+		return { cls: 'part', lab: fmtQty(need - own), title: `Il manque ${fmtQty(need - own)} exemplaire(s)` };
+	}
+
+	function onNameClick(n) {
+		showCardInfo(n);
+		if (isModal) setModalBack(() => {
+			// la fermeture de la fiche rouvre le deck
+			reopenLastDeck();
+		});
+	}
+</script>
+
+<div class="dv-head">
+	<div class="col">
+		<h2 class="dv-h2">{d ? d[3] || 'Deck' : ''} <span class="fmt">{d ? fmtName(d[1]) : ''}</span></h2>
+		{#if d}
+			<p class="hint" style="margin:4px 0 0">
+				{d[4] || ''} · <b>{d[5] || ''}</b> · #{d[2]}<br />
+				{d[6] || ''} — {d[7] || ''} · {frDate(d[8])}{d[12] != null ? ` · ${d[12]} joueurs` : ''}
+			</p>
+		{/if}
+	</div>
+	{#if a}
+		<div class="dv-kpi">
+			<div class="box"><div class="v{a.pct >= 1 ? ' ok' : ''}">{Math.round(a.pct * 100)}%</div><div class="l">possédé</div></div>
+			<div class="box"><div class="v" style="color:{a.missingQty ? 'var(--bad)' : 'var(--ok)'}">{a.missingQty || 0}</div><div class="l">cartes manquantes</div></div>
+		</div>
+	{/if}
+	{#if headExtra}{@render headExtra()}{/if}
+</div>
+
+<div class="dv-body">
+	<aside class="dv-hover">
+		{#if hoverMeta && hoverMeta.id}
+			<div class="cardart"><CardThumb sfid={hoverMeta.id} size="large" alt={hovered} loading="eager" /></div>
+		{:else if hoverMeta && (hoverMeta.image_lg || hoverMeta.image)}
+			<div class="cardart"><img src={hoverMeta.image_lg || hoverMeta.image} alt={hovered} /></div>
+		{:else}
+			<div class="cardart empty">{hovered || 'Survolez une carte…'}</div>
+		{/if}
+		<div style="display:{hovered ? '' : 'none'}">
+			<div class="cname">{hovered || ''}</div>
+			<div class="ctype">{hoverMeta?.type_line || ''}</div>
+			<div class="crow"><span class="hint">Coût</span><span class="mc">{#if hoverMeta}<ManaCost cost={hoverMeta.mana_cost} />{/if}</span></div>
+			<div class="crow"><span class="hint">Dans la collection</span><b>{hovered ? (a.qtyMap?.get(norm(hovered)) || 0) : ''}</b></div>
+		</div>
+	</aside>
+
+	<div class="dv-list">
+		{#each groups as [type, items] (type)}
+			{@const isCol = collapsed.has(type)}
+			<div class="dvh-group{isCol ? ' collapsed' : ''}">
+				<button type="button" style="all:unset;cursor:pointer;display:block;width:100%" onclick={() => { isCol ? collapsed.delete(type) : collapsed.add(type); }}>
+					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {type} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+				</button>
+				{#if !isCol}
+					<div class="dvh-items">
+						{#each items as [n, q] (n)}
+							{@const st = lineState(n, q)}
+							{@const m = metaOf(n)}
+							<div class="cardline dv" role="presentation" onmouseenter={() => (hovered = n)}>
+								<span class="qty">{fmtQty(q)}×</span>
+								<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+								<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
+								<span class="own {st.cls}" title={st.title}>{st.lab}</span>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/each}
+	</div>
+
+	<div class="dv-right">
+		{#each sideGroups as [key, items] (key)}
+			{@const isCol = collapsed.has(key)}
+			<div class="dvh-group{isCol ? ' collapsed' : ''}">
+				<button type="button" style="all:unset;cursor:pointer;display:block;width:100%" onclick={() => { isCol ? collapsed.delete(key) : collapsed.add(key); }}>
+					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {key} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+				</button>
+				{#if !isCol}
+					<div class="dvh-items">
+						{#each items as [n, q] (n)}
+							{@const st = lineState(n, q)}
+							{@const m = metaOf(n)}
+							<div class="cardline dv" role="presentation" onmouseenter={() => (hovered = n)}>
+								<span class="qty">{fmtQty(q)}×</span>
+								<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+								<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
+								<span class="own {st.cls}" title={st.title}>{st.lab}</span>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/each}
+
+		<div class="dv-side">
+			<div class="dv-legal">
+				<h4>Légalité du deck</h4>
+				<div>
+					{#each Object.entries(legalities.status) as [k, v] (k)}
+						{@const w = (legalities.why[k] || []).join(' ; ')}
+						<span class="pill" style="margin:2px;color:{v === 'legal' ? 'var(--ok)' : v === 'not' ? 'var(--bad)' : 'var(--muted)'}" title={w}>{LEGAL_FMTS.find((x) => x[0] === k)?.[1]} : {v === 'legal' ? '✔' : v === 'not' ? '✘' : '?'}</span>
+					{/each}
+				</div>
+			</div>
+			<div class="hyp">
+				<h4>Calculateur hypergéométrique</h4>
+				<div class="hr"><span>Cartes dans le deck (N)</span><input type="number" bind:value={hyp.n} min="10" max="100" /></div>
+				<div class="hr"><span>Copies de la carte (K)</span><input type="number" bind:value={hyp.k} min="1" max="15" /></div>
+				<div class="hr"><span>Cartes tirées (n)</span><input type="number" bind:value={hyp.d} min="1" max="99" /></div>
+				<div class="hr"><span>Minimum voulu (k)</span><input type="number" bind:value={hyp.x} min="1" max="15" /></div>
+				<div class="res"><span class="hint">P(tirer au moins k)</span><br /><b>{(hypP * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %</b>
+					<div class="rbar"><div style="width:{(hypP * 100).toFixed(1)}%"></div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="dv-stats">
+	<div class="stat"><h4>Courbe de mana</h4><canvas class="chart" bind:this={cvCurve}></canvas></div>
+	<div class="stat"><h4>Couleurs des coûts</h4>
+		<div class="donut-wrap"><canvas class="chart" bind:this={cvPie1} style="width:150px;height:150px"></canvas>
+			<div class="dleg">{#each Object.entries(costColors(main)).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]) as [k, v] (k)}<div><i style="background:{DV_CCOL[k]}"></i>{DV_CNAMES[k]} <b>{v.toFixed(1).replace('.', ',')}</b></div>{/each}</div>
+		</div>
+	</div>
+	<div class="stat"><h4>Mana produit par les lands</h4>
+		<div class="donut-wrap"><canvas class="chart" bind:this={cvPie2} style="width:150px;height:150px"></canvas>
+			<div class="dleg">{#each Object.entries(landProduces(main)).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]) as [k, v] (k)}<div><i style="background:{DV_CCOL[k]}"></i>{DV_CNAMES[k]} <b>{v.toFixed(1).replace('.', ',')}</b></div>{/each}</div>
+		</div>
+	</div>
+</div>
