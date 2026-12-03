@@ -1,5 +1,11 @@
-<main>
-	<h1>MTG Studio</h1>
-	<p>Client SvelteKit — migration en cours (branche <code>dev-svelte-init</code>).</p>
-	<p>Le client historique (vanilla) reste servi par le serveur Node sur <code>:3000</code>.</p>
-</main>
+<script>
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
+
+	onMount(() => {
+		goto(resolve('/collection'), { replaceState: true });
+	});
+</script>
+
+<p class="hint">Chargement…</p>

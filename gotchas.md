@@ -63,6 +63,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 ### Client SvelteKit (migration, branche dev-migrationSvelteKit)
 
 - **SvelteKit 3 : plus de `svelte.config.js`** — toute la config (dont `adapter`) se passe dans le plugin `sveltekit({ adapter: adapter({...}) })` de `vite.config.js` ; un `svelte.config.js` restant fait échouer le build (`config_file_unsupported`).
+- **SvelteKit 3 : l'alias `$lib` est supprimé, utiliser `#lib`** — résolu via le champ `"imports"` du `package.json` (`"#lib": "./src/lib/index.js"`, `"#lib/*": "./src/lib/*"`, avec un `src/lib/index.js` existant) ; `kit.alias` est déprécié. Sans ça : `Rolldown failed to resolve import "#lib/..."` au build et `Cannot find module '#lib/...'` dans svelte-check.
 - **`jsconfig.json` étend `"$app/tsconfig"`** (et PAS `./.svelte-kit/tsconfig.json`) : depuis SvelteKit 3, le tsconfig généré est écrit dans `node_modules/$app/tsconfig.json`. Restreindre `include` à `src/**/*` + configs racine, sinon svelte-check scanne tout le dépôt (js/ vanilla, skills/*.cjs…).
 - **Fallback SPA : ne pas nommer le fallback `index.html`** (`adapter_fallback_overwrites`) — utiliser `200.html` pour ne pas écraser la page racine pré-rendue.
 - **ESLint flat config** : les dossiers legacy du dépôt (`server/`, `js/`, `css/`, `skills/`, `assets/`, `price_cache/`, `.vibe*/`) doivent être dans `ignores`, sinon 1000+ erreurs `no-undef` sur les scripts Node/CJS hors périmètre client.
