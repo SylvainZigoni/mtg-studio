@@ -10,7 +10,9 @@
 	let { sfid, size = 'normal', alt = '', cls = '', loading = /** @type {'lazy' | 'eager'} */ ('lazy'), style = '', zoom = false } = $props();
 
 	const cardImgCDN = $derived(sfid ? `https://cards.scryfall.io/${size}/front/${sfid[0]}/${sfid[1]}/${sfid}.jpg` : '');
-	const zoomUrl = $derived(zoom && sfid ? `https://cards.scryfall.io/large/front/${sfid[0]}/${sfid[1]}/${sfid}.jpg` : null);
+	// zoom : version large LOCALE d'abord (si déjà téléchargée), repli CDN via data-zoom-fb
+	const zoomUrl = $derived(zoom && sfid ? `/assets/cards/large/${sfid[0]}/${sfid[1]}/${sfid}.jpg` : null);
+	const zoomFallback = $derived(zoom && sfid ? `https://cards.scryfall.io/large/front/${sfid[0]}/${sfid[1]}/${sfid}.jpg` : null);
 	const cardImgLocal = $derived(sfid ? `/assets/cards/${size}/${sfid[0]}/${sfid[1]}/${sfid}.jpg` : '');
 
 	let fallback = $state('');
@@ -43,5 +45,5 @@
 </script>
 
 {#if src}
-	<img class={cls || null} {src} {alt} {loading} {style} data-zoom={zoomUrl || undefined} onerror={onError} />
+	<img class={cls || null} {src} {alt} {loading} {style} data-zoom={zoomUrl || undefined} data-zoom-fb={zoomFallback || undefined} onerror={onError} />
 {/if}

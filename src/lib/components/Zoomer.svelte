@@ -11,6 +11,10 @@
 		const onOver = (e) => {
 			const im = e.target;
 			if (im && im.tagName === 'IMG' && im.dataset.zoom) {
+				// repli CDN si la version large locale est absente (404)
+				img.onerror = () => {
+					if (im.dataset.zoomFb && img.src !== im.dataset.zoomFb) img.src = im.dataset.zoomFb;
+				};
 				img.src = im.dataset.zoom;
 				visible = true;
 			}
