@@ -2063,6 +2063,12 @@ tr.dkrow .arch {
     color: var(--accent2);
     font-weight: 600;
 }
+.t8results {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
 .evscroll {
     flex: 1 1 auto;
     min-height: 140px;

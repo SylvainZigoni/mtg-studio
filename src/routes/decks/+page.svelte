@@ -248,7 +248,7 @@
 	</div>
 	<div class="panel">
 		<h3 class="sub" style="margin-top:0">{isDecks ? (t8.mode === 'ev' ? 'Decks de l’archétype' : 'Liste des decks') : 'Liste des tournois'}</h3>
-		<div>
+		<div class="t8results">
 			{#if loading}
 				<div class="t8loading"><div class="spin"></div><p class="hint" style="margin:0">Recherche en cours…</p></div>
 			{:else if err}
