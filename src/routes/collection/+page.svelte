@@ -548,14 +548,14 @@
 					<span class="qtyb">×{e.qty}{e.foil ? ' ✦' : ''}</span>
 					<label class="chkb"><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
 					{#if e.sfid}
-						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)} title={e.name}>
+						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)} title={e.name}>
 							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" zoom />
 						</button>
 					{:else}
 						<div style="padding:20px" class="hint">chargement…</div>
 					{/if}
 					<div class="info">
-						<button type="button" style="all:unset;cursor:pointer" class="name cinfo" title={e.name} onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)}>
+						<button type="button" style="all:unset;cursor:pointer" class="name cinfo" title={e.name} onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)}>
 							<RarityDot rarity={e.rarity} type_line={e.type_line} />{e.name}
 						</button>
 						<div class="setline">{e.set ? `${String(e.set).toUpperCase()} ${(e.released_at || '').slice(0, 4)}` : '…'}</div>
@@ -593,7 +593,7 @@
 						<td><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></td>
 						<td>
 							{#if e.sfid}
-								<button type="button" style="all:unset;cursor:pointer" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)}>
+								<button type="button" style="all:unset;cursor:pointer" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)}>
 									<CardThumb sfid={e.sfid} size="small" cls="collthumb cinfo" alt={e.name} loading="lazy" zoom />
 								</button>
 							{:else}<span class="hint">…</span>{/if}
@@ -601,7 +601,7 @@
 						<td>
 							<div class="cellname">
 								<RarityDot rarity={e.rarity} type_line={e.type_line} />
-								<button type="button" style="all:unset;cursor:pointer" class="link cinfo" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn } : undefined)}>{e.name}</button>
+								<button type="button" style="all:unset;cursor:pointer" class="link cinfo" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)}>{e.name}</button>
 							</div>
 							<div class="pillrow">
 								<LangFlag code={e.lang} />
