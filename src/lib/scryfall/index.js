@@ -308,4 +308,35 @@ async function sfSearch(q, page = 1, ord) {
 	return sfFetch(sfSearchUrl(q, page, ord));
 }
 
-export { sfFetch, sfPost, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfCache, saveCache, ALL_LANGS_Q };
+let SET_ICONS = {};
+
+/** catalogue des extensions (mis en cache localStorage) ; alimente aussi SET_ICONS */
+async function sfSets() {
+	const k = 'mtg_sf_sets';
+	let list = lsGet(k, null);
+	if (!list) {
+		const j = await sfFetch('https://api.scryfall.com/sets');
+		list = j.data.map((s) => ({ code: s.code, name: s.name, released_at: s.released_at, icon: s.icon_svg_uri, card_count: s.card_count, digital: s.digital }));
+		lsSet(k, list);
+	}
+	list.forEach((s) => {
+		if (!s.digital) SET_ICONS[s.code] = s.icon;
+	});
+	return list;
+}
+
+/** catalogue des noms d'artistes (autocomplétion), mis en cache local */
+async function sfArtists() {
+	const k = 'mtg_sf_artists';
+	let list = lsGet(k, null);
+	if (!list) {
+		const j = await sfFetch('https://api.scryfall.com/catalog/artist-names');
+		list = (j.data || []).slice().sort((a, b) => a.localeCompare(b));
+		lsSet(k, list);
+	}
+	return list;
+}
+
+const setIcon = (code) => SET_ICONS[code] || null;
+
+export { sfFetch, sfPost, sfCardByName, subFromCard, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
