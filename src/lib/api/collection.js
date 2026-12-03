@@ -1,0 +1,70 @@
+/* collection.js — /api/collection/* : la collection est servie PAR API (paginée),
+   jamais chargée en bloc côté client. Mutations unitaires (entry/patch/remove/bulk/import). */
+import { apiGet, apiPost, qs } from './client.js';
+
+/** Page filtrée/triée, métadonnées + prix joints côté serveur. */
+export const collPage = (params) => apiGet('/api/collection' + qs(params));
+
+export const collStats = () => apiGet('/api/collection/stats');
+
+/**
+ * Quantités totales par nom -> Map(norm -> qty).
+ * Paquets de 500 (le serveur plafonne à 500 noms/requête ; un archétype peut dépasser 600 cartes).
+ * @param {string[]} names
+ * @returns {Promise<Map<string, number>>}
+ */
+export async function collQtyNames(names) {
+	const uniq = [...new Set((names || []).filter(Boolean))];
+	const out = new Map();
+	for (let i = 0; i < uniq.length; i += 500) {
+		const chunk = uniq.slice(i, i + 500);
+		const j = await apiGet('/api/collection/qty?names=' + encodeURIComponent(chunk.join('|')));
+		for (const [k, v] of Object.entries(j.qty)) out.set(k, v);
+	}
+	return out;
+}
+
+/**
+ * Quantités par paire {name, set} -> tableau aligné (badges ×N).
+ * @param {{name: string, set?: string}[]} pairs
+ * @returns {Promise<number[]>}
+ */
+export async function collQtyPairs(pairs) {
+	const p = (pairs || []).slice(0, 500);
+	if (!p.length) return [];
+	const j = await apiGet(
+		'/api/collection/qty?pairs=' + encodeURIComponent(p.map((x) => x.name + '|' + (x.set || '')).join('|'))
+	);
+	return j.qty;
+}
+
+/** Entrées brutes d'une carte (toutes éditions, ou une seule si set donné). */
+export const collEntriesOf = (name, set) =>
+	apiGet('/api/collection/entries' + qs({ name, set }));
+
+export const collNoSetEntries = () => apiGet('/api/collection/entries?noset=1');
+
+/** Termes Scryfall « dans ma collection » (recherche avancée). */
+export const collOwnedTerms = (limit) => apiGet('/api/collection/ownedterms' + qs({ limit: limit || 200 }));
+
+export const collExport = () => apiGet('/api/collection/export');
+
+/* ---- mutations unitaires ---- */
+export const collAdd = (o) => apiPost('/api/collection/entry', o);
+export const collPatch = (id, patch) => apiPost('/api/collection/patch', { id, patch });
+export const collRemove = (ids) => apiPost('/api/collection/remove', { ids: Array.isArray(ids) ? ids : [ids] });
+
+/**
+ * @param {{ids?: number[], tag?: string} | number[]} sel
+ * @param {any} [patch]
+ * @param {boolean} [remove]
+ */
+export const collBulk = (sel, patch, remove) =>
+	apiPost(
+		'/api/collection/bulk',
+		sel && !Array.isArray(sel) && sel.tag != null
+			? { tag: sel.tag, patch, remove: !!remove }
+			: { ids: Array.isArray(sel) ? sel : sel.ids || [sel], patch, remove: !!remove }
+	);
+
+export const collImport = (body) => apiPost('/api/collection/import', body);
