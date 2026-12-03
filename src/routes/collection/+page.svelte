@@ -667,7 +667,9 @@
 			<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
 				<label class="row" style="gap:6px"><b>Édition :</b>
 					<select value={ed.curSet} onchange={(ev) => { ed.curSet = ev.currentTarget.value; refreshEdLangs(); }}>
-						{#each [...new Map(ed.prints.map((p) => [p.set, p.set_name || p.set])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]))) as [code, name] (code)}
+						{#each [...new Map(ed.prints.map((p) => [p.set, p])).values()].sort((a, b) => String(a.set_name || a.set).localeCompare(String(b.set_name || b.set))) as p (p.set)}
+							{@const code = p.set}
+							{@const name = p.set_name || p.set}
 							<option value={code}>{name} ({code.toUpperCase()})</option>
 						{/each}
 					</select>
