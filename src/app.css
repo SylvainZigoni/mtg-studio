@@ -2290,3 +2290,23 @@ tr.dkrow2:hover td {
     margin: 0;
     flex: none;
 }
+
+/* ===== vue Archétypes : barre de filtres + tableau des decks (portage dev-archetype) ===== */
+.ar-frow #a-fmt { min-width: 150px; }
+.ar-frow #a-arch { flex: 1; min-width: 240px; }
+.ar-frow .btn.ghost.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ar-prefix { color: var(--muted); font-weight: 600; }
+/* sans bordure extérieure, comme les autres tableaux ; style .evtable (sticky, fixed, ellipsis) */
+.archdecks { max-height: 62vh; overflow: auto; }
+.archdecks table { table-layout: fixed; }
+.archdecks th { padding: 6px 8px; font-size: 13px; white-space: nowrap; text-align: center; }
+.archdecks thead th { position: sticky; top: 0; background: var(--panel2); z-index: 2; }
+.archdecks td { padding: 6px 8px; }
+.archdecks .c-nom { width: 40%; }
+.archdecks td.c-nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.archdecks td.c-date, .archdecks td.c-nb, .archdecks td.c-pos { white-space: nowrap; text-align: center; }
+.archdecks tr[data-did] { cursor: pointer; }
+.archdecks tr.active td { background: var(--accent-soft); }
+.archpg { justify-content: center; gap: 6px; margin-top: 8px; }
+.archpg .btn { padding: 4px 10px; }
+.archpg .pg.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
