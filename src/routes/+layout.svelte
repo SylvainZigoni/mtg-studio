@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { theme } from '#lib/stores/theme.js';
 	import { pullState, syncStatus } from '#lib/stores/state.js';
+	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
 
 	let { children } = $props();
 
@@ -153,4 +154,6 @@
 	<main class="view">
 		{@render children()}
 	</main>
+
+	<CardInfoModal />
 </div>
