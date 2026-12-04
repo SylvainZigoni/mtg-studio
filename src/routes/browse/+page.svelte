@@ -8,14 +8,18 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { sfFetch, sfAutocomplete, sfSearch, sfSets, sfArtists } from '#lib/scryfall/index.js';
+	import { sfFetch, sfAutocomplete, sfSearch, sfSets } from '#lib/scryfall/index.js';
 	import { collStats, collQtyPairs, collOwnedTerms } from '#lib/api/collection.js';
 	import { setValues } from '#lib/api/market.js';
 	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
 	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
-	import { norm, eur, frDate, TYPES_LIST } from '#lib/model/util.js';
+	import { norm, eur, frDate } from '#lib/model/util.js';
 	import PriceRange from '#lib/components/PriceRange.svelte';
+	import ColorFilter from '#lib/components/ColorFilter.svelte';
+	import TypeFilter from '#lib/components/TypeFilter.svelte';
+	import CmcFilter from '#lib/components/CmcFilter.svelte';
+	import ArtistInput from '#lib/components/ArtistInput.svelte';
 	import CardThumb from '#lib/components/CardThumb.svelte';
 
 	// mode initial depuis l'URL : la sidebar a deux entrées (/browse et /browse?mode=search)
@@ -43,14 +47,10 @@
 
 	let prRef = $state(null); // PriceRange (setPriceBounds)
 
-	/* autocomplétions */
+	/* autocomplétion du nom de carte (l'artiste a son composant partagé ArtistInput) */
 	let qSugg = $state([]);
 	let qSuggOpen = $state(false);
-	let aSugg = $state([]);
-	let aSuggOpen = $state(false);
-	let typesOpen = $state(false);
 	let qt = null;
-	let at = null;
 
 	const ADV_SORTS = [
 		['', 'Par défaut (Scryfall)'],
@@ -68,8 +68,6 @@
 		['cmc-asc', 'Coût de mana ↑'],
 		['cmc-desc', 'Coût de mana ↓']
 	];
-	const CCOL = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)' };
-
 	/* ---------- recherche avancée ---------- */
 
 	function buildAdvQuery(nameQ) {
@@ -230,30 +228,6 @@
 		query = n;
 		qSuggOpen = false;
 		goSearch();
-	}
-	function onArtistInput() {
-		clearTimeout(at);
-		const q = advF.artist.trim().toLowerCase();
-		if (q.length < 2) {
-			aSuggOpen = false;
-			return;
-		}
-		at = setTimeout(async () => {
-			const list = await sfArtists();
-			aSugg = list.filter((a) => a.toLowerCase().includes(q)).slice(0, 10);
-			aSuggOpen = aSugg.length > 0;
-		}, 250);
-	}
-	function pickASugg(a) {
-		advF.artist = a;
-		aSuggOpen = false;
-		goSearch();
-	}
-	function toggleColor(c) {
-		advF.colors = advF.colors.includes(c) ? advF.colors.filter((x) => x !== c) : [...advF.colors, c];
-	}
-	function toggleType(t) {
-		advF.types = advF.types.includes(t) ? advF.types.filter((x) => x !== t) : [...advF.types, t];
 	}
 	function resetFilters() {
 		advF = { colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, owned: false };
@@ -539,53 +513,10 @@
 					</div>
 				{/if}
 			</div>
-			<div class="suggbox" style="min-width:170px">
-				<input
-					type="text"
-					placeholder="Artiste, ex: Rebecca Guay"
-					autocomplete="off"
-					style="width:100%"
-					bind:value={advF.artist}
-					oninput={onArtistInput}
-					onkeydown={(e) => e.key === 'Enter' && goSearch()}
-					onblur={() => setTimeout(() => (aSuggOpen = false), 150)}
-				/>
-				{#if aSuggOpen}
-					<div class="suggestions" style="display:block">
-						{#each aSugg as a, i (i)}
-							<div role="button" tabindex="0" onmousedown={(e) => { e.preventDefault(); pickASugg(a); }} onkeydown={(e) => e.key === 'Enter' && pickASugg(a)}>🎨 {a}</div>
-						{/each}
-					</div>
-				{/if}
-			</div>
-			<span class="colorpick">
-				{#each ['W', 'U', 'B', 'R', 'G'] as c (c)}
-					<span
-						role="button"
-						tabindex="0"
-						class={advF.colors.includes(c) ? 'on' : ''}
-						style="color:{CCOL[c]}"
-						onclick={() => toggleColor(c)}
-						onkeydown={(e) => e.key === 'Enter' && toggleColor(c)}>{c}</span
-					>
-				{/each}
-			</span>
-			<div class="multisel" class:open={typesOpen}>
-				<button type="button" class="btn ghost" style="padding:6px 10px" onclick={(e) => { e.stopPropagation(); typesOpen = !typesOpen; }}>
-					Type : {advF.types.length || 'tous'} ▾
-				</button>
-				<div class="opts">
-					{#each TYPES_LIST as t (t)}
-						<label><input type="checkbox" checked={advF.types.includes(t)} onchange={() => toggleType(t)} /> {t}</label>
-					{/each}
-				</div>
-			</div>
-			<select bind:value={advF.cmc} title="Coût converti en mana">
-				<option value="">Coût : tous</option>
-				{#each [0, 1, 2, 3, 4, 5, 6, '7+'] as v (v)}
-					<option value={String(v)}>CMC {v}{v === '7+' ? '+' : ''}</option>
-				{/each}
-			</select>
+			<ArtistInput bind:value={advF.artist} oncommit={goSearch} autotrigger={false} />
+			<ColorFilter colors={advF.colors} onChange={(cs) => (advF.colors = cs)} />
+			<TypeFilter types={advF.types} onChange={(ts) => (advF.types = ts)} />
+			<CmcFilter cmc={advF.cmc} onChange={(v) => (advF.cmc = v)} />
 			<PriceRange bind:f={advF} bind:this={prRef} oncommit={goSearch} />
 			{#if !curSet}
 				<select bind:value={advF.set} title="Restreindre à une extension">
