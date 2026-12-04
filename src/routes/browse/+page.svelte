@@ -6,6 +6,8 @@
 	   repli Scryfall pour la valeur d'un set UNIQUEMENT si /api/setvalues échoue (prices.db absent).
 	   Clic carte -> popup fiche via showCardInfo(name, {set, cn}). */
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { sfFetch, sfAutocomplete, sfSearch, sfSets, sfArtists } from '#lib/scryfall/index.js';
 	import { collStats, collQtyPairs, collOwnedTerms } from '#lib/api/collection.js';
 	import { setValues } from '#lib/api/market.js';
@@ -16,7 +18,8 @@
 	import PriceRange from '#lib/components/PriceRange.svelte';
 	import CardThumb from '#lib/components/CardThumb.svelte';
 
-	let mode = $state('sets'); // 'sets' | 'search'
+	// mode initial depuis l'URL : la sidebar a deux entrées (/browse et /browse?mode=search)
+	let mode = $state(page.url.searchParams.get('mode') === 'search' ? 'search' : 'sets'); // 'sets' | 'search'
 	let curSet = $state(null); // code de l'extension en détail
 	let pageN = $state(1);
 	let query = $state('');
@@ -398,10 +401,14 @@
 		mode = 'search';
 		doSearch();
 	}
+	function setMode(m) {
+		mode = m;
+		goto(m === 'search' ? '/browse?mode=search' : '/browse', { replaceState: true });
+	}
 	function backToSets() {
 		curSet = null;
-		mode = 'sets';
 		pageN = 1;
+		setMode('sets');
 	}
 	function jumpSet(code) {
 		if (!code || code === curSet) return;
@@ -420,6 +427,7 @@
 	onMount(async () => {
 		await loadLastPrices();
 		if (mode === 'sets') loadSets();
+		else if (query || advSort) doSearch(); // arrivée directe via /browse?mode=search avec une requête
 	});
 </script>
 
@@ -431,8 +439,8 @@
 			class={mode === 'search' && !curSet ? 'active' : ''}
 			onclick={() => {
 				curSet = null;
-				mode = 'search';
 				pageN = 1;
+				setMode('search');
 				if (query || advSort) doSearch();
 			}}>Recherche avancée</button
 		>

@@ -35,6 +35,7 @@
 				{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' }
 			]
 		},
+		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
 		{ route: '/browse', label: 'Extensions', icon: '📦' },
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
@@ -85,6 +86,7 @@
 
 	/** @param {string} route */
 	function isActive(route) {
+		if (route.includes('?')) return page.url.pathname + page.url.search === route; // entrée avec query (ex. /browse?mode=search)
 		return page.url.pathname === route || page.url.pathname.startsWith(route + '/');
 	}
 </script>
