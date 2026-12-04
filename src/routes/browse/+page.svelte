@@ -22,9 +22,35 @@
 	import ArtistInput from '#lib/components/ArtistInput.svelte';
 	import CardThumb from '#lib/components/CardThumb.svelte';
 
-	// mode initial depuis l'URL : la sidebar a deux entrées (/browse et /browse?mode=search)
-	let mode = $state(page.url.searchParams.get('mode') === 'search' ? 'search' : 'sets'); // 'sets' | 'search'
-	let curSet = $state(null); // code de l'extension en détail
+	// mode et extension courante sont lus DANS l'URL : la sidebar a deux entrées
+	// (/browse et /browse?mode=search) et le détail d'une extension ajoute &set=code.
+	// Le composant n'est PAS remonté entre ces URLs (même route) : dériver depuis
+	// page.url rend la navigation sidebar fiable (sinon « Extensions » ne chargeait
+	// rien après être passé par « Recherche avancée »).
+	const mode = $derived(page.url.searchParams.get('mode') === 'search' ? 'search' : 'sets'); // 'sets' | 'search'
+	const curSet = $derived(page.url.searchParams.get('set') || null); // code de l'extension en détail
+	let setsLoaded = false;
+
+	/* charge les extensions la 1re fois qu'on affiche l'onglet « Par extension » */
+	$effect(() => {
+		if (mode === 'sets' && !curSet && !setsLoaded) {
+			setsLoaded = true;
+			loadSets();
+		}
+	});
+
+	/* changement d'extension via l'URL (détail) -> nouvelle recherche scoping set: */
+	let lastSet = null;
+	$effect(() => {
+		if (curSet !== lastSet) {
+			lastSet = curSet;
+			if (curSet) {
+				pageN = 1;
+				doSearch();
+			}
+		}
+	});
+
 	let pageN = $state(1);
 	let query = $state('');
 	let advF = $state({ colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, owned: false });
@@ -370,25 +396,20 @@
 		calcAllState = 'done';
 	}
 	function openSet(code) {
-		curSet = code;
 		pageN = 1;
-		mode = 'search';
-		doSearch();
+		goto(`/browse?mode=search&set=${encodeURIComponent(code)}`, { replaceState: true });
 	}
 	function setMode(m) {
-		mode = m;
 		goto(m === 'search' ? '/browse?mode=search' : '/browse', { replaceState: true });
 	}
 	function backToSets() {
-		curSet = null;
 		pageN = 1;
 		setMode('sets');
 	}
 	function jumpSet(code) {
 		if (!code || code === curSet) return;
-		curSet = code;
 		pageN = 1;
-		doSearch();
+		goto(`/browse?mode=search&set=${encodeURIComponent(code)}`, { replaceState: true });
 	}
 	const curSetName = $derived.by(() => {
 		const c = sets.find((s) => s.code === curSet);
@@ -400,8 +421,7 @@
 	/* prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) */
 	onMount(async () => {
 		await loadLastPrices();
-		if (mode === 'sets') loadSets();
-		else if (query || advSort) doSearch(); // arrivée directe via /browse?mode=search avec une requête
+		if (mode === 'search' && !curSet && (query || advSort)) doSearch(); // arrivée directe via /browse?mode=search avec une requête
 	});
 </script>
 
@@ -412,7 +432,6 @@
 			type="button"
 			class={mode === 'search' && !curSet ? 'active' : ''}
 			onclick={() => {
-				curSet = null;
 				pageN = 1;
 				setMode('search');
 				if (query || advSort) doSearch();
