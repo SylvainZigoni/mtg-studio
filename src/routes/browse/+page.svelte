@@ -638,8 +638,20 @@
 		gap: 12px;
 	}
 	.pct {
-		font-size: 12px;
+		font-size: 11.5px;
 		color: var(--muted);
+		white-space: nowrap;
+	}
+	.pbar {
+		height: 7px;
+		background: var(--panel);
+		border-radius: 5px;
+		overflow: hidden;
+		min-width: 90px;
+	}
+	.pbar div {
+		height: 100%;
+		background: linear-gradient(90deg, var(--accent), var(--ok));
 	}
 	.sarr {
 		font-size: 10px;
