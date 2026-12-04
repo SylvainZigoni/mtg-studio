@@ -219,8 +219,11 @@ function computeMarketCards(q, from, to) {
     if (String(q.reserved) === '1' || String(q.reserved) === 'true') where.push('c.reserved = 1');
     const cols = String(q.colors || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
     if (cols.length) {
-      where.push('(' + cols.map(() => 'c.colors LIKE ?').join(' OR ') + ')');   // c:W or c:U
-      args.push(...cols.map(col => '%,' + col + ',%'));
+      const conds = cols.map(col => col === 'C'
+        ? "(c.colors IS NULL OR c.colors NOT GLOB '*[WUBRG]*')"   // C = incolore (colors vide/NULL, ex. ',,')
+        : 'c.colors LIKE ?');   // c:W or c:U
+      where.push('(' + conds.join(' OR ') + ')');
+      for (const col of cols) if (col !== 'C') args.push('%,' + col + ',%');
     }
     const types = String(q.types || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
     if (types.length) {

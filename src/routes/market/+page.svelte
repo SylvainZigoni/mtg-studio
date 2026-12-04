@@ -16,6 +16,7 @@
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import SparkMini from '#lib/components/SparkMini.svelte';
 	import RarityDot from '#lib/components/RarityDot.svelte';
+	import ColorFilter from '#lib/components/ColorFilter.svelte';
 	import TypeFilter from '#lib/components/TypeFilter.svelte';
 	import CmcFilter from '#lib/components/CmcFilter.svelte';
 	import ArtistInput from '#lib/components/ArtistInput.svelte';
@@ -37,7 +38,6 @@
 	delete mk.type;
 	const saveMk = () => setLocal('mtg_market', mk);
 
-	const COLOR_CSS = { W: '#f4e8a6', U: '#6db3f2', B: '#b5a6f4', R: '#f26a6a', G: '#7ec97e' };
 	const pctColor = (v) => (v == null ? 'var(--muted)' : v >= 0 ? 'var(--ok)' : 'var(--bad)');
 	const fmtPct = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%'); // KPI : déjà en %
 	const fmtRowPct = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%'); // lignes : fraction
@@ -49,13 +49,15 @@
 	const setLabel = (code) => setNameMap[String(code || '').toLowerCase()] || String(code || '').toUpperCase();
 	const setOpts = $derived(sets.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')));
 
-	let res = $state(null); // dernière réponse /api/market/cards
+	// derniers résultats mis en cache local : affichés instantanément à l'atterrissage,
+	// puis rafraîchis en arrière-plan (la 1ʳᵉ requête non cachée côté serveur peut être longue)
+	let res = $state(getLocal('mtg_market_last', null)); // dernière réponse /api/market/cards
 	let resErr = $state('');
 	let loading = $state(false);
 	let loadMsg = $state('');
 	let pollTimer = null;
 
-	let setsData = $state(null); // { j, rows } — vue Éditions
+	let setsData = $state(getLocal('mtg_market_last_sets', null)); // { j, rows } — vue Éditions
 	let setsErr = $state('');
 	let loadingSets = $state(false);
 
@@ -110,8 +112,9 @@
 		}, 600);
 		try {
 			res = await marketCards(cardsParams());
+			setLocal('mtg_market_last', res); // cache local : atterrissage instantané la prochaine fois
 		} catch (e) {
-			res = null;
+			// en cas d'erreur on garde l'ancien résultat s'il existe (affiché avec un avertissement)
 			resErr = (e && e.message) || 'serveur injoignable';
 		} finally {
 			clearInterval(pollTimer);
@@ -120,27 +123,34 @@
 		}
 	}
 
-	/* "Rechercher" : résout un éventuel nom localisé (Foudre -> Lightning Bolt) si
-	   l'autocomplétion anglaise ne trouve rien, comme le vanilla */
+	/* "Rechercher" : recherche immédiate avec la saisie (LIKE local sur prices.db, rapide),
+	   puis correction différée si aucun résultat : nom localisé (Foudre -> Lightning Bolt)
+	   résolu via l'autocomplétion Scryfall — ne bloque pas la recherche (timeout 1,5 s) */
 	async function go() {
-		const raw = mk.name.trim();
-		if (raw && !/[:()"<=-]/.test(raw)) {
-			try {
-				const ja = await sfFetch('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(raw));
-				if (!ja.data || !ja.data.length) {
-					const names = await sfAutocomplete(raw);
-					if (names.length) {
-						const exact = names.find((n) => norm(n) === norm(raw)) || names.find((n) => !n.includes('//')) || names[0];
-						if (norm(exact) !== norm(raw)) mk.name = exact;
-					}
-				}
-			} catch {
-				/* ignore */
-			}
-		}
 		mk.page = 1;
 		saveMk();
 		await loadCards();
+		const raw = mk.name.trim();
+		if (!raw || /[:()"<=-]/.test(raw) || (res && res.total > 0)) return;
+		try {
+			const ja = await Promise.race([
+				sfFetch('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(raw)),
+				new Promise((r) => setTimeout(() => r(null), 1500))
+			]);
+			if (ja && (!ja.data || !ja.data.length)) {
+				const names = await sfAutocomplete(raw);
+				if (names.length) {
+					const exact = names.find((n) => norm(n) === norm(raw)) || names.find((n) => !n.includes('//')) || names[0];
+					if (norm(exact) !== norm(raw)) {
+						mk.name = exact;
+						saveMk();
+						await loadCards();
+					}
+				}
+			}
+		} catch {
+			/* ignore */
+		}
 	}
 
 	function sortBy(k) {
@@ -162,10 +172,6 @@
 		Object.assign(mk, { name: '', artist: '', colors: [], types: [], cmc: '', set: '', reserved: false, coll: false, foil: '', page: 1 });
 		saveMk();
 		loadCards();
-	}
-
-	function toggleColor(c) {
-		mk.colors = mk.colors.includes(c) ? mk.colors.filter((x) => x !== c) : [...mk.colors, c];
 	}
 
 	function onNameInput() {
@@ -199,13 +205,9 @@
 		if (mk.mode === m) return;
 		mk.mode = m;
 		saveMk();
-		if (m === 'cartes') {
-			res = null;
-			loadCards();
-		} else {
-			setsData = null;
-			loadSets();
-		}
+		// le dernier résultat connu reste affiché pendant le rafraîchissement
+		if (m === 'cartes') loadCards();
+		else loadSets();
 	}
 
 	/* ---------- vue Éditions ---------- */
@@ -234,6 +236,7 @@
 			for (const [code, v] of Object.entries(valMap))
 				rows.push({ code, name: String(code).toUpperCase(), released_at: null, icon: null, card_count: null, n: v.n, was: v.was, now: v.now, flat: v.flat, pct: v.pct, impact: v.impact });
 			setsData = { j, rows };
+			setLocal('mtg_market_last_sets', setsData); // cache local : atterrissage instantané
 		} catch (e) {
 			setsErr = (e && e.message) || 'serveur injoignable';
 		} finally {
@@ -273,7 +276,6 @@
 	function openSet(code) {
 		Object.assign(mk, { mode: 'cartes', name: '', artist: '', colors: [], types: [], cmc: '', set: code, reserved: false, coll: false, foil: '', page: 1 });
 		saveMk();
-		res = null;
 		loadCards();
 	}
 
@@ -284,16 +286,16 @@
 		} catch {
 			D = null;
 		}
-		try {
-			sets = await sfSets();
-		} catch {
-			sets = [];
-		}
 		if (D) {
 			if (mk.from == null) mk.from = D.from;
 			if (mk.to == null) mk.to = D.to;
 		}
 		saveMk();
+		// le catalogue Scryfall (sélecteur d'extension) se charge EN PARALLÈLE :
+		// il ne doit pas retarder le 1er chargement des données marché
+		sfSets()
+			.then((l) => (sets = l))
+			.catch(() => {});
 		if (mk.mode === 'cartes') loadCards();
 		else loadSets();
 	});
@@ -366,11 +368,7 @@
 				{/if}
 			</div>
 			<ArtistInput bind:value={mk.artist} oncommit={go} autotrigger={false} />
-			<span class="colorpick">
-				{#each ['W', 'U', 'B', 'R', 'G'] as c (c)}
-					<button type="button" class={mk.colors.includes(c) ? 'on' : ''} style="color:{COLOR_CSS[c]}" title={c} aria-label={c} onclick={() => toggleColor(c)}>{c}</button>
-				{/each}
-			</span>
+			<ColorFilter colors={mk.colors} onChange={(cs) => (mk.colors = cs)} />
 			<TypeFilter types={mk.types} onChange={(ts) => (mk.types = ts)} />
 			<CmcFilter cmc={mk.cmc} onChange={(v) => (mk.cmc = v)} />
 			<select bind:value={mk.set} title="Restreindre à une extension">
@@ -407,9 +405,9 @@
 
 	<div style="margin-top:10px">
 		{#if mk.mode === 'cartes'}
-			{#if resErr}
-				<p class="hint">⚠ {resErr}</p>
-			{:else if res}
+			{#if res}
+				{#if loading}<p class="hint">Mise à jour en cours…</p>{/if}
+				{#if resErr}<p class="hint">⚠ {resErr} — dernier résultat connu affiché</p>{/if}
 				{@const k = res.kpi || {}}
 				{@const tot = k.tot || {}}
 				{@const coll = k.coll || {}}
@@ -508,16 +506,16 @@
 						{/each}
 					</span>
 				</div>
+			{:else if resErr}
+				<p class="hint">⚠ {resErr}</p>
 			{:else if !loading}
 				<p class="hint">Chargement…</p>
 			{/if}
 		{:else}
 			<!-- vue Éditions -->
-			{#if setsErr}
-				<p class="hint">⚠ {setsErr}</p>
-			{:else if loadingSets}
-				<p class="hint">Calcul des évolutions par édition…</p>
-			{:else if setsData}
+			{#if setsData}
+				{#if loadingSets}<p class="hint">Mise à jour en cours…</p>{/if}
+				{#if setsErr}<p class="hint">⚠ {setsErr} — dernier résultat connu affiché</p>{/if}
 				<p class="hint">
 					{setsRows.length.toLocaleString('fr-FR')} extensions · fenêtre {frDate(setsData.j.from)} → {frDate(setsData.j.to)} · {(setsData.j.n || 0).toLocaleString('fr-FR')} avec prix historisés
 				</p>
@@ -547,17 +545,19 @@
 						{/each}
 					</tbody>
 				</table>
-			{:else}
+			{:else if setsErr}
+				<p class="hint">⚠ {setsErr}</p>
+			{:else if !loadingSets}
 				<p class="hint">Chargement…</p>
 			{/if}
 		{/if}
 	</div>
 </div>
 
-{#if loading}
+{#if (loading && !res && mk.mode === 'cartes') || (loadingSets && !setsData && mk.mode === 'editions')}
 	<div class="mkloading">
 		<div class="spin" style="width:48px;height:48px;border-width:4px"></div>
-		<p class="hint">{loadMsg}</p>
+		<p class="hint">{loadMsg || 'Calcul des évolutions par édition…'}</p>
 	</div>
 {/if}
 
