@@ -201,15 +201,18 @@
 		}
 		try {
 			// une page (175 résultats) par requête ; tri Scryfall délégué = correct sur toutes les pages.
-			// Tri LOCAL (prix/val/type via dbPrice/collection, jamais Scryfall) : si le résultat tient
-			// dans LOCAL_SORT_MAX, on récupère TOUTES les pages pour trier globalement côté client.
+			// Tri LOCAL (prix/val/type via dbPrice/collection, jamais Scryfall) : on récupère toutes les
+			// pages (plafonné à LOCAL_SORT_MAX) pour trier GLOBALEMENT côté client — sinon le tri ne
+			// porterait que sur la page courante et l'ordre casserait entre les pages.
 			const j = await sfSearch(q, pageN, advSortOrder());
 			const total = j.total_cards || 0;
 			let data = j.data || [];
 			let all = false;
-			if (advSort && !advSortOrder() && total <= LOCAL_SORT_MAX) {
+			let truncated = false;
+			if (advSort && !advSortOrder()) {
 				all = true;
-				const pages = Math.ceil(total / 175);
+				const pages = Math.min(Math.ceil(total / 175), Math.ceil(LOCAL_SORT_MAX / 175));
+				truncated = total > LOCAL_SORT_MAX;
 				const rest = await Promise.all(
 					Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
 						sfSearch(q, p, null)
@@ -219,7 +222,7 @@
 				);
 				data = [...data, ...rest.flat()];
 			}
-			last = { data, total, q, all };
+			last = { data, total, q, all, truncated };
 			// resserre la jauge de prix sur les résultats (prix prices.db, jamais Scryfall)
 			const ps = last.data.map((c) => dbPrice(c.id, false)).filter((v) => v != null && v > 0);
 			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
@@ -599,9 +602,9 @@
 				{@const localSort = advSort && !advSortOrder()}
 				{@const qShown = last.q.length > 120 ? last.q.slice(0, 120) + '…' : last.q}
 				<p class="hint">
-					{last.total} résultat{last.total > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
+					{(last.all ? filtered.length : last.total)} résultat{(last.all ? filtered.length : last.total) > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
 					{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
-					· requête : "{qShown}"{localSort ? (last?.all ? ` · tri local global (prix/type/valeur collection) sur ${last.total} résultats` : ' · tri local à cette page (prix/type/valeur collection)') : ''}
+					· requête : "{qShown}"{localSort && last?.all ? ` · tri local global (prix/type/valeur collection) sur ${last.truncated ? `${filtered.length} premiers résultats (plafond ${LOCAL_SORT_MAX})` : `${last.total} résultats`}` : localSort ? ' · tri local à cette page (prix/type/valeur collection)' : ''}
 				</p>
 				<div class="cardgrid">
 					{#each viewCards as c (c.id)}
@@ -632,7 +635,7 @@
 				<div class="row" style="margin-top:12px">
 					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(1)}>«</button>
 					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(pageN - 1)}>← Précédent</button>
-					<span class="hint">Page {pageN} / {totalPages} — {last.total} résultats</span>
+					<span class="hint">Page {pageN} / {totalPages} — {last.all ? filtered.length : last.total} résultats</span>
 					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(pageN + 1)}>Suivant →</button>
 					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(totalPages)}>»</button>
 				</div>
