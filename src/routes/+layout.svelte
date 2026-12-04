@@ -84,7 +84,7 @@
 		if (isMobile) sideopen = false;
 	}
 
-	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]);
+	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
 
 	/** @param {string} route */
 	function isActive(route) {
