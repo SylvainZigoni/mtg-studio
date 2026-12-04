@@ -4,10 +4,10 @@
 	   Portage de js/views/collection.js. */
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { norm, eur, CONDS, COND_LABEL, LANGS, TYPES_LIST } from '#lib/model/util.js';
+	import { norm, eur, CONDS, COND_LABEL, LANGS } from '#lib/model/util.js';
 	import { collPage, collPatch, collRemove, collBulk, collImport, collExport } from '#lib/api/collection.js';
 	import { tags, saveTags } from '#lib/stores/state.js';
-	import { sfAutocomplete, sfArtists, sfPrints, sfSetPrints, sfSets, getPrintCache } from '#lib/scryfall/index.js';
+	import { sfAutocomplete, sfPrints, sfSetPrints, sfSets, getPrintCache } from '#lib/scryfall/index.js';
 	import { loadLastPrices, dbFoil } from '#lib/stores/prices.js';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
 	import CardThumb from '#lib/components/CardThumb.svelte';
@@ -15,6 +15,9 @@
 	import RarityDot from '#lib/components/RarityDot.svelte';
 	import PriceRange from '#lib/components/PriceRange.svelte';
 	import ColorFilter from '#lib/components/ColorFilter.svelte';
+	import TypeFilter from '#lib/components/TypeFilter.svelte';
+	import CmcFilter from '#lib/components/CmcFilter.svelte';
+	import ArtistInput from '#lib/components/ArtistInput.svelte';
 
 	const COLL_SORTS = [
 		['', 'Par défaut (nom A → Z)'],
@@ -43,14 +46,11 @@
 	let loaded = $state(false); // 1er paint APRÈS la 1re réponse API (anti-CLS au boot)
 	let checked = new SvelteSet();
 	let setNames = $state({});
-	let typesOpen = $state(false);
 	let bulkOpen = $state(false);
 
-	// autocomplétion
+	// autocomplétion nom de carte (l'autocomplétion artiste est dans ArtistInput)
 	let fqItems = $state([]);
 	let fqSuggOpen = $state(false);
-	let faItems = $state([]);
-	let faSuggOpen = $state(false);
 
 	const st = $derived(resp && resp.stats);
 	const tagCounts = $derived((st && st.tagCounts) || {});
@@ -148,42 +148,6 @@
 		reload();
 	}
 
-	let faT = null,
-		faS = null;
-	function onFaInput(e) {
-		f.artist = e.currentTarget.value;
-		clearTimeout(faT);
-		clearTimeout(faS);
-		const v = f.artist.trim().toLowerCase();
-		if (v.length >= 2) {
-			faS = setTimeout(async () => {
-				try {
-					const list = await sfArtists();
-					faItems = list.filter((a) => a.toLowerCase().includes(v)).slice(0, 10);
-				} catch {
-					faItems = [];
-				}
-				faSuggOpen = faItems.length > 0;
-			}, 250);
-		} else faSuggOpen = false;
-		faT = setTimeout(reload, 400);
-	}
-	function pickFa(i) {
-		f.artist = faItems[i];
-		faSuggOpen = false;
-		reload();
-	}
-
-	function toggleColor(c) {
-		// C (incolore) est exclusif : sélectionner C n'envoie que C, sélectionner une couleur retire C
-		if (c === 'C') f.colors = f.colors.includes('C') ? [] : ['C'];
-		else f.colors = f.colors.includes(c) ? f.colors.filter((x) => x !== c) : [...f.colors.filter((x) => x !== 'C'), c];
-		reload();
-	}
-	function toggleType(t, on) {
-		f.types = on ? [...f.types, t] : f.types.filter((x) => x !== t);
-		reload();
-	}
 	function resetFilters() {
 		f = { q: '', tags: [], colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, foil: '', signed: false };
 		reload();
@@ -445,35 +409,10 @@
 				</div>
 			{/if}
 		</div>
-		<div class="suggbox" style="min-width:170px">
-			<input type="text" placeholder="Artiste, ex: Rebecca Guay" autocomplete="off" value={f.artist} oninput={onFaInput} onkeydown={(e) => e.key === 'Enter' && reload()} onblur={() => setTimeout(() => (faSuggOpen = false), 150)} style="width:100%" />
-			{#if faSuggOpen}
-				<div class="suggestions">
-					{#each faItems as a, i (a)}
-						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFa(i); }} onkeydown={(e) => e.key === 'Enter' && pickFa(i)}>🎨 {a}</div>
-					{/each}
-				</div>
-			{/if}
-		</div>
-		<ColorFilter colors={f.colors} onToggle={toggleColor} />
-		<div class="multisel" class:open={typesOpen}>
-			<button class="btn ghost" type="button" style="padding:6px 10px" onclick={(e) => { e.stopPropagation(); typesOpen = !typesOpen; }}>
-				Type : {f.types.length || 'tous'} ▾
-			</button>
-			{#if typesOpen}
-				<div class="opts">
-					{#each TYPES_LIST as t (t)}
-						<label><input type="checkbox" checked={f.types.includes(t)} onchange={(e) => toggleType(t, e.currentTarget.checked)} /> {t}</label>
-					{/each}
-				</div>
-			{/if}
-		</div>
-		<select value={f.cmc} onchange={(e) => { f.cmc = e.currentTarget.value; reload(); }}>
-			<option value="">Coût : tous</option>
-			{#each [0, 1, 2, 3, 4, 5, 6, '7+'] as v (v)}
-				<option value={String(v)}>CMC {v}{v === '7+' ? '+' : ''}</option>
-			{/each}
-		</select>
+		<ArtistInput bind:value={f.artist} oncommit={reload} />
+		<ColorFilter colors={f.colors} onChange={(cs) => { f.colors = cs; reload(); }} />
+		<TypeFilter types={f.types} onChange={(ts) => { f.types = ts; reload(); }} />
+		<CmcFilter cmc={f.cmc} onChange={(v) => { f.cmc = v; reload(); }} />
 		<PriceRange bind:f bind:this={prRef} oncommit={() => { pageN = 1; fetchPage(); }} />
 		<select value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
 			<option value="">Extension : toutes</option>

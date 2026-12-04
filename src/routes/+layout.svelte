@@ -35,6 +35,7 @@
 				{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' }
 			]
 		},
+		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
 		{ route: '/browse', label: 'Extensions', icon: '📦' },
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
@@ -83,9 +84,15 @@
 		if (isMobile) sideopen = false;
 	}
 
+	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
+
 	/** @param {string} route */
 	function isActive(route) {
-		return page.url.pathname === route || page.url.pathname.startsWith(route + '/');
+		if (route.includes('?')) return page.url.pathname + page.url.search === route; // entrée avec query (ex. /browse?mode=search)
+		if (!(page.url.pathname === route || page.url.pathname.startsWith(route + '/'))) return false;
+		// entrée sans query : inactive si une entrée plus spécifique (même path + query) matche
+		// -> évite que /browse et /browse?mode=search soient surlignés en même temps
+		return !ALL_ROUTES.some((r) => r.includes('?') && r.split('?')[0] === route && page.url.pathname + page.url.search === r);
 	}
 </script>
 
