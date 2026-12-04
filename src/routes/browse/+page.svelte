@@ -78,6 +78,10 @@
 	let qSuggOpen = $state(false);
 	let qt = null;
 
+	/* tri local (prix/val/type) : plafond de résultats pour lequel on récupère toutes les
+	   pages Scryfall et on trie globalement côté client (sinon l'ordre casserait entre pages) */
+	const LOCAL_SORT_MAX = 3500;
+
 	const ADV_SORTS = [
 		['', 'Par défaut (Scryfall)'],
 		['name-asc', 'Nom A → Z'],
@@ -196,9 +200,26 @@
 			else q = q === '*' ? `(${ot.terms.join(' or ')})` : `(${q}) (${ot.terms.join(' or ')})`;
 		}
 		try {
-			// une seule page (175 résultats) par requête ; tri Scryfall délégué = correct sur toutes les pages
+			// une page (175 résultats) par requête ; tri Scryfall délégué = correct sur toutes les pages.
+			// Tri LOCAL (prix/val/type via dbPrice/collection, jamais Scryfall) : si le résultat tient
+			// dans LOCAL_SORT_MAX, on récupère TOUTES les pages pour trier globalement côté client.
 			const j = await sfSearch(q, pageN, advSortOrder());
-			last = { data: j.data || [], total: j.total_cards || 0, q };
+			const total = j.total_cards || 0;
+			let data = j.data || [];
+			let all = false;
+			if (advSort && !advSortOrder() && total <= LOCAL_SORT_MAX) {
+				all = true;
+				const pages = Math.ceil(total / 175);
+				const rest = await Promise.all(
+					Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
+						sfSearch(q, p, null)
+							.then((r) => r.data || [])
+							.catch(() => [])
+					)
+				);
+				data = [...data, ...rest.flat()];
+			}
+			last = { data, total, q, all };
 			// resserre la jauge de prix sur les résultats (prix prices.db, jamais Scryfall)
 			const ps = last.data.map((c) => dbPrice(c.id, false)).filter((v) => v != null && v > 0);
 			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
@@ -211,7 +232,8 @@
 	}
 
 	/* page courante : filtre « collection » local + filtre prix local + tri local si mode non Scryfall */
-	const viewCards = $derived.by(() => {
+	/* filtres locaux + tri local sur toutes les données récupérées */
+	const filtered = $derived.by(() => {
 		if (!last) return [];
 		let cards = last.data.slice();
 		if (advF.owned && ownedLocal) cards = cards.filter((c) => (ownMap.get(norm(c.name) + '|' + (c.set || '')) || 0) > 0);
@@ -220,7 +242,15 @@
 		if (advSort && !advSortOrder()) cards = sortCards(cards, advSort);
 		return cards;
 	});
-	const totalPages = $derived(last ? Math.max(1, Math.ceil(last.total / 175)) : 1);
+	/* si tri local global (last.all) : la page courante est un simple slice, pas de re-requête */
+	const viewCards = $derived(last?.all ? filtered.slice((pageN - 1) * 175, pageN * 175) : filtered);
+	const totalPages = $derived(!last ? 1 : last.all ? Math.max(1, Math.ceil(filtered.length / 175)) : Math.max(1, Math.ceil(last.total / 175)));
+
+	function gotoPage(p) {
+		pageN = p;
+		if (last?.all) return;
+		doSearch();
+	}
 	const cardLangs = $derived.by(() => {
 		const m = {};
 		for (const c of viewCards) {
@@ -571,7 +601,7 @@
 				<p class="hint">
 					{last.total} résultat{last.total > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
 					{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
-					· requête : "{qShown}"{localSort ? ' · tri local à cette page (type/valeur collection)' : ''}
+					· requête : "{qShown}"{localSort ? (last?.all ? ` · tri local global (prix/type/valeur collection) sur ${last.total} résultats` : ' · tri local à cette page (prix/type/valeur collection)') : ''}
 				</p>
 				<div class="cardgrid">
 					{#each viewCards as c (c.id)}
@@ -600,11 +630,11 @@
 					{/each}
 				</div>
 				<div class="row" style="margin-top:12px">
-					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => { pageN = 1; doSearch(); }}>«</button>
-					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => { pageN--; doSearch(); }}>← Précédent</button>
+					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(1)}>«</button>
+					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(pageN - 1)}>← Précédent</button>
 					<span class="hint">Page {pageN} / {totalPages} — {last.total} résultats</span>
-					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => { pageN++; doSearch(); }}>Suivant →</button>
-					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => { pageN = totalPages; doSearch(); }}>»</button>
+					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(pageN + 1)}>Suivant →</button>
+					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(totalPages)}>»</button>
 				</div>
 			{/if}
 		</div>
