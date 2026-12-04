@@ -1297,6 +1297,11 @@ td.c-deck {
     border-radius: 50%;
     animation: sp 1s linear infinite;
 }
+@keyframes sp {
+    to {
+        transform: rotate(360deg);
+    }
+}
 .statgrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));

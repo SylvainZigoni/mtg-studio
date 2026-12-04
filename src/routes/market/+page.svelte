@@ -406,7 +406,7 @@
 	<div style="margin-top:10px">
 		{#if mk.mode === 'cartes'}
 			{#if res}
-				{#if loading}<p class="hint">Mise à jour en cours…</p>{/if}
+				{#if loading}<p class="hint"><span class="spin spin-sm"></span>Mise à jour en cours…</p>{/if}
 				{#if resErr}<p class="hint">⚠ {resErr} — dernier résultat connu affiché</p>{/if}
 				{@const k = res.kpi || {}}
 				{@const tot = k.tot || {}}
@@ -514,7 +514,7 @@
 		{:else}
 			<!-- vue Éditions -->
 			{#if setsData}
-				{#if loadingSets}<p class="hint">Mise à jour en cours…</p>{/if}
+				{#if loadingSets}<p class="hint"><span class="spin spin-sm"></span>Mise à jour en cours…</p>{/if}
 				{#if setsErr}<p class="hint">⚠ {setsErr} — dernier résultat connu affiché</p>{/if}
 				<p class="hint">
 					{setsRows.length.toLocaleString('fr-FR')} extensions · fenêtre {frDate(setsData.j.from)} → {frDate(setsData.j.to)} · {(setsData.j.n || 0).toLocaleString('fr-FR')} avec prix historisés
@@ -583,6 +583,18 @@
 	th.sortable {
 		cursor: pointer;
 		user-select: none;
+	}
+	/* petit spinner en ligne pendant un rafraîchissement (résultat déjà affiché) */
+	.spin-sm {
+		display: inline-block;
+		width: 16px;
+		height: 16px;
+		border: 2px solid var(--border);
+		border-top-color: var(--accent);
+		border-radius: 50%;
+		margin-right: 7px;
+		vertical-align: -3px;
+		animation: sp 1s linear infinite;
 	}
 	/* spinner centré pendant la requête */
 	.mkloading {
