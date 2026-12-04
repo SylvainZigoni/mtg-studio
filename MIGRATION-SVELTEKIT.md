@@ -71,7 +71,7 @@ Sous-étapes de la branche 9 (décision 2026-12 : `dev-svelte-misc-views` décou
 |---|---|---|---|
 | 9.1 | `dev-svelte-matches` | matches (saisie + historique : formulaire manches/mulligans, édition/suppression, autocomplétion decks perso & historique, `mtg_last_fmt` en localStorage) | livrée |
 | 9.2 | `dev-svelte-stats` | stats (onglets Global / Par format / Par archétype / Contre mes amis + matrice des matchups en 5e onglet ; KPI, donut winrate, barres par mois, impact mulligans/toss via `#lib/model/charts.js`) | livrée |
-| 9.3 | `dev-svelte-browse` | browse (navigateur de cartes) | à faire |
+| 9.3 | `dev-svelte-browse` | browse (onglets Par extension / Recherche avancée + détail d'extension : tableau sets triable complétion/valorisation via `/api/setvalues`, requête Scryfall + filtres avancés + jauge prix `PriceRange`, pager 175, tuiles `CardThumb` -> `showCardInfo`, autocomplétions nom/artiste, alias noms localisés) | livrée |
 | 9.4 | `dev-svelte-market` | market (Marché MKM) | à faire |
 | 9.5 | `dev-svelte-settings` | settings (réglages) | à faire |
 | — | — | `statscoll` (stats collection) | **placeholder conservé**, hors scope de l'étape 9 pour l'instant |

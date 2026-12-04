@@ -1,5 +1,694 @@
 <script>
-	import ViewPlaceholder from '#lib/components/ViewPlaceholder.svelte';
+	/* Vue Cartes & Extensions (browse) — portage de js/views/browse.js, branche 9.3.
+	   Deux modes en onglets (la sidebar Svelte n'a qu'une entrée /browse) : « Par extension »
+	   (tableau complétion/valorisation) et « Recherche avancée » (requête Scryfall + filtres),
+	   plus le détail d'une extension (set:<code> fixé). Prix = prices.db uniquement (dbPrice) ;
+	   repli Scryfall pour la valeur d'un set UNIQUEMENT si /api/setvalues échoue (prices.db absent).
+	   Clic carte -> popup fiche via showCardInfo(name, {set, cn}). */
+	import { onMount } from 'svelte';
+	import { sfFetch, sfAutocomplete, sfSearch, sfSets, sfArtists } from '#lib/scryfall/index.js';
+	import { collStats, collQtyPairs, collOwnedTerms } from '#lib/api/collection.js';
+	import { setValues } from '#lib/api/market.js';
+	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
+	import { getLocal, setLocal } from '#lib/stores/state.js';
+	import { showCardInfo } from '#lib/stores/cardinfo.js';
+	import { norm, eur, frDate, TYPES_LIST } from '#lib/model/util.js';
+	import PriceRange from '#lib/components/PriceRange.svelte';
+	import CardThumb from '#lib/components/CardThumb.svelte';
+
+	let mode = $state('sets'); // 'sets' | 'search'
+	let curSet = $state(null); // code de l'extension en détail
+	let pageN = $state(1);
+	let query = $state('');
+	let advF = $state({ colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, owned: false });
+	let advSort = $state('');
+	let last = $state(null); // { data, total, q }
+	let ownMap = $state(new Map()); // norm(name)|set -> qty possédée (page courante)
+	let ownedLocal = $state(false); // repli filtre « collection » local si > 200 termes
+	let searching = $state(false);
+	let searchMsg = $state('');
+
+	/* onglet extensions */
+	let sets = $state([]);
+	let owned = $state({}); // CODE -> {distinct, qty, value} (via /api/collection/stats)
+	let setFilter = $state('');
+	let setSortKey = $state('date');
+	let setSortDir = $state(-1);
+	let setValsAll = $state(null);
+	let loadingSets = $state(true);
+	let calcAllState = $state(''); // '', 'loading', 'done'
+
+	let prRef = $state(null); // PriceRange (setPriceBounds)
+
+	/* autocomplétions */
+	let qSugg = $state([]);
+	let qSuggOpen = $state(false);
+	let aSugg = $state([]);
+	let aSuggOpen = $state(false);
+	let typesOpen = $state(false);
+	let qt = null;
+	let at = null;
+
+	const ADV_SORTS = [
+		['', 'Par défaut (Scryfall)'],
+		['name-asc', 'Nom A → Z'],
+		['name-desc', 'Nom Z → A'],
+		['date-asc', "Date d'impression ↑"],
+		['date-desc', "Date d'impression ↓"],
+		['set-asc', "Nom d'édition A → Z"],
+		['set-desc', "Nom d'édition Z → A"],
+		['price-asc', 'Prix croissant'],
+		['price-desc', 'Prix décroissant'],
+		['val-asc', 'Valeur dans la collection ↑'],
+		['val-desc', 'Valeur dans la collection ↓'],
+		['type', 'Type de carte'],
+		['cmc-asc', 'Coût de mana ↑'],
+		['cmc-desc', 'Coût de mana ↓']
+	];
+	const CCOL = { W: 'var(--cW)', U: 'var(--cU)', B: 'var(--cB)', R: 'var(--cR)', G: 'var(--cG)' };
+
+	/* ---------- recherche avancée ---------- */
+
+	function buildAdvQuery(nameQ) {
+		const q = [];
+		if (nameQ) q.push(`!"${nameQ}"`);
+		else if (query.trim()) q.push(`(${query.trim()})`);
+		if (advF.artist.trim()) q.push(`a:"${advF.artist.trim().replace(/"/g, '')}"`);
+		if (advF.colors.length) q.push(`(c:${advF.colors.join(' or c:')})`);
+		if (advF.types.length) q.push(`(t:${advF.types.join(' or t:')})`);
+		if (advF.cmc !== '') q.push(advF.cmc === '7+' ? 'mv>=7' : `mv=${advF.cmc}`);
+		if (curSet) q.push(`set:${curSet}`); // détail d'extension : l'extension courante est fixée
+		else if (advF.set) q.push(`set:${advF.set}`);
+		if (advF.reserved) q.push('is:reserved');
+		// filtre prix pmin/pmax : appliqué LOCALEMENT via dbPrice() (prices.db), jamais envoyé à Scryfall
+		return q.length ? q.join(' ') : '';
+	}
+
+	/* tri délégué à Scryfall (correct entre les pages) quand le mode le permet ;
+	   price/type/val -> tri local via dbPrice / collection (jamais Scryfall pour le prix) */
+	function advSortOrder() {
+		if (!advSort) return null;
+		const dir = advSort.endsWith('-desc') ? 'desc' : 'asc';
+		const base = advSort.replace(/-(asc|desc)$/, '');
+		const map = { name: 'name', date: 'released', set: 'set', cmc: 'cmc' };
+		return map[base] ? { order: map[base], dir } : null;
+	}
+
+	const advCardPrice = (c) => dbPrice(c && c.id, false);
+	const advCardVal = (c) => {
+		const p = advCardPrice(c);
+		if (p == null) return null;
+		return p * (ownMap.get(norm(c.name) + '|' + (c.set || '')) || 0);
+	};
+
+	function sortCards(cards, m) {
+		if (!m) return cards;
+		const dir = m.endsWith('-desc') ? -1 : 1;
+		const base = m.replace(/-(asc|desc)$/, '');
+		const keyFns = {
+			name: (c) => (c.name || '').toLowerCase(),
+			date: (c) => c.released_at || null,
+			set: (c) => (c.set_name || '').toLowerCase(),
+			price: advCardPrice,
+			val: advCardVal,
+			type: (c) => (c.type_line || '').toLowerCase(),
+			cmc: (c) => c.cmc ?? null
+		};
+		const kf = keyFns[base] || keyFns.name;
+		return cards.slice().sort((a, b) => {
+			const ka = kf(a);
+			const kb = kf(b);
+			if (ka == null && kb == null) return 0;
+			if (ka == null) return 1; // valeurs inconnues toujours en dernier
+			if (kb == null) return -1;
+			const r = typeof ka === 'number' ? ka - kb : String(ka).localeCompare(String(kb));
+			if (r !== 0) return r * dir;
+			return String(a.name).localeCompare(String(b.name));
+		});
+	}
+
+	async function doSearch() {
+		searching = true;
+		searchMsg = '';
+		last = null;
+		let q = buildAdvQuery();
+		// requête libre sans opérateur : si l'autocomplétion anglaise ne trouve rien, on résout
+		// un éventuel nom localisé (Foudre -> Lightning Bolt) et on recherche toutes ses impressions
+		const raw = query.trim();
+		if (raw && !/[:()"<>=\-]/.test(raw)) {
+			try {
+				const ja = await sfFetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(raw)}`);
+				if (!(ja.data && ja.data.length)) {
+					let names = [];
+					const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent('!"' + raw + '"')}&unique=prints&include_extras=true`);
+					if (j.data && j.data.length) names = [...new Set(j.data.map((c) => c.name))];
+					if (!names.length) names = await sfAutocomplete(raw);
+					if (names.length) {
+						const exact = names.find((n) => norm(n) === norm(raw)) || names.find((n) => !n.includes('//')) || names[0];
+						const alias = getLocal('mtg_name_alias', {});
+						alias[norm(raw)] = exact;
+						setLocal('mtg_name_alias', alias);
+						q = buildAdvQuery(exact);
+					}
+				}
+			} catch {
+				/* ignore */
+			}
+		}
+		if (!q) q = '*';
+		ownedLocal = false;
+		if (advF.owned) {
+			// un terme par (carte, édition) possédée : !"nom" set:code — servis par /api/collection/ownedterms
+			const ot = await collOwnedTerms(200);
+			if (!ot.total) {
+				searching = false;
+				searchMsg = 'Votre collection est vide : aucun résultat possible avec « Dans ma collection ».';
+				return;
+			}
+			if (ot.total > ot.terms.length) ownedLocal = true; // repli : filtre local par page (URL trop longue)
+			else q = q === '*' ? `(${ot.terms.join(' or ')})` : `(${q}) (${ot.terms.join(' or ')})`;
+		}
+		try {
+			// une seule page (175 résultats) par requête ; tri Scryfall délégué = correct sur toutes les pages
+			const j = await sfSearch(q, pageN, advSortOrder());
+			last = { data: j.data || [], total: j.total_cards || 0, q };
+			// resserre la jauge de prix sur les résultats (prix prices.db, jamais Scryfall)
+			const ps = last.data.map((c) => dbPrice(c.id, false)).filter((v) => v != null && v > 0);
+			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
+			const qs = await collQtyPairs(last.data.map((c) => ({ name: c.name, set: c.set })));
+			ownMap = new Map(last.data.map((c, i) => [norm(c.name) + '|' + (c.set || ''), qs[i] || 0]));
+		} catch {
+			searchMsg = `Aucun résultat ou erreur (vérifiez la requête : "${q}")`;
+		}
+		searching = false;
+	}
+
+	/* page courante : filtre « collection » local + filtre prix local + tri local si mode non Scryfall */
+	const viewCards = $derived.by(() => {
+		if (!last) return [];
+		let cards = last.data.slice();
+		if (advF.owned && ownedLocal) cards = cards.filter((c) => (ownMap.get(norm(c.name) + '|' + (c.set || '')) || 0) > 0);
+		if (advF.pmin !== '') cards = cards.filter((c) => (dbPrice(c.id, false) ?? Infinity) >= +advF.pmin);
+		if (advF.pmax !== '') cards = cards.filter((c) => (dbPrice(c.id, false) ?? 0) <= +advF.pmax);
+		if (advSort && !advSortOrder()) cards = sortCards(cards, advSort);
+		return cards;
+	});
+	const totalPages = $derived(last ? Math.max(1, Math.ceil(last.total / 175)) : 1);
+	const cardLangs = $derived.by(() => {
+		const m = {};
+		for (const c of viewCards) {
+			const k2 = c.set + '|' + norm(c.name);
+			(m[k2] = m[k2] || new Set()).add(c.lang);
+		}
+		return m;
+	});
+
+	function goSearch() {
+		pageN = 1;
+		doSearch();
+	}
+	function onQInput() {
+		clearTimeout(qt);
+		const q = query.trim();
+		if (q.length < 2) {
+			qSuggOpen = false;
+			return;
+		}
+		qt = setTimeout(async () => {
+			try {
+				qSugg = await sfAutocomplete(q);
+			} catch {
+				qSugg = [];
+			}
+			qSuggOpen = qSugg.length > 0;
+		}, 280);
+	}
+	function pickQSugg(n) {
+		query = n;
+		qSuggOpen = false;
+		goSearch();
+	}
+	function onArtistInput() {
+		clearTimeout(at);
+		const q = advF.artist.trim().toLowerCase();
+		if (q.length < 2) {
+			aSuggOpen = false;
+			return;
+		}
+		at = setTimeout(async () => {
+			const list = await sfArtists();
+			aSugg = list.filter((a) => a.toLowerCase().includes(q)).slice(0, 10);
+			aSuggOpen = aSugg.length > 0;
+		}, 250);
+	}
+	function pickASugg(a) {
+		advF.artist = a;
+		aSuggOpen = false;
+		goSearch();
+	}
+	function toggleColor(c) {
+		advF.colors = advF.colors.includes(c) ? advF.colors.filter((x) => x !== c) : [...advF.colors, c];
+	}
+	function toggleType(t) {
+		advF.types = advF.types.includes(t) ? advF.types.filter((x) => x !== t) : [...advF.types, t];
+	}
+	function resetFilters() {
+		advF = { colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, owned: false };
+		pageN = 1;
+	}
+
+	/* ---------- onglet extensions ---------- */
+
+	function getSetValCache() {
+		return getLocal('mtg_setval', {});
+	}
+	async function fetchAllSetValues() {
+		if (setValsAll) return setValsAll;
+		const j = await setValues();
+		setValsAll = j.values || {};
+		const cache = getSetValCache();
+		const now = Date.now();
+		for (const [code, v] of Object.entries(setValsAll)) cache[code] = { v, date: now };
+		setLocal('mtg_setval', cache);
+		return setValsAll;
+	}
+	/* valorisation d'une extension via Scryfall — REPLI UNIQUEMENT si prices.db absent (/api/setvalues en erreur) */
+	async function computeSetValue(code) {
+		const cache = getSetValCache();
+		const c = cache[code];
+		if (c && Date.now() - c.date < 30 * 24 * 3600 * 1000) return c.v;
+		let total = 0;
+		let page = 1;
+		let more = true;
+		while (more) {
+			const j = await sfSearch(`set:${code}`, page);
+			(j.data || []).forEach((x) => {
+				const p = parseFloat(x.prices?.eur || x.prices?.eur_foil || '0') || 0;
+				total += p;
+			});
+			more = j.has_more && page < 30; // garde-fou
+			page++;
+		}
+		cache[code] = { v: total, date: Date.now() };
+		setLocal('mtg_setval', cache);
+		return total;
+	}
+
+	async function loadSets() {
+		loadingSets = true;
+		try {
+			sets = (await sfSets()).filter((s) => !s.digital).sort((a, b) => (b.released_at || '').localeCompare(a.released_at || ''));
+			const st = await collStats();
+			owned = {};
+			for (const [code, ps] of Object.entries(st.perSet)) owned[code] = { distinct: ps.distinct, qty: ps.qty, value: ps.value };
+			// à l'arrivée sur l'onglet : calcule toutes les valeurs en arrière-plan (1 requête /api/setvalues)
+			calcAllState = 'loading';
+			try {
+				await fetchAllSetValues();
+			} catch {
+				/* repli Scryfall au clic, extension par extension */
+			}
+			calcAllState = 'done';
+		} catch {
+			sets = [];
+		}
+		loadingSets = false;
+	}
+
+	const setRows = $derived.by(() => {
+		const f = norm(setFilter);
+		const cache = getSetValCache();
+		const rows = sets
+			.filter((s) => !f || norm(s.name).includes(f) || s.code.includes(f))
+			.map((s) => {
+				const o = owned[String(s.code).toUpperCase()];
+				const distinct = o ? o.distinct : 0;
+				const pct = s.card_count ? Math.min(100, (distinct / s.card_count) * 100) : 0;
+				return { s, o, distinct, pct, vc: cache[s.code] };
+			});
+		const keyVal = (r) => {
+			switch (setSortKey) {
+				case 'name':
+					return (r.s.name || '').toLowerCase();
+				case 'date':
+					return r.s.released_at || '';
+				case 'owned':
+					return r.distinct;
+				case 'pct':
+					return r.pct;
+				case 'value':
+					return r.o ? r.o.value : null;
+				case 'total':
+					return r.vc ? r.vc.v : null;
+			}
+			return null;
+		};
+		rows.sort((a, b) => {
+			const va = keyVal(a);
+			const vb = keyVal(b);
+			if (va == null && vb == null) return 0;
+			if (va == null) return 1; // valeurs inconnues (set non calculé) toujours en dernier
+			if (vb == null) return -1;
+			const c = typeof va === 'string' ? va.localeCompare(vb, 'fr') : va - vb;
+			return c * setSortDir;
+		});
+		return rows;
+	});
+	const setCols = $derived([
+		['name', 'Extension', 0],
+		['date', 'Date', 100],
+		['owned', 'Possédées', 110],
+		['pct', 'Complétion', 130],
+		['value', 'Valeur possédée', 120],
+		['total', 'Valeur totale du set', 190]
+	]);
+	function sortBy(key) {
+		if (setSortKey === key) setSortDir *= -1;
+		else {
+			setSortKey = key;
+			setSortDir = 1;
+		}
+	}
+	async function calcOne(code) {
+		try {
+			await fetchAllSetValues();
+		} catch {
+			await computeSetValue(code); // repli Scryfall si prices.db absent
+		}
+	}
+	async function calcAll() {
+		calcAllState = 'loading';
+		try {
+			await fetchAllSetValues();
+		} catch {
+			// repli lent set par set via Scryfall (~9 req/s) — confirmé par l'utilisateur en vanilla
+			for (const s of sets) {
+				try {
+					await computeSetValue(s.code);
+				} catch {
+					/* on continue */
+				}
+			}
+		}
+		calcAllState = 'done';
+	}
+	function openSet(code) {
+		curSet = code;
+		pageN = 1;
+		mode = 'search';
+		doSearch();
+	}
+	function backToSets() {
+		curSet = null;
+		mode = 'sets';
+		pageN = 1;
+	}
+	function jumpSet(code) {
+		if (!code || code === curSet) return;
+		curSet = code;
+		pageN = 1;
+		doSearch();
+	}
+	const curSetName = $derived.by(() => {
+		const c = sets.find((s) => s.code === curSet);
+		return c ? c.name : (curSet || '').toUpperCase();
+	});
+	const setJumpList = $derived(sets.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')));
+	const setFilterOpts = $derived(setJumpList);
+
+	/* prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) */
+	onMount(async () => {
+		await loadLastPrices();
+		if (mode === 'sets') loadSets();
+	});
 </script>
 
-<ViewPlaceholder title="Extensions" />
+<div class="panel">
+	<div class="tabs" style="margin-bottom:12px">
+		<button type="button" class={mode === 'sets' && !curSet ? 'active' : ''} onclick={backToSets}>Par extension</button>
+		<button
+			type="button"
+			class={mode === 'search' && !curSet ? 'active' : ''}
+			onclick={() => {
+				curSet = null;
+				mode = 'search';
+				pageN = 1;
+				if (query || advSort) doSearch();
+			}}>Recherche avancée</button
+		>
+	</div>
+
+	{#if mode === 'sets' && !curSet}
+		<p class="hint" style="margin-bottom:10px">
+			Suivi de complétion et de valorisation de vos extensions. Cliquez sur une extension pour parcourir ses cartes.
+			<input type="text" placeholder="🔍 Filtrer les extensions…" style="margin-left:10px;min-width:220px;padding:6px 10px" bind:value={setFilter} />
+			<button
+				type="button"
+				class="btn ghost"
+				style="margin-left:8px;padding:5px 10px"
+				title="Calcule la valeur totale de chaque extension (cache 30 jours ; les extensions inconnues paginent l'API Scryfall)"
+				disabled={calcAllState === 'loading'}
+				onclick={calcAll}>{calcAllState === 'loading' ? '💰 chargement…' : '💰 Tout calculer'}</button
+			>
+		</p>
+		{#if loadingSets}
+			<p class="hint">Chargement des extensions…</p>
+		{:else}
+			<table>
+				<thead>
+					<tr>
+						<th style="width:60px"></th>
+						{#each setCols as [key, label, w] (key)}
+							<th style={w ? `width:${w}px` : ''} class="sortable" onclick={() => sortBy(key)}
+								>{label}<span class="sarr">{setSortKey === key ? (setSortDir === 1 ? '▲' : '▼') : ''}</span></th
+							>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each setRows as r (r.s.code)}
+						<tr style="cursor:pointer" onclick={() => openSet(r.s.code)}>
+							<td>{#if r.s.icon}<img class="seticon" src={r.s.icon} style="width:24px;height:24px" alt="" />{:else}◈{/if}</td>
+							<td><b>{r.s.name}</b> <span class="pill">{r.s.code.toUpperCase()}</span></td>
+							<td class="hint">{frDate(r.s.released_at)}</td>
+							<td class="hint">{r.o ? `${r.distinct} / ${r.s.card_count}` : `0 / ${r.s.card_count}`}</td>
+							<td
+								>{#if r.o}<div class="pbar"><div style="width:{r.pct}%"></div></div><span class="pct">{r.pct.toFixed(1)}%</span>{:else}<span class="pct">—</span>{/if}</td
+							>
+							<td class="hint">{r.o && r.o.value > 0 ? eur(r.o.value) : '—'}</td>
+							<td class="hint">
+								{#if r.vc}
+									{eur(r.vc.v)} <span class="pill">({new Date(r.vc.date).toLocaleDateString('fr-FR')})</span>
+								{:else}
+									<button
+										type="button"
+										class="btn ghost"
+										style="padding:3px 8px;font-size:12px"
+										onclick={(e) => {
+											e.stopPropagation();
+											calcOne(r.s.code);
+										}}>calculer</button
+									>
+								{/if}
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="7"><p class="hint">Aucune extension ne correspond.</p></td></tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	{:else}
+		<!-- recherche avancée / détail d'une extension -->
+		{#if curSet}
+			<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+				<button type="button" class="btn ghost" onclick={backToSets}>← Toutes les extensions</button>
+				<select style="min-width:280px" title="Changer d'extension" value={curSet} onchange={(e) => jumpSet(e.currentTarget.value)}>
+					{#each setJumpList as s (s.code)}
+						<option value={s.code}>{s.name} ({s.code.toUpperCase()})</option>
+					{/each}
+				</select>
+				<h3 style="margin:0">{curSetName}</h3>
+			</div>
+		{/if}
+		<div class="filterbar">
+			<div class="suggbox" style="flex:1;min-width:260px">
+				<input
+					type="text"
+					placeholder='Requête Scryfall libre (o:"draw a card" t:instant…) ou nom de carte en français/anglais (Foudre, Lightning Bolt…)'
+					autocomplete="off"
+					style="width:100%"
+					bind:value={query}
+					oninput={onQInput}
+					onkeydown={(e) => e.key === 'Enter' && goSearch()}
+					onblur={() => setTimeout(() => (qSuggOpen = false), 150)}
+				/>
+				{#if qSuggOpen}
+					<div class="suggestions" style="display:block">
+						{#each qSugg.slice(0, 8) as n, i (i)}
+							<div role="button" tabindex="0" onmousedown={(e) => { e.preventDefault(); pickQSugg(n); }} onkeydown={(e) => e.key === 'Enter' && pickQSugg(n)}>🃏 {n}</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+			<div class="suggbox" style="min-width:170px">
+				<input
+					type="text"
+					placeholder="Artiste, ex: Rebecca Guay"
+					autocomplete="off"
+					style="width:100%"
+					bind:value={advF.artist}
+					oninput={onArtistInput}
+					onkeydown={(e) => e.key === 'Enter' && goSearch()}
+					onblur={() => setTimeout(() => (aSuggOpen = false), 150)}
+				/>
+				{#if aSuggOpen}
+					<div class="suggestions" style="display:block">
+						{#each aSugg as a, i (i)}
+							<div role="button" tabindex="0" onmousedown={(e) => { e.preventDefault(); pickASugg(a); }} onkeydown={(e) => e.key === 'Enter' && pickASugg(a)}>🎨 {a}</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+			<span class="colorpick">
+				{#each ['W', 'U', 'B', 'R', 'G'] as c (c)}
+					<span
+						role="button"
+						tabindex="0"
+						class={advF.colors.includes(c) ? 'on' : ''}
+						style="color:{CCOL[c]}"
+						onclick={() => toggleColor(c)}
+						onkeydown={(e) => e.key === 'Enter' && toggleColor(c)}>{c}</span
+					>
+				{/each}
+			</span>
+			<div class="multisel" class:open={typesOpen}>
+				<button type="button" class="btn ghost" style="padding:6px 10px" onclick={(e) => { e.stopPropagation(); typesOpen = !typesOpen; }}>
+					Type : {advF.types.length || 'tous'} ▾
+				</button>
+				<div class="opts">
+					{#each TYPES_LIST as t (t)}
+						<label><input type="checkbox" checked={advF.types.includes(t)} onchange={() => toggleType(t)} /> {t}</label>
+					{/each}
+				</div>
+			</div>
+			<select bind:value={advF.cmc} title="Coût converti en mana">
+				<option value="">Coût : tous</option>
+				{#each [0, 1, 2, 3, 4, 5, 6, '7+'] as v (v)}
+					<option value={String(v)}>CMC {v}{v === '7+' ? '+' : ''}</option>
+				{/each}
+			</select>
+			<PriceRange bind:f={advF} bind:this={prRef} oncommit={goSearch} />
+			{#if !curSet}
+				<select bind:value={advF.set} title="Restreindre à une extension">
+					<option value="">Extension : toutes</option>
+					{#each setFilterOpts as s (s.code)}
+						<option value={s.code}>{s.name}</option>
+					{/each}
+				</select>
+			{/if}
+			<select bind:value={advSort} title="Trier les résultats" onchange={goSearch}>
+				{#each ADV_SORTS as [v, l] (v)}
+					<option value={v}>Tri : {l}</option>
+				{/each}
+			</select>
+			<label class="row" style="gap:6px" title="Ne rechercher que les cartes de la Reserved List (is:reserved)">
+				<input type="checkbox" bind:checked={advF.reserved} /> Reserved List
+			</label>
+			<label class="row" style="gap:6px" title="Intègre les cartes de ma collection à la requête Scryfall : filtrage global sur toutes les pages, tris conservés">
+				<input type="checkbox" bind:checked={advF.owned} onchange={goSearch} /> Dans ma collection
+			</label>
+			<button type="button" class="btn" onclick={goSearch}>Rechercher</button>
+			<button type="button" class="btn ghost" onclick={resetFilters}>Réinitialiser</button>
+		</div>
+
+		<div style="margin-top:12px">
+			{#if searching}
+				<p class="hint">Recherche…</p>
+			{:else if searchMsg}
+				<p class="hint">{searchMsg}</p>
+			{:else if last}
+				{@const localSort = advSort && !advSortOrder()}
+				{@const qShown = last.q.length > 120 ? last.q.slice(0, 120) + '…' : last.q}
+				<p class="hint">
+					{last.total} résultat{last.total > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
+					{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
+					· requête : "{qShown}"{localSort ? ' · tri local à cette page (type/valeur collection)' : ''}
+				</p>
+				<div class="cardgrid">
+					{#each viewCards as c (c.id)}
+						{@const k = norm(c.name)}
+						{@const q = ownMap.get(k + '|' + (c.set || '')) || 0}
+						{@const price = dbPrice(c.id, false)}
+						{@const langs = [...(cardLangs[c.set + '|' + k] || [c.lang])].map((l) => (l || 'en').toUpperCase()).join('/')}
+						<div
+							class="cardtile"
+							role="button"
+							tabindex="0"
+							title="Cliquez pour ouvrir la fiche carte (édition, prix, collection…)"
+							onclick={() => showCardInfo(c.name, { set: c.set, cn: c.collector_number || '', sfid: c.id })}
+							onkeydown={(e) => e.key === 'Enter' && showCardInfo(c.name, { set: c.set, cn: c.collector_number || '', sfid: c.id })}
+						>
+							{#if q}<span class="qtyb">×{q}</span>{/if}
+							<CardThumb sfid={c.id} size="normal" alt={c.name} loading="lazy" zoom />
+							<div class="info">
+								<div class="name">{c.name}</div>
+								<div class="pill">{(c.set || '').toUpperCase()} · {c.released_at?.slice(0, 4) || ''} · {c.rarity || ''} · {langs}</div>
+								<div class="price">{price ? eur(price) : ''}</div>
+							</div>
+						</div>
+					{:else}
+						<p class="hint">Aucun résultat sur cette page.</p>
+					{/each}
+				</div>
+				<div class="row" style="margin-top:12px">
+					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => { pageN = 1; doSearch(); }}>«</button>
+					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => { pageN--; doSearch(); }}>← Précédent</button>
+					<span class="hint">Page {pageN} / {totalPages} — {last.total} résultats</span>
+					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => { pageN++; doSearch(); }}>Suivant →</button>
+					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => { pageN = totalPages; doSearch(); }}>»</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+	/* styles de la vue browse absents du app.css global (portés depuis css/app.css) */
+	.tabs {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.tabs button {
+		background: var(--panel2);
+		color: var(--muted);
+		border: 1px solid var(--border);
+		padding: 6px 12px;
+		border-radius: 8px;
+		cursor: pointer;
+		font-size: 13px;
+	}
+	.tabs button.active {
+		color: var(--on-accent);
+		border-color: var(--accent);
+		background: var(--accent);
+	}
+	.cardgrid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+		gap: 12px;
+	}
+	.pct {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.sarr {
+		font-size: 10px;
+		margin-left: 4px;
+	}
+	th.sortable {
+		cursor: pointer;
+		user-select: none;
+	}
+</style>
