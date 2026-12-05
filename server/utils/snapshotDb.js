@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ROOT } from './paths.js';
 
-export const SNAPSHOT_DB = path.join(ROOT, 'mtgtop8.sqlite');
+export const SNAPSHOT_DB = path.join(ROOT, 'data', 'mtgtop8.sqlite');
 
 let db = null;
 
