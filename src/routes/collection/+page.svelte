@@ -396,9 +396,9 @@
 
 <div class="panel">
 	<div class="row" style="justify-content:space-between;margin-bottom:6px">
-		<h3>
+		<h2>
 			{#if st}Ma collection — {st.qty} exemplaires · {st.distinct} cartes différentes · {eur(st.value)}{#if resp.total !== st.entries}&nbsp;· {resp.total}/{st.entries} groupes affichés{/if}{:else}Ma collection — chargement…{/if}
-		</h3>
+		</h2>
 		<div class="row">
 			<button class="btn ghost" type="button" onclick={() => (view = view === 'list' ? 'grid' : 'list')}>
 				{view === 'list' ? '▦ Vue vignettes' : '☰ Vue liste'}
@@ -411,7 +411,7 @@
 
 	<div class="filterbar">
 		<div class="suggbox" style="flex:1;min-width:260px">
-			<input type="text" placeholder="Nom de carte, toutes langues (Lord of Atlantis, Seigneur de l'Atlantide…)" autocomplete="off" value={f.q} oninput={onFqInput} onkeydown={onFqKey} onblur={() => setTimeout(() => (fqSuggOpen = false), 150)} style="width:100%" />
+			<input type="text" aria-label="Rechercher une carte par nom" placeholder="Nom de carte, toutes langues (Lord of Atlantis, Seigneur de l'Atlantide…)" autocomplete="off" value={f.q} oninput={onFqInput} onkeydown={onFqKey} onblur={() => setTimeout(() => (fqSuggOpen = false), 150)} style="width:100%" />
 			{#if fqSuggOpen}
 				<div class="suggestions">
 					{#each fqItems.slice(0, 8) as n, i (n)}
@@ -425,7 +425,7 @@
 		<TypeFilter types={f.types} onChange={(ts) => { f.types = ts; reload(); }} />
 		<CmcFilter cmc={f.cmc} onChange={(v) => { f.cmc = v; reload(); }} />
 		<PriceRange bind:f bind:this={prRef} oncommit={() => { pageN = 1; fetchPage(); }} />
-		<select value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
+		<select aria-label="Filtrer par extension" value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
 			<option value="">Extension : toutes</option>
 			{#each Object.keys((st && st.perSet) || {}).sort((a, b) => String(setNames[a] || a).localeCompare(String(setNames[b] || b), 'fr', { sensitivity: 'base' })) as c (c)}
 				<option value={c}>{setNames[c] || c}</option>
@@ -511,7 +511,7 @@
 			{#each rows as e (e.id)}
 				<div class="colltile" data-id={e.id}>
 					<span class="qtyb">×{e.qty}{e.foil ? ' ✦' : ''}</span>
-					<label class="chkb"><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
+					<label class="chkb"><input type="checkbox" class="rowchk" aria-label="Sélectionner {e.name}" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
 					{#if e.sfid}
 						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)} title={e.name}>
 							<CardThumb sfid={e.sfid} size="normal" cls="gridthumb cinfo" alt={e.name} loading="lazy" zoom />
@@ -548,14 +548,14 @@
 		<table class="coll-list">
 			<thead>
 				<tr>
-					<th style="width:3%"></th><th style="width:8%"></th><th style="width:18%">Carte</th><th style="width:12%">Édition</th>
-					<th style="width:12%">Qté</th><th style="width:12%">Prix</th><th style="width:16%">Valeur</th><th style="width:15%">Tags</th><th style="width:4%"></th>
+					<th scope="col" style="width:3%" aria-label="Sélection"></th><th scope="col" style="width:8%" aria-label="Visuel"></th><th scope="col" style="width:18%">Carte</th><th scope="col" style="width:12%">Édition</th>
+					<th scope="col" style="width:12%">Qté</th><th scope="col" style="width:12%">Prix</th><th scope="col" style="width:16%">Valeur</th><th scope="col" style="width:15%">Tags</th><th scope="col" style="width:4%" aria-label="Actions"></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each rows as e (e.id)}
 					<tr class="entryrow">
-						<td><input type="checkbox" class="rowchk" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></td>
+						<td><input type="checkbox" class="rowchk" aria-label="Sélectionner {e.name}" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></td>
 						<td>
 							{#if e.sfid}
 								<button type="button" style="all:unset;cursor:pointer" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)}>
