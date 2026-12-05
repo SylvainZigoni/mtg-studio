@@ -17,8 +17,6 @@ export default [
 			'.svelte-kit/',
 			'build/',
 			'server/',
-			'js/',
-			'css/',
 			'assets/',
 			'data/',
 			'price_cache/',

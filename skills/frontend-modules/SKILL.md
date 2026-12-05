@@ -1,9 +1,16 @@
 ---
 name: frontend-modules
-description: "Invoquer dès qu'on modifie index.html, css/ ou js/ (vues, core, main) : cohérence HTML/JS, registry R/S, échappement HTML, scoping des sélecteurs, images/drapeaux, prix côté client."
+description: "Invoquer dès qu'on modifie le front SvelteKit (src/ : routes, composants, stores) : cohérence routes/composants, échappement, scoping des sélecteurs, images/drapeaux, prix côté client. (Ancien client vanilla index.html+js/ supprimé au cutover 2026-12 — règles ci-dessous historiques.)"
 ---
 
-# Règles du client (js/ vanilla, modules ES)
+# Règles du client — HISTORIQUE vanilla (js/ supprimé au cutover 2026-12)
+
+> Le client actuel est **SvelteKit** (`src/routes`, `src/lib`) : pas de `index.html`, pas de registry
+> R/S, pas d'`innerHTML` (les données sont échappées nativement par Svelte), `npm run build` obligatoire
+> après toute modif de `src/` avant prod. Règles toujours applicables : prix = `dbPrice()` via
+> `GET /api/prices/last` chargé à la demande (`#lib/stores/prices.js`), jamais au boot.
+
+Règles de l'ancien client vanilla (modules ES), conservées pour mémoire :
 
 1. **`index.html` et `js/` toujours modifiés ensemble** (ordre CSS : `reset.css`, `app.css`,
    `themes.css` ; script `<script type="module" src="js/main.js">`). js récent + index ancien

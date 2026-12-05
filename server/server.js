@@ -3,7 +3,8 @@
    MTG Studio — serveur de données (version 2026-11-16b, phase 2)
    ============================================================
    Serveur Node.js ZÉRO DÉPENDANCE (node:http + node:sqlite, Node >= 22.5).
-   Sert l'app (index.html, css/, js/) ET enregistre les saisies
+   Sert le build SvelteKit (build/, produit par `npm run build`) + /assets/* depuis la racine,
+   ET enregistre les saisies
    (collection, classeurs, matchs, tags, decks perso, réglages Cardmarket)
    dans mtg_data.db (SQLite, à côté). Les prix sont lus dans prices.db
    (généré/maintenu par scripts/price_seed.py, resté en Python).
