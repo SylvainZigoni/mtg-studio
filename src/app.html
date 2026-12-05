@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<title>MTG Studio</title>
+		<script>
+			// anti-FOUC : thème posé avant le 1er paint (porté depuis index.html)
+			try {
+				var t = JSON.parse(localStorage.getItem('mtg_theme') || '"darkmode"');
+				document.documentElement.dataset.theme =
+					t === 'darkmode' || t === 'lightmode' ? t : t === 'refreshing-summer' ? 'lightmode' : 'darkmode';
+			} catch (e) {
+				document.documentElement.dataset.theme = 'darkmode';
+			}
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

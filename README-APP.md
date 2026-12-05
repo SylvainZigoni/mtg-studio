@@ -1,26 +1,30 @@
 # MTG Studio — app de collection, méta et stats Magic
 
-> **Version 2026-11-16b** — serveur basculé en Node.js zéro dépendance (phase 2 : `server/` découpé en routes/contrôleurs/middlewares/utils, client en modules ES + CSS séparé).
+> **Version 2026-12** — serveur Node.js zéro dépendance + client SvelteKit (SPA statique, migration terminée).
 
 ## Contenu
-- `server/server.js` : le serveur à lancer (Node >= 22.5, zéro dépendance npm : `node:http` + `node:sqlite`). Sert l'app + enregistre vos données dans SQLite
+- `server/server.js` : le serveur à lancer (Node >= 22.5, zéro dépendance npm : `node:http` + `node:sqlite`). Sert le build du client (`build/`) + `/assets/*` + enregistre vos données dans SQLite
 - `server/` : routes (`routes/`), contrôleurs (`controllers/`), middlewares (`middleware/`), utilitaires (`utils/`)
-- `index.html` + `css/` + `js/` : l'application (client en modules ES, `css/reset.css` puis `css/app.css`)
-- `data/` : les 3 bases SQLite (`mtg_data.db`, `prices.db`, `mtgtop8.sqlite`) — jamais servies en HTTP, jamais commitées
-- `data/mtgtop8.sqlite` : base du scraper MTGTop8 (tournois 2026, decks, cartes) ; l'app la lit via `/api/decks/*` (`search`, `deck`, `meta`, `stats`, `playable`, `arch`, `topcards`), servie par le serveur Node
-- `price_seed.py` : construit/met à jour `data/prices.db` depuis MTGJSON (reste en Python, appelé aussi par le serveur pour les prix du jour)
+- `src/` : l'application client SvelteKit (routes, composants, stores, `app.html`/`app.css`) ; `static/` copié tel quel dans le build
+- `build/` : build statique du client (`npm run build`, gitigné) — c'est ce que le serveur sert sur :3000
+- `mtgtop8.sqlite` : base du scraper MTGTop8 (tournois 2026, decks, cartes) ; l'app la lit via `/api/decks/*` (`search`, `deck`, `meta`, `stats`, `playable`, `arch`, `topcards`), servie par le serveur Node
+- `scripts/price_seed.py` : construit/met à jour `prices.db` depuis MTGJSON (reste en Python, appelé aussi par le serveur pour les prix du jour)
 
 ## Lancer l'app (recommandé)
 ```
+npm run build                # build du client SvelteKit -> build/ (à refaire après chaque modif de src/)
 node server/server.js        # ou : npm start
 ```
 Ouvrez http://localhost:3000 (port personnalisable : `node server/server.js 8000`)
 
+En développement, le client peut tourner à part : `npm run dev` → http://localhost:5173
+(proxy Vite `/api` + `/assets` vers le serveur Node sur :3000, à lancer à côté).
+
 Le serveur n'a **aucune dépendance** (API standard de Node) et crée
-automatiquement un fichier `data/mtg_data.db` : c'est la base SQLite
+automatiquement dans `data/mtg_data.db` (les 3 BDD vivent dans `data/`) : c'est la base SQLite
 où sont enregistrées vos saisies (collection avec éditions/foil/tags,
-classeurs-tags, matchs), à chaque modification. Les fichiers `*.db` (et tout
-le dossier `data/`) ne sont pas servis en HTTP.
+classeurs-tags, matchs), à chaque modification. Les fichiers `*.db` ne sont
+pas servis en HTTP.
 
 Un badge en haut à droite de l'app indique « ✔ sauvegardé dans la BDD ».
 En ouvrant la page hors serveur (file://), l'app retombe sur le localStorage
@@ -106,8 +110,8 @@ matchs, decks perso et tags restent en localStorage).
 Téléchargez directement `prices.db` (déjà construit, mis à jour chaque lundi
 par une tâche planifiée) et déposez-le dans `data/`. Sinon, construisez-le :
 ```
-python3 price_seed.py prices   # télécharge AllPrices.json.gz (~150 Mo), construit data/prices.db (~2 min)
-python3 price_seed.py cards    # télécharge les extensions MTGJSON : noms + ids Scryfall (~2 min)
+python3 scripts/price_seed.py prices   # télécharge AllPrices.json.gz (~150 Mo), construit prices.db (~2 min)
+python3 scripts/price_seed.py cards    # télécharge les extensions MTGJSON : noms + ids Scryfall (~2 min)
 ```
 Puis relancez le serveur Node : la page Marché, les statistiques et la courbe de
 prix fonctionnent.
@@ -115,43 +119,47 @@ prix fonctionnent.
 ### Tenir prices.db à jour
 - **Automatique (app)** : à chaque ouverture de l'app, le serveur intègre les
   prix du jour (AllPricesToday, ~6 Mo, 1 fois/jour max) — granularité
-  quotidienne tant que l'app est ouverte.
-- **Automatique (cron local, recommandé)** : `python3 price_seed.py weekly`
+  quotidienne tant que l'app est ouverte. L'ouverture de l'app lance aussi
+  un scraping MTGTop8 en arrière-plan (voir « Mise à jour des decks »).
+- **Automatique (cron local, recommandé)** : `python3 scripts/price_seed.py weekly`
   fusionne la fenêtre des 3 derniers mois et **comble tout trou** jusqu'à
   3 mois d'absence. Une exécution par semaine suffit à ne rien perdre :
   ```
   # Linux/macOS (crontab -e) : chaque lundi à 9 h
-  0 9 * * 1  cd /chemin/vers/mtg-studio && python3 price_seed.py weekly
+  0 9 * * 1  cd /chemin/vers/mtg-studio && python3 scripts/price_seed.py weekly
   ```
   Sous Windows : Planificateur de tâches → hebdomadaire, lundi, action
-  `python price_seed.py weekly` dans le dossier de l'app.
+  `python scripts/price_seed.py weekly` dans le dossier de l'app.
 - **Important** : MTGJSON ne fournit qu'environ 3 mois de recul initial ;
   les fenêtres du Marché plus larges comparent au plus ancien prix connu,
   et l'historique s'allonge au fil des mises à jour.
 - `price_cache/` : téléchargements MTGJSON mis en cache (peut être vidé).
-- `data/prices.db` : historique de prix compact (binaire) ; sauvegardez-le.
+- `prices.db` : historique de prix compact (binaire) ; sauvegardez-le.
 
 ## Mise à jour des decks
+- **Automatique (app)** : à chaque ouverture de l'app, un scraping des derniers
+  tournois MTGTop8 est lancé en arrière-plan (`scripts/scrape_run.py`, crawl plafonné à
+  1800 s ; ignoré si un scraping tourne déjà).
 - La tâche planifiée du lundi 9 h (`0 9 * * 1`) met à jour la base SQLite du scraper
-  et fusionne les prix (`price_seed.py weekly`).
+  et fusionne les prix (`scripts/price_seed.py weekly`).
 - Depuis l'app : Paramètres → panneau « Mise à jour MTGTop8 » → « Lancer le scraping »
-  (`scraper.py phase1` + `crawl.py 3600`, base `data/mtgtop8.sqlite`).
-  En ligne de commande : `python scraper.py phase1` puis `python crawl.py 3600`.
+  (`scripts/scraper.py phase1` + `scripts/crawl.py 3600`, base `mtgtop8.sqlite`).
+  En ligne de commande : `python scripts/scraper.py phase1` puis `python scripts/crawl.py 3600`.
 - L'appli lit les decks **à la demande dans la base SQLite** via `/api/decks/search`,
   `/api/decks/deck`, `/api/decks/meta`, `/api/decks/stats`, `/api/decks/playable`,
   `/api/decks/arch`, `/api/decks/topcards` (paginé, recherche FTS5, caches invalidés
   automatiquement quand la base change). Rechargez ensuite la page (Ctrl+F5).
 - **Contrôle d'exhaustivité** (outil de dev, non publié dans le client) :
-  `python check_scrape.py [FORMAT] [ANNEE] [--decks] [--max-events N]` compare le site
-  à `data/mtgtop8.sqlite` (events, puis decks did par did avec `--decks`) et écrit
-  `check_report.json`. Ex : `python check_scrape.py PREM 2022 --decks`.
+  `python scripts/check_scrape.py [FORMAT] [ANNEE] [--decks] [--max-events N]` compare le site
+  à `mtgtop8.sqlite` (events, puis decks did par did avec `--decks`) et écrit
+  `check_report.json`. Ex : `python scripts/check_scrape.py PREM 2022 --decks`.
 - Le panneau affiche aussi un **tableau formats x années** (année en cours + 4
   précédentes, générées automatiquement) : case verte avec le nombre de decks
   scrapés (lu dans la base via `GET /api/scrape/grid`), ou rouge « Lancer le
-  scraping » qui lance `python scrape_year.py <année> <FORMAT> <s> --recheck` pour cette case.
+  scraping » qui lance `python scripts/scrape_year.py <année> <FORMAT> <s> --recheck` pour cette case.
   Le mode `--recheck` remet d'abord les events du couple à `fetched=0` pour re-lister leurs
   decks : utile après un fix de parsing pour compléter sans doublon (les decks déjà présents
-  ne sont pas re-téléchargés). En CLI : `python scrape_year.py 2022 PREM 3600 --recheck`.
+  ne sont pas re-téléchargés). En CLI : `python scripts/scrape_year.py 2022 PREM 3600 --recheck`.
 
 ## Sources externes
 - Visuels et métadonnées (toutes extensions) : API publique Scryfall, appelée
@@ -171,6 +179,6 @@ prix fonctionnent.
   - recherche avancée, autocomplétion, liste des éditions d'une carte, cartes
     similaires (API Scryfall) ;
   - scraping MTGTop8 (nouveaux tournois) et mises à jour de prix
-    (`price_seed.py` → MTGJSON) ;
+    (`scripts/price_seed.py` → MTGJSON) ;
   - API Cardmarket (MKM) ;
   - téléchargement d'un symbole de mana encore inconnu du set local.

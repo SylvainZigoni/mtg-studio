@@ -1,4 +1,4 @@
-/* Controleur scraping MTGTop8 : lance scrape_run.py (phase1 + crawl) en arriere-plan
+/* Controleur scraping MTGTop8 : lance scripts/scrape_run.py (phase1 + crawl) en arriere-plan
    et rapporte la progression lue dans scrape_status.json + mtgtop8.sqlite. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,7 +31,7 @@ export function apiScrapeStart(req, res) {
     return sendJson(res, 409, { ok: false, error: `un scraping est deja en cours (pid ${st.pid})` });
   const seconds = Math.max(60, Math.floor(Number(req.body && req.body.seconds) || 3600));
   try {
-    const child = spawn('python', ['scrape_run.py', String(seconds)], { cwd: ROOT, detached: true, stdio: 'ignore' });
+    const child = spawn('python', [path.join('scripts', 'scrape_run.py'), String(seconds)], { cwd: ROOT, detached: true, stdio: 'ignore' });
     child.on('error', e => console.error(`[scrape] erreur : ${e.message}`));
     child.unref();
     sendJson(res, 200, { ok: true, started: true, seconds });
@@ -42,7 +42,7 @@ export function apiScrapeStart(req, res) {
 
 const FORMATS_OK = new Set(['MO', 'LE', 'VI', 'PAU', 'PEA', 'PREM', 'EDH']);
 
-/* POST /api/scrape/one  body: {year, format, seconds} — scraping d'une année x un format (scrape_year.py) */
+/* POST /api/scrape/one  body: {year, format, seconds} — scraping d'une année x un format (scripts/scrape_year.py) */
 export function apiScrapeOne(req, res) {
   const st = readStatusFile();
   if (st.running && pidAlive(st.pid))
@@ -56,7 +56,7 @@ export function apiScrapeOne(req, res) {
   if (!Number.isInteger(year) || year < 2000 || year > new Date().getFullYear() + 1)
     return sendJson(res, 400, { ok: false, error: 'annee invalide' });
   try {
-    const cmd = ['scrape_year.py', String(year), fmt, String(seconds)];
+    const cmd = [path.join('scripts', 'scrape_year.py'), String(year), fmt, String(seconds)];
     if (recheck) cmd.push('--recheck');
     const child = spawn('python', cmd, { cwd: ROOT, detached: true, stdio: 'ignore' });
     child.on('error', e => console.error(`[scrape/one] erreur : ${e.message}`));
@@ -87,7 +87,7 @@ export function apiScrapeGrid(req, res) {
   } finally { c.close(); }
 }
 
-/* Progression lue dans la base snapshot (equivalent du status() de scraper.py) */
+/* Progression lue dans la base snapshot (equivalent du status() de scripts/scraper.py) */
 function snapshotStats() {
   if (!fs.existsSync(SNAPSHOT_DB)) return null;
   let c;

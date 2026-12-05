@@ -15,30 +15,30 @@ autre source » : lire cette table avant toute nouvelle fonctionnalité.
 
 | Fichier | Rôle | Alimentation | Servie en HTTP ? |
 |---|---|---|---|
-| `data/mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`data/` exclu du statique + `*.db` bloqués) |
-| `data/prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
-| `data/mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scraper.py` / `scrape_run.py` / `scrape_year.py` | NON, exposée via `/api/decks*` |
+| `data/mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`*.db` bloqués par le middleware statique) |
+| `data/prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `scripts/price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
+| `data/mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scripts/scraper.py` / `scripts/scrape_run.py` / `scripts/scrape_year.py` | NON, exposée via `/api/decks*` |
 
-Chemins : les 3 bases vivent dans `data/` à la racine du projet (décision `DATA-DIR.md`) — constantes centralisées dans `server/utils/paths.js` (`DB_DIR`, `DATA_DB`, `PRICES_DB`, `MTGTOP8_DB`) et `DB_DIR` côté Python (`price_seed.py`, `scraper.py` ; `crawl.py`, `scrape_run.py`, `scrape_year.py`, `check_scrape.py` héritent de `scraper.DB`).
+> Les 3 BDD vivent dans **`data/`** (chemins centralisés : `server/utils/paths.js` → `DB_PATH`/`PRICES_DB`, `server/utils/snapshotDb.js` → `SNAPSHOT_DB`, `scripts/price_seed.py` → `DB_PATH`, `scripts/scraper.py` → `DB`).
 
 Schémas :
 
-- `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks` ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
+- `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks`, `mtg_deck_folders` (dossiers des decks perso `[{id,name}]`, le deck porte `folderId`) ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
 - `prices.db` :
-  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `price_seed.py cardsmeta` (NULL avant la prochaine exécution).
+  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, color_identity (JSON, identité recto+verso), type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, set_type)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `scripts/price_seed.py cardsmeta` (NULL avant la prochaine exécution).
   - `series(uuid PK, normal BLOB, foil BLOB, last_norm, last_foil, last_date)` — lien `cards.uuid = series.uuid`.
   - `meta(k, v)` — `today_done`, `last_weekly`, `run` (pid en cours).
   - **Blob de prix** : `uint32 count` (little-endian) puis `count` paires `(int32 jour_ordinal, float32 prix)` triées par jour. Décodage Node : `server/utils/pricesDb.js` (`blobPoints`, `blobAt`).
   - Pièges SQLite (`"set"` à quoter, `last_date` TEXT) : voir `gotchas.md` → « Bases de données ».
-- `mtgtop8.sqlite` : `formats`, `events(eid PK, …, fetched)`, `decks(did PK, eid, …, fetched)`, `deck_cards(did, board, card, qty)`, + recherche par carte : index `ix_cards_card` (utilisé par le filtre `card=` exact) ; `cards(card PK)` + `cards_fts` (FTS5 trigram) + triggers `cards_ai`/`cards_fts_ai` = dictionnaire des noms maintenu pour une future autocomplétion — migration one-shot `PRAGMA user_version=2` (backfill dans `db()` de `scraper.py`, **commit explicite** requis).
+- `mtgtop8.sqlite` : `formats`, `events(eid PK, …, fetched)`, `decks(did PK, eid, …, fetched)`, `deck_cards(did, board, card, qty)`, + recherche par carte : index `ix_cards_card` (utilisé par le filtre `card=` exact) ; `cards(card PK)` + `cards_fts` (FTS5 trigram) + triggers `cards_ai`/`cards_fts_ai` = dictionnaire des noms maintenu pour une future autocomplétion — migration one-shot `PRAGMA user_version=2` (backfill dans `db()` de `scripts/scraper.py`, **commit explicite** requis).
 
-**Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`js/core/pricedb.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
+**Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`#lib/model/util.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
 
-**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée **à la demande** (lazy, une seule fois) par les vues qui affichent des prix — `loadLastPrices()` dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`), jamais au boot. Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
+**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée **à la demande** (lazy, une seule fois) par les vues qui affichent des prix — `loadLastPrices()` dans `#lib/stores/prices.js` (`dbPrice(sfid, foil)`), jamais au boot. Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
 
-**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
+**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, composant `LangFlag.svelte`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, composant `ManaCost.svelte`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
 
-**Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`paper()` dans `js/core/scryfall.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
+**Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`#lib/scryfall/index.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
 
 ---
 
@@ -46,7 +46,7 @@ Schémas :
 
 - Réponses JSON : `{ ok: true, … }` ; erreurs `{ ok: false, error }` avec 400 (params), 404 (inconnu), 409 (déjà en cours), 500 (erreur interne), 501 (non implémenté), 502 (calcul en échec), 503 (base absente — message dit quoi lancer).
 - Caches serveur : TTL 12 h (`MARKET_TTL`), invalidés par le **mtime des fichiers lus** (`prices.db` + `mtg_data.db` pour le marché, `mtgtop8.sqlite` pour les decks) — piège WAL (mtime `-wal`/`-shm`, `dataMtimeMs()`) : `gotchas.md` → « Caches & mtime ».
-- Fichiers statiques : `/` → `index.html` (`Cache-Control: no-cache`), autres fichiers avec `Last-Modified` + `304` ; **les `*.db` et tout le dossier `data/` ne sont jamais servis** (404).
+- Fichiers statiques : `/` → `build/index.html` (`Cache-Control: no-cache`), routes client inconnues → fallback SPA `build/200.html`, `/assets/*` et `/_app/immutable/*` servis `immutable` 1 an depuis la racine/build, autres fichiers avec `Last-Modified` + `304` ; **les `*.db` ne sont jamais servis**.
 
 ---
 
@@ -66,7 +66,7 @@ Schémas :
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|
-| `GET /api/collection` | `page` (défaut 1), `limit` (1–500, défaut 100, `all` = tout filtré), `sort` (`name\|date\|set\|price\|val\|type\|cmc\|qty` + `-asc\|-desc`, défaut `name-asc`) + filtres `q, tags(CSV), set, foil=0\|1, signed=1, reserved=1, colors=W,U,…, types, cmc, artist, pmin, pmax` | `{ok, total, page, limit, pages, filteredValue, stats:{entries,qty,distinct,value,noSet,tagCounts,perSet:CODE->{distinct,qty,value},topCards:[{name,qty}],years}, rows:[{id,name,norm,set,cn,foil,signed,cond,lang,qty,tags,addedAt, sfid,rarity,type_line,mv,colors,released_at,artist,reserved,price}]}` — `price` = prix de la finition possédée (normal/foil) | `mtg_data.db` + `prices.db` |
+| `GET /api/collection` | `page` (défaut 1), `limit` (1–500, défaut 100, `all` = tout filtré), `sort` (`name\|date\|set\|price\|val\|type\|cmc\|qty` + `-asc\|-desc`, défaut `name-asc`) + filtres `q, tags(CSV), set, foil=0\|1, signed=1, reserved=1, colors=W,U,…` (`C` = incolore, union ; filtrage sur `color_identity` quand dispo, sinon `colors`), types, cmc, artist, pmin, pmax` | `{ok, total, page, limit, pages, filteredValue, stats:{entries,qty,distinct,value,noSet,tagCounts,perSet:CODE->{distinct,qty,value},topCards:[{name,qty}],years}, rows:[{id,name,norm,set,cn,foil,signed,cond,lang,qty,tags,addedAt, sfid,rarity,type_line,mv,colors,released_at,artist,reserved,price}]}` — `price` = prix de la finition possédée (normal/foil) | `mtg_data.db` + `prices.db` |
 | `GET /api/collection/stats` | — | `{ok, …stats}` (idem ci-dessus, sans lignes) | idem (cache mtime) |
 | `GET /api/collection/qty` | `names=A\|B` (≤500) → `{ok, qty:{norm:qty}}` ; ou `pairs=name\|set\|…` (≤500) → `{ok, qty:[n…]}` aligné | quantités possédées (badges ×N des tuiles, analyse « possédé » des decks) | `mtg_data.db` |
 | `GET /api/collection/entries` | `name=X[&set=Y]` ou `noset=1` (≤500) | `{ok, n, entries:[…]}` entrées brutes | idem |
@@ -96,7 +96,7 @@ Schémas :
 | Route | Params | Réponse | Source |
 |---|---|---|---|
 | `GET /api/market` | `?w=1w\|1m\|1y\|3y\|5y\|10y\|rel` (défaut 1m), `&scope=all\|collection`, `&limit=` (≤50, défaut 20) | `{ok, w, scope, n, top:[{name,set,cn,now,was,pct,qty,foil,sfid}]…, flop:[…]}` ; `rel` = 1er point de la série | `prices.db` + collection (`mtg_data.db`) si scope=collection ; cache 12 h clé `scope\|w` |
-| `GET /api/market/cards` | `from`,`to` (ordinals, requis) + filtres `name, artist, set, colors=W,U,…, types, cmc` (`7+` ok), `reserved=1`, `scope=collection`, `foil=0\|1` (défaut tous), tri `sort=name\|set\|rarity\|qty\|was\|now\|pct\|flat\|impact\|foil` + `dir=asc\|desc`, `page`, `limit` (5–100, défaut 25) | `{ok, from, to, total, page, pages, limit, kpi:{n,up,down,flat,median,avg, tot:{was,flat,pct}, upSum,downSum, top3[], flop3[], coll:{n,was,now,flat,pct}}, hist:[{lo,hi,n}], index:[[iso,val]], totalSeries:[[iso,€]], rows:[{sfid,name,set,cn,rarity,lang,img,img_lg,foil,qty,was,now,pct,flat,impact,spark:[[iso,€]]}]}` — **1 ligne par finition ayant un blob de prix** ; recherche 100 % locale | `prices.db.cards` LEFT JOIN `series` ; qté collection résolue par `(set,cn,foil)` → `scryfall_id` (`resolveCollSfid`) ; cache 12 h invalidé par mtime `prices.db` **et** `mtg_data.db` + `-wal`/`-shm` (WAL, `dataMtimeMs()`) |
+| `GET /api/market/cards` | `from`,`to` (ordinals, requis) + filtres `name, artist, set, colors=W,U,B,R,G,C` (`C` = incolore, union comme `/api/collection`), `types`, `cmc` (`7+` ok), `reserved=1`, `scope=collection`, `foil=0\|1` (défaut tous), tri `sort=name\|set\|rarity\|qty\|was\|now\|pct\|flat\|impact\|foil` + `dir=asc\|desc`, `page`, `limit` (5–100, défaut 25) | `{ok, from, to, total, page, pages, limit, kpi:{n,up,down,flat,median,avg, tot:{was,flat,pct}, upSum,downSum, top3[], flop3[], coll:{n,was,now,flat,pct}}, hist:[{lo,hi,n}], index:[[iso,val]], totalSeries:[[iso,€]], rows:[{sfid,name,set,cn,rarity,lang,img,img_lg,foil,qty,was,now,pct,flat,impact,spark:[[iso,€]]}]}` — **1 ligne par finition ayant un blob de prix** ; recherche 100 % locale | `prices.db.cards` LEFT JOIN `series` ; qté collection résolue par `(set,cn,foil)` → `scryfall_id` (`resolveCollSfid`) ; cache 12 h invalidé par mtime `prices.db` **et** `mtg_data.db` + `-wal`/`-shm` (WAL, `dataMtimeMs()`) |
 | `GET /api/market/cards/status` | — | `{ok, running, phase, page, cards, since}` (poll pendant le calcul) | mémoire serveur |
 | `GET /api/market/sets` | `from`,`to` (ordinals, requis) | `{ok, from, to, n, sets:[{set,n,was,now,flat,pct,impact}]}` — coût d'une édition = somme des prix à `from` (« avant ») puis `to` (« après »), **1 valorisation par impression et par finition** — normal + foil si prix foil dispo (même dédup \`(LOWER(name),\"set\",cn)\` que \`/api/market/cards\`, anglais préféré ; une carte imprimée en plusieurs langues n'est comptée qu'une fois par finition) ; `was` = `blobAt(from)`, repli 1er prix valide dans `[from,to]` ; `impact` = Σ (flat × qté) des entrées collection de l'édition, flat sur la **finition possédée** (résolue par `(set,cn)` → scryfall_id) — cohérent avec le KPI impact de la vue Cartes ; `pct` en fraction | `prices.db` + collection (`mtg_data.db`) ; cache 12 h invalidé par mtime `prices.db` **et** `mtg_data.db` + `-wal`/`-shm` (WAL, `dataMtimeMs()`) |
 | `GET /api/collvalue` | — | `{ok, now, past:{w1,m1,m3,y1,y3,y5,y10}, matched, total}` — valeur de la collection maintenant et aux fenêtres passées | `prices.db` + `mtg_data.db` |
@@ -110,8 +110,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Route | Params | Réponse | Source |
 |---|---|---|---|
 | `GET /api/price/status` | — | `{ok, cards, series, lastPoint, todayDone, lastWeekly, run, mtime}` | `prices.db` `meta` + compteurs |
-| `POST /api/price/seed` | body `{mode: today\|weekly\|prices\|cards}` (défaut today) | `{ok, started, mode}` ; spawn `python price_seed.py <mode>` en arrière-plan (409 si déjà en cours, lu dans `meta.run`) | MTGJSON via `price_seed.py`, log `price_seed.log` |
-| `GET\|POST /api/price/today` | — | `{ok, started:true}` ; spawn `price_seed.py today` (point quotidien AllPricesToday) | MTGJSON |
+| `POST /api/price/seed` | body `{mode: today\|weekly\|prices\|cards}` (défaut today) | `{ok, started, mode}` ; spawn `python scripts/price_seed.py <mode>` en arrière-plan (409 si déjà en cours, lu dans `meta.run`) | MTGJSON via `scripts/price_seed.py`, log `price_seed.log` |
+| `GET\|POST /api/price/today` | — | `{ok, started:true}` ; spawn `scripts/price_seed.py today` (point quotidien AllPricesToday) | MTGJSON |
 
 ### Symboles de mana (assets locaux)
 
@@ -143,8 +143,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|
-| `POST /api/scrape` | body `{seconds}` (défaut 3600, min 60) | `{ok, started, seconds}` ; spawn `scrape_run.py` (409 si déjà en cours) | `mtgtop8.sqlite`, log `scrape.log` |
-| `POST /api/scrape/one` | body `{year, format: MO\|LE\|VI\|PAU\|PEA\|PREM\|EDH, seconds, recheck}` | `{ok, started, year, format, seconds, recheck}` ; spawn `scrape_year.py <year> <FORMAT> <secs> [--recheck]` | idem |
+| `POST /api/scrape` | body `{seconds}` (défaut 3600, min 60) | `{ok, started, seconds}` ; spawn `scripts/scrape_run.py` (409 si déjà en cours) | `mtgtop8.sqlite`, log `scrape.log` |
+| `POST /api/scrape/one` | body `{year, format: MO\|LE\|VI\|PAU\|PEA\|PREM\|EDH, seconds, recheck}` | `{ok, started, year, format, seconds, recheck}` ; spawn `scripts/scrape_year.py <year> <FORMAT> <secs> [--recheck]` | idem |
 | `GET /api/scrape/status` | — | `{ok, running, pid, phase, …}` lu dans `scrape_status.json` | fichier de statut |
 | `GET /api/scrape/grid` | — | `{ok, grid:{FORMAT:{année:{total, fetched}}}}` — nb de decks scrapés par format × année | `mtgtop8.sqlite` |
 
@@ -162,19 +162,19 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 | Donnée | Endpoint / module client | À NE PAS faire |
 |---|---|---|
-| Prix affiché (tuiles, popup, collection) | `/api/prices/last` → `js/core/pricedb.js` `dbPrice(sfid, foil)` | ne pas appeler Scryfall pour un prix |
-| Timeline jours historisés + jauge dates | `/api/prices/days` → `priceDays()` / `mountPriceTimeline()` | — |
-| Historique/sparkline d'une carte (popup fiche) | `/api/price?sfid=` → sparkline 2 courbes via `R.drawSpark` (normal+foil) ; `loadPriceChart`/`drawPriceChart` restent exposés via R (marché) | — |
+| Prix affiché (tuiles, popup, collection) | `/api/prices/last` → `#lib/stores/prices.js` `dbPrice(sfid, foil)` | ne pas appeler Scryfall pour un prix |
+| Timeline jours historisés + jauge dates | `/api/prices/days` → `priceDays()` (`#lib/api/prices.js`) / `PriceTimeline.svelte`, `PriceDaterange.svelte`, `EvRange.svelte` | — |
+| Historique/sparkline d'une carte (popup fiche) | `/api/price?sfid=` → `Sparkline.svelte` (normal+foil) ; marché : `SparkMini.svelte` | — |
 | Recherche Marché (cartes) | `/api/market/cards` (100 % `prices.db`) | ne pas paginer Scryfall |
 | Recherche Marché (éditions) | `/api/market/sets` (100 % `prices.db` + collection `mtg_data.db`) | ne pas paginer Scryfall |
 | Top/flop, valeur collection, valeur par set | `/api/market`, `/api/collvalue`, `/api/setvalues` | — |
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
-| Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `js/core/model.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
-| Decks perso / matchs / tags | `/api/state` (petites SYNC_KEYS) → `js/core/store.js` | — |
-| Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
-| Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`js/core/cardimg.js` `cardImgTag`) partout ; le zoom au survol (`data-zoom`) reste sur le CDN `large` | — |
-| Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
-| Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis `sfCardByName` (`gatherMeta`, `js/views/decks.js`) | le repli Scryfall reste métadonnées uniquement |
+| Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `#lib/api/collection.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
+| Decks perso / dossiers de decks / matchs / tags | `/api/state` (petites SYNC_KEYS) → `#lib/stores/state.js` | — |
+| Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`#lib/scryfall/index.js`) — exclure les impressions `memorabilia`/Art Series et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
+| Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`CardThumb.svelte`) partout ; le zoom au survol reste sur le CDN `large` | — |
+| Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`ManaCost.svelte`) | idem — visuel uniquement, aucun prix |
+| Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis recherche par nom (`gatherMeta`, `#lib/scryfall/index.js`) | le repli Scryfall reste métadonnées uniquement |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
 
-*Dernière revue : 2026-11-26.*
+*Dernière revue : 2026-12-05.*

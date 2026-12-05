@@ -33,5 +33,10 @@ scrape_status.json
 check_report.json
 export_status.json
 
-# --- Outils de dev locaux (split app.js -> js/, non versionnés) ---
+# --- Outils de dev locaux non versionnés ---
 .vibe-split/
+
+# --- Client SvelteKit (outillage npm autorisé hors server/) ---
+node_modules/
+.svelte-kit/
+build/

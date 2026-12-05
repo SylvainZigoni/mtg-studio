@@ -13,7 +13,7 @@ const MARKET_WINDOWS = { '1w': 7, '1m': 30, '1y': 365, '3y': 1095, '5y': 1825, '
 const MARKET_TTL = 12 * 3600;
 const marketCache = new Map(); // "scope|w|limit" -> {ts, mtime, result}
 
-/* mtime de prices.db en incluant le WAL (price_seed.py écrit en WAL : le .db principal ne bouge pas) */
+/* mtime de prices.db en incluant le WAL (scripts/price_seed.py écrit en WAL : le .db principal ne bouge pas) */
 function pricesMtimeMs() {
   let m = 0;
   for (const ext of ['', '-wal', '-shm']) {
@@ -58,7 +58,7 @@ function seriesFor(c, setCode, cn) {
 /* Historique d'une carte : ?sfid=<scryfall id> (ou ?set=&cn= ou ?uuid=) */
 export function apiPrice(req, res) {
   if (!pricesAvailable()) {
-    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez price_seed.py (voir README).' });
+    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const params = req.query;
   const c = getPricesDb();
@@ -86,7 +86,7 @@ export function apiPrice(req, res) {
 /* Top/flop : ?w=1w|1m|1y|3y|5y|10y|rel &scope=all|collection &limit=20 (cache 12h) */
 export function apiMarket(req, res) {
   if (!pricesAvailable()) {
-    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez price_seed.py (voir README).' });
+    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const w = req.query.w || '1m';
   if (!(w in MARKET_WINDOWS)) return sendJson(res, 400, { ok: false, error: 'fenêtre invalide' });
@@ -194,6 +194,34 @@ function resolveCollSfid(c, e) {
   return r2 ? r2.scryfall_id : null;
 }
 
+/* Résolution collection -> scryfall_id, mémoïsée par mtime de mtg_data.db (+ -wal/-shm) :
+   la résolution (set,cn)->sfid de chaque entrée (~46 k requêtes SQL) ne se refait que quand
+   la collection change, pas à chaque requête marché (sinon ~20 s perdues à chaque recherche
+   avec une nouvelle combinaison de filtres). */
+let collCache = { mtime: -1, sfidByEntry: null, qtyBySfid: null };
+function getCollCache(c) {
+  const mt = dataMtimeMs();
+  if (collCache.mtime === mt && collCache.sfidByEntry) return collCache;
+  const sfidByEntry = new Map(); // "SET|cn|foil|name" -> scryfall_id (ou null)
+  const qtyBySfid = new Map(); // "sfid|foil" -> qté totale possédée
+  for (const e of collectionEntries()) {
+    if ((e.qty || 1) <= 0) continue;
+    const sc = String(e.set || '').toUpperCase();
+    if (!sc) continue;
+    const key = sc + '|' + (e.cn ?? '') + '|' + (e.foil ? 1 : 0) + '|' + String(e.name || '').toLowerCase();
+    let sfid = sfidByEntry.get(key);
+    if (sfid === undefined) {
+      sfid = resolveCollSfid(c, e);
+      sfidByEntry.set(key, sfid);
+    }
+    if (!sfid) continue;
+    const k = sfid + '|' + (e.foil ? 1 : 0);
+    qtyBySfid.set(k, (qtyBySfid.get(k) || 0) + (e.qty || 1));
+  }
+  collCache = { mtime: mt, sfidByEntry, qtyBySfid };
+  return collCache;
+}
+
 function emptyMarketResult(from, to, limit) {
   return { ok: true, from: dayStr(from), to: dayStr(to), total: 0, page: 1, pages: 1, limit,
     kpi: { n: 0, up: 0, down: 0, flat: 0, median: null, avg: null,
@@ -204,7 +232,6 @@ function emptyMarketResult(from, to, limit) {
 
 function computeMarketCards(q, from, to) {
   const c = getPricesDb();
-  const entries = collectionEntries();
   const scopeColl = (q.scope || 'all') === 'collection';
   marketStatus.running = true; marketStatus.since = Date.now(); marketStatus.phase = 'recherche'; marketStatus.page = 0; marketStatus.cards = 0;
   try {
@@ -219,8 +246,11 @@ function computeMarketCards(q, from, to) {
     if (String(q.reserved) === '1' || String(q.reserved) === 'true') where.push('c.reserved = 1');
     const cols = String(q.colors || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
     if (cols.length) {
-      where.push('(' + cols.map(() => 'c.colors LIKE ?').join(' OR ') + ')');   // c:W or c:U
-      args.push(...cols.map(col => '%,' + col + ',%'));
+      const conds = cols.map(col => col === 'C'
+        ? "(c.colors IS NULL OR c.colors NOT GLOB '*[WUBRG]*')"   // C = incolore (colors vide/NULL, ex. ',,')
+        : 'c.colors LIKE ?');   // c:W or c:U
+      where.push('(' + conds.join(' OR ') + ')');
+      for (const col of cols) if (col !== 'C') args.push('%,' + col + ',%');
     }
     const types = String(q.types || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
     if (types.length) {
@@ -246,15 +276,8 @@ function computeMarketCards(q, from, to) {
     const rows = c.prepare(sql).all(...args);
     marketStatus.phase = 'prix'; marketStatus.cards = rows.length;
 
-    // qté collection par (scryfall_id, finition), entrée résolue via prices.db
-    const collMap = new Map();
-    for (const e of entries) {
-      if ((e.qty || 1) <= 0) continue;
-      const sfid = resolveCollSfid(c, e);
-      if (!sfid) continue;
-      const k = sfid + '|' + (e.foil ? 1 : 0);
-      collMap.set(k, (collMap.get(k) || 0) + (e.qty || 1));
-    }
+    // qté collection par (scryfall_id, finition) — mémoïsée par mtime de la collection
+    const collMap = getCollCache(c).qtyBySfid;
 
     const wantFoil = String(q.foil) === '1' ? true : String(q.foil) === '0' ? false : null;
     const out = [];
@@ -471,11 +494,12 @@ function computeMarketSets(from, to) {
     if (counted) a.n++;
   }
   // ---- impact collection : flat de la finition possédée (normal ou foil) x qté, par entrée
+  const collCacheSets = getCollCache(c);
   for (const e of collectionEntries()) {
     if ((e.qty || 1) <= 0) continue;
     const sc = String(e.set || '').toUpperCase();
     if (!sc) continue;
-    const sfid = resolveCollSfid(c, e);
+    const sfid = collCacheSets.sfidByEntry.get(sc + '|' + (e.cn ?? '') + '|' + (e.foil ? 1 : 0) + '|' + String(e.name || '').toLowerCase()) ?? null;
     if (!sfid) continue;
     const row = c.prepare('SELECT s.normal, s.foil FROM cards c JOIN series s ON s.uuid = c.uuid WHERE c.scryfall_id = ?').get(sfid);
     if (!row) continue;
@@ -529,7 +553,7 @@ export function apiMarketSets(req, res) {
 const setValsCache = { ts: 0, mtime: -1, result: null };
 export function apiSetvalues(req, res) {
   if (!pricesAvailable()) {
-    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez price_seed.py (voir README).' });
+    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const now = Date.now() / 1000;
   const pm = pricesMtimeMs();
@@ -551,7 +575,7 @@ export function apiSetvalues(req, res) {
 const priceRangeCache = { ts: 0, mtime: -1, result: null };
 export function apiPricerange(req, res) {
   if (!pricesAvailable()) {
-    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez price_seed.py (voir README).' });
+    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const now = Date.now() / 1000;
   const pm = pricesMtimeMs();
@@ -569,7 +593,7 @@ export function apiPricerange(req, res) {
 
 export function apiCollvalue(req, res) {
   if (!pricesAvailable()) {
-    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez price_seed.py (voir README).' });
+    return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const windows = { w1: 7, m1: 30, m3: 91, y1: 365, y3: 1095, y5: 1825, y10: 3650 };
   const today = todayOrdinal();
@@ -691,7 +715,7 @@ export function apiPriceSeed(req, res) {
   }
   try {
     const fd = fs.openSync(path.join(ROOT, 'price_seed.log'), 'a');
-    const child = spawn('python', ['price_seed.py', mode], { cwd: ROOT, detached: true, stdio: ['ignore', fd, fd] });
+    const child = spawn('python', [path.join('scripts', 'price_seed.py'), mode], { cwd: ROOT, detached: true, stdio: ['ignore', fd, fd] });
     child.on('error', e => console.error(`[price/seed] erreur : ${e.message}`));
     child.unref();
     fs.closeSync(fd);
@@ -701,10 +725,10 @@ export function apiPriceSeed(req, res) {
   }
 }
 
-/* Met à jour les prix du jour (AllPricesToday) en tâche de fond via price_seed.py (1×/jour max côté seed) */
+/* Met à jour les prix du jour (AllPricesToday) en tâche de fond via scripts/price_seed.py (1×/jour max côté seed) */
 export function apiToday(req, res) {
   try {
-    const child = spawn('python', ['price_seed.py', 'today'], { cwd: ROOT, detached: true, stdio: 'ignore' });
+    const child = spawn('python', [path.join('scripts', 'price_seed.py'), 'today'], { cwd: ROOT, detached: true, stdio: 'ignore' });
     child.on('error', e => console.error(`[price/today] erreur : ${e.message}`));
     child.unref();
     sendJson(res, 200, { ok: true, started: true });
