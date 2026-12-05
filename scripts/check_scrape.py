@@ -3,19 +3,20 @@
    affiche pour un format/annee avec ce qui est reellement dans mtgtop8.sqlite.
 
    Usage :
-     python check_scrape.py [FORMAT] [YEAR] [--decks] [--max-events N]
+     python scripts/check_scrape.py [FORMAT] [YEAR] [--decks] [--max-events N]
    - sans --decks : compare seulement les evenements (listing pagine, rapide)
    - --decks      : fetche chaque page event et compare les decks (did) un par un
    Exemples :
-     python check_scrape.py PREM 2022 --decks     # controle fin PREM 2022
-     python check_scrape.py                       # tous formats, annee en cours, events only
-   Rapport JSON ecrit dans check_report.json (a cote du script).
+     python scripts/check_scrape.py PREM 2022 --decks     # controle fin PREM 2022
+     python scripts/check_scrape.py               # tous formats, annee en cours, events only
+   Rapport JSON ecrit dans check_report.json (a la racine du depot).
    Outil de dev cote projet uniquement : non publie dans le client."""
 import json, os, sqlite3, sys, time
 
 from scraper import DB, FORMATS, YEAR, DELAY, get, parse_event_rows, find_meta_year, parse_event_page
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__))   # scripts/
+ROOT = os.path.dirname(HERE)                        # racine du depot
 
 
 def site_events(fmt, year):
@@ -101,7 +102,7 @@ def main():
                   f"manquants={len(miss_dids)} ({len(res['events_incomplets'])} events incomplets)", flush=True)
         report["formats"][f] = res
     c.close()
-    with open(os.path.join(HERE, "check_report.json"), "w", encoding="utf-8") as fp:
+    with open(os.path.join(ROOT, "check_report.json"), "w", encoding="utf-8") as fp:
         json.dump(report, fp, ensure_ascii=False, indent=1)
     print("rapport -> check_report.json", flush=True)
 

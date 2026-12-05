@@ -41,8 +41,8 @@ uniquement hors `server/`.
 | Tester un changement | `node server/server.js 3999` + `curl` des endpoints touchés, puis kill par PID |
 | Syntaxe JS modifié | `node --check <fichier.js>` ; côté Svelte : `npm run check` (svelte-check) |
 | Syntaxe Python modifié | `python -m py_compile <fichier.py>` |
-| Prix du jour / fusion hebdo | `python price_seed.py today` / `weekly` (aussi via `POST /api/price/today`) |
-| Scrape MTGTop8 | `python scrape_run.py`, ou `POST /api/scrape` (status : `GET /api/scrape/status`) ; ciblé : `python scrape_year.py <annee> <FORMAT> [secs] [--recheck]` ou `POST /api/scrape/one` |
+| Prix du jour / fusion hebdo | `python scripts/price_seed.py today` / `weekly` (aussi via `POST /api/price/today`) |
+| Scrape MTGTop8 | `python scripts/scrape_run.py`, ou `POST /api/scrape` (status : `GET /api/scrape/status`) ; ciblé : `python scripts/scrape_year.py <annee> <FORMAT> [secs] [--recheck]` ou `POST /api/scrape/one` |
 
 ## Arborescence
 
@@ -53,10 +53,10 @@ MTG Studio/                  racine du dépôt
 ├── src/                     client SvelteKit (routes/, lib/) — ajoutez-y le nouveau front
 ├── skills/                  skills réutilisables (index dans skills/README.md)
 ├── mtg_data.db              état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL, jamais servie
-├── prices.db                prix Cardmarket + métadonnées cartes + séries temporelles (price_seed.py / MTGJSON)
+├── prices.db                prix Cardmarket + métadonnées cartes + séries temporelles (scripts/price_seed.py / MTGJSON)
 ├── mtgtop8.sqlite           tournois/decks MTGTop8 2026 — exposés via /api/decks/*
-├── price_seed.py            seed/màj de prices.db (modes : today, weekly, cards, cardsmeta, prices) — Python stdlib
-├── scraper.py, crawl.py, scrape_run.py, scrape_year.py, check_scrape.py   scraping MTGTop8 (check_scrape.py = lecture seule, non publié dans le client)
+├── scripts/                 scripts Python stdlib : price_seed.py (seed/màj prices.db : today, weekly, cards, cardsmeta, prices),
+│                            scraper.py + crawl.py + scrape_run.py + scrape_year.py (scraping MTGTop8), check_scrape.py (contrôle lecture seule)
 ├── API.md                   source de vérité des endpoints + schémas des 3 BDD
 ├── README-APP.md            mode d'emploi humain (3 niveaux de mise à jour)
 ├── gotchas.md               pièges du projet — à lire avant toute tâche
@@ -71,7 +71,7 @@ Vibe charge automatiquement l'AGENTS.md du dossier touché (découverte lazy) :
 - `js/AGENTS.md` — client vanilla (transitoire) : modules ES, `esc()`, prix = `prices.db` uniquement, index DECKS, popup carte, thèmes
 - Communs : `API.md` (endpoints + schémas des 3 BDD), `gotchas.md` (pièges, lu avant toute tâche), `skills/` (procédures)
 
-Invariants clés : 3 bases = `mtg_data.db` (état, `SYNC_KEYS`) / `prices.db` (prix + métas) / `mtgtop8.sqlite` (decks) ; prix affichés côté client = `GET /api/prices/last` → `dbPrice()` ; decks servis à la demande via `/api/decks/search|deck|meta|stats|playable|arch|topcards` (`decks.json.gz` abandonné) ; MTGJSON ~3 mois d'historique → `price_seed.py today` quotidien + `weekly`.
+Invariants clés : 3 bases = `mtg_data.db` (état, `SYNC_KEYS`) / `prices.db` (prix + métas) / `mtgtop8.sqlite` (decks) ; prix affichés côté client = `GET /api/prices/last` → `dbPrice()` ; decks servis à la demande via `/api/decks/search|deck|meta|stats|playable|arch|topcards` (`decks.json.gz` abandonné) ; MTGJSON ~3 mois d'historique → `scripts/price_seed.py today` quotidien + `weekly`.
 
 ## Git
 
@@ -88,6 +88,6 @@ Base de travail = `developpement` (jamais `main` directement), une branche `dev-
 - **Migration SvelteKit (2026-12-01)** : le client passe sur SvelteKit (branche `dev-migrationSvelteKit`, branches `dev-svelte-*`) — **plan détaillé : `MIGRATION-SVELTEKIT.md`, obligatoire avant toute tâche front**. Dépendances npm autorisées côté client/build uniquement ; `server/` reste en stdlib Node. Dev : client sur :5173 (proxy Vite `/api` → :3000). Prod : build statique (`adapter-static`, ssr désactivé) servi par le serveur Node sur :3000. L'ancien client vanilla (`index.html` + `js/`) reste en place jusqu'au cutover final.
 - Decks MTGTop8 servis depuis `mtgtop8.sqlite` via `/api/decks` (décision 2026-11-17, remplace `decks.json.gz`).
 - L'app reste locale ; pas d'exposition publique.
-- Mise à jour hebdo des prix/decks gérée via `price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
+- Mise à jour hebdo des prix/decks gérée via `scripts/price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
 - Thèmes UI : uniquement `darkmode` (défaut) et `lightmode` (ex « Refreshing Summer fun »), switch dans la topbar (`#theme-toggle` dans `index.html`, icônes `assets/sun.svg` = lightmode / `assets/moon.svg` = darkmode, câblé dans `js/main.js`) ; les anciens ids localStorage sont migrés dans `js/core/themes.js` (`refreshing-summer` → `lightmode`, autres → `darkmode`).
 - La popup carte unique remplace `openAddPopup` (supprimé).

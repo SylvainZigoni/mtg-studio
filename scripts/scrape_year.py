@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Scraping MTGTop8 pour UNE annee et UN format.
-   Usage : python scrape_year.py <annee> <FORMAT> [secondes_crawl] [--recheck]
+   Usage : python scripts/scrape_year.py <annee> <FORMAT> [secondes_crawl] [--recheck]
    --recheck : remet d'abord les events du couple format/annee a fetched=0 pour re-lister leurs decks
    (utile apres un fix de parsing : les decks deja presents ne sont ni re-telecharges ni doubles).
-   Ex    : python scrape_year.py 2022 PREM 3600
+   Ex    : python scripts/scrape_year.py 2022 PREM 3600
    Anti-doublon : cles primaires (eid, did, did+board+card) + INSERT OR IGNORE / REPLACE,
    relancer ne cree aucun doublon. Ecrit scrape_status.json (lu par GET /api/scrape/status)."""
 import json, os, subprocess, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-STATUS = os.path.join(HERE, "scrape_status.json")
-LOG = os.path.join(HERE, "scrape.log")
+HERE = os.path.dirname(os.path.abspath(__file__))   # scripts/ (scraper.py est à côté)
+ROOT = os.path.dirname(HERE)                        # racine du dépôt
+STATUS = os.path.join(ROOT, "scrape_status.json")
+LOG = os.path.join(ROOT, "scrape.log")
 
 sys.path.insert(0, HERE)
 from scraper import FORMATS, YEAR, db

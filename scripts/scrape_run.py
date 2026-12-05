@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Scraping MTGTop8 complet : phase1 (listing des tournois 2026) puis crawl (decks + cartes).
    Ecrit scrape_status.json, lu par le serveur Node (POST /api/scrape, GET /api/scrape/status).
-   Usage : python scrape_run.py [secondes_crawl]   (defaut 3600)"""
+   Usage : python scripts/scrape_run.py [secondes_crawl]   (defaut 3600)"""
 import json, os, subprocess, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-STATUS = os.path.join(HERE, "scrape_status.json")
-LOG = os.path.join(HERE, "scrape.log")
+HERE = os.path.dirname(os.path.abspath(__file__))   # scripts/ (scraper.py et crawl.py sont à côté)
+ROOT = os.path.dirname(HERE)                        # racine du dépôt
+STATUS = os.path.join(ROOT, "scrape_status.json")
+LOG = os.path.join(ROOT, "scrape.log")
 
 def write_status(**kw):
     st = {}
