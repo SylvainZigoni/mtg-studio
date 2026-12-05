@@ -7,6 +7,12 @@ import { writable } from 'svelte/store';
 
 const THEME_KEY = 'mtg_theme';
 
+/** Les deux thèmes disponibles (métadonnées pour le sélecteur de la vue Paramètres). */
+const THEMES = [
+	{ id: 'darkmode', name: 'Dark mode', swatch: '#5b8cff' },
+	{ id: 'lightmode', name: 'Light mode', swatch: '#a85600' }
+];
+
 /* Anciens ids supprimés -> thème de repli (refreshing-summer devient lightmode,
    tout le reste retombe sur darkmode) */
 /** @type {Record<string, string>} */
@@ -49,10 +55,14 @@ function createTheme() {
 			set(readStored());
 			document.documentElement.dataset.theme = readStored();
 		},
+		/** applique un thème précis (sélecteur de la vue Paramètres) */
+		apply,
 		toggle() {
 			return apply(readStored() === 'darkmode' ? 'lightmode' : 'darkmode');
 		}
 	};
 }
+
+export { THEMES };
 
 export const theme = createTheme();

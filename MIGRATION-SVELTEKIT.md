@@ -73,7 +73,7 @@ Sous-étapes de la branche 9 (décision 2026-12 : `dev-svelte-misc-views` décou
 | 9.2 | `dev-svelte-stats` | stats (onglets Global / Par format / Par archétype / Contre mes amis + matrice des matchups en 5e onglet ; KPI, donut winrate, barres par mois, impact mulligans/toss via `#lib/model/charts.js`) | livrée |
 | 9.3 | `dev-svelte-browse` | browse (onglets Par extension / Recherche avancée + détail d'extension : tableau sets triable complétion/valorisation via `/api/setvalues`, requête Scryfall + filtres avancés + jauge prix `PriceRange`, pager 175, tuiles `CardThumb` -> `showCardInfo`, autocomplétions nom/artiste, alias noms localisés) | livrée |
 | 9.4 | `dev-svelte-market` | market (Marché MKM) : onglets Cartes/Éditions, filtres + jauge de dates à 2 curseurs sur la timeline (`PriceDaterange`), KPI (évolution totale + podiums top/flop, impact collection, valorisation totale `Sparkline`), tableau trié côté serveur + pagination, sparklines `SparkMini`, vue Éditions (coût par extension, tri local, clic -> filtre set en vue Cartes) | livrée |
-| 9.5 | `dev-svelte-settings` | settings (réglages) | à faire |
+| 9.5 | `dev-svelte-settings` | settings (réglages) : thème (select + swatches via store `#lib/stores/theme.js`), réglages Cardmarket MKM (jetons, test connexion, vacances, export CSV « a vendre »), scraping MTGTop8 (lancement + grille format × année + statut polling) et mise à jour des prix prices.db (today/weekly + statut polling + timeline des jours via `PriceTimeline.svelte`) | livrée |
 | — | — | `statscoll` (stats collection) | **placeholder conservé**, hors scope de l'étape 9 pour l'instant |
 
 Règles de flux :
