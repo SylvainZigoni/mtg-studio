@@ -13,6 +13,7 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 ### Bases de données (SQLite)
 
 - `"set"` est un mot-clé → toujours quoter `"set"` ; `last_date` a une affinité TEXT.
+- Dans une chaîne SQL passée à `executescript`, `#` n'est PAS un commentaire → `sqlite3.OperationalError: unrecognized token: "#"` et tout le script plante (piège tombé dans `init_db()` de `price_seed.py` le 2026-12-05 : tous les modes crashaient au démarrage). Utiliser `--`.
 - Blob de prix (`prices.db.series`) : `uint32 count` puis paires `(int32 jour_ordinal, float32 prix)` little-endian — décoder avec `blobPoints`/`blobAt` (`server/utils/pricesDb.js`).
 
 ### Fichiers servis en HTTP
