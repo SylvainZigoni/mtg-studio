@@ -1,19 +1,24 @@
 # MTG Studio — app de collection, méta et stats Magic
 
-> **Version 2026-11-16b** — serveur basculé en Node.js zéro dépendance (phase 2 : `server/` découpé en routes/contrôleurs/middlewares/utils, client en modules ES + CSS séparé).
+> **Version 2026-12** — serveur Node.js zéro dépendance + client SvelteKit (SPA statique, migration terminée).
 
 ## Contenu
-- `server/server.js` : le serveur à lancer (Node >= 22.5, zéro dépendance npm : `node:http` + `node:sqlite`). Sert l'app + enregistre vos données dans SQLite
+- `server/server.js` : le serveur à lancer (Node >= 22.5, zéro dépendance npm : `node:http` + `node:sqlite`). Sert le build du client (`build/`) + `/assets/*` + enregistre vos données dans SQLite
 - `server/` : routes (`routes/`), contrôleurs (`controllers/`), middlewares (`middleware/`), utilitaires (`utils/`)
-- `index.html` + `css/` + `js/` : l'application (client en modules ES, `css/reset.css` puis `css/app.css`)
+- `src/` : l'application client SvelteKit (routes, composants, stores, `app.html`/`app.css`) ; `static/` copié tel quel dans le build
+- `build/` : build statique du client (`npm run build`, gitigné) — c'est ce que le serveur sert sur :3000
 - `mtgtop8.sqlite` : base du scraper MTGTop8 (tournois 2026, decks, cartes) ; l'app la lit via `/api/decks/*` (`search`, `deck`, `meta`, `stats`, `playable`, `arch`, `topcards`), servie par le serveur Node
 - `scripts/price_seed.py` : construit/met à jour `prices.db` depuis MTGJSON (reste en Python, appelé aussi par le serveur pour les prix du jour)
 
 ## Lancer l'app (recommandé)
 ```
+npm run build                # build du client SvelteKit -> build/ (à refaire après chaque modif de src/)
 node server/server.js        # ou : npm start
 ```
 Ouvrez http://localhost:3000 (port personnalisable : `node server/server.js 8000`)
+
+En développement, le client peut tourner à part : `npm run dev` → http://localhost:5173
+(proxy Vite `/api` + `/assets` vers le serveur Node sur :3000, à lancer à côté).
 
 Le serveur n'a **aucune dépendance** (API standard de Node) et crée
 automatiquement à côté de lui un fichier `mtg_data.db` : c'est la base SQLite

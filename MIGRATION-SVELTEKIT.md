@@ -1,7 +1,8 @@
-# MIGRATION-SVELTEKIT.md — plan de la migration du client vers SvelteKit
+# MIGRATION-SVELTEKIT.md — plan de la migration du client vers SvelteKit — **TERMINÉE (2026-12-05)**
 
 Décision actée le 2026-12-01 par Sylvain. Branche de travail : `dev-migrationSvelteKit` (créée depuis `developpement`, SHA 68fdb80).
 Ce fichier est la **référence complète et autonome** du chantier : toute personne ou agent (y compris sans historique de conversation) reprend ici.
+**Statut : migration terminée** — étapes 1–11 livrées, cutover effectué (branche `dev-svelte-cutover`), client vanilla (`index.html` + `js/` + `css/`) supprimé, `build/` servi par le serveur Node sur :3000. Ce fichier est désormais un **historique de décision**.
 
 ## 1. Architecture cible (choices figés, ne pas rouvrir sans demande)
 
@@ -9,7 +10,7 @@ Ce fichier est la **référence complète et autonome** du chantier : toute pers
 - **Le serveur Node actuel reste la seule source de vérité** : aucun endpoint `/api/*` n'est réimplémenté dans SvelteKit (règle « jamais de logique parallèle » conservée). `server/` reste en **stdlib Node, zéro dépendance npm**.
 - **Dépendances npm autorisées uniquement hors `server/`** (SvelteKit, Vite, plugins). Voir AGENTS.md → Règles absolues.
 - **Ports** : dev = client SvelteKit sur **:5173** (port Vite par défaut) avec proxy Vite `/api` → `http://localhost:3000` (le serveur Node doit tourner à côté). Prod = build statique servi par le serveur Node sur **:3000**, un seul process, `node server/server.js` inchangé.
-- **Transitoire** : le client vanilla (`index.html` + `js/` + `css/`) continue de fonctionner sur :3000 jusqu'au cutover (branche 11) ; il sert de référence de parité et de filet de sécurité. Ne pas le modifier, ne pas le supprimer avant le cutover.
+- **Transitoire (résolu au cutover)** : le client vanilla (`index.html` + `js/` + `css/`) a servi de référence de parité jusqu'à la branche 11, puis a été supprimé ; `build/` est servi par le serveur Node sur :3000.
 
 ## 2. Structure SvelteKit (conventions officielles)
 
@@ -63,7 +64,7 @@ Points de conformité : routage par fichiers (`src/routes`), alias `#lib` (Svelt
 | 8 | `dev-svelte-mydecks` | Decks perso : affichage uniquement (le builder est un MVP post-migration) | Oui |
 | 9 | `dev-svelte-misc-views` | matches, stats, browse, market, settings — découpé en sous-branches 9.1 → 9.5 (voir tableau ci-dessous) ; `statscoll` reste en placeholder | Oui |
 | 10 | `dev-svelte-perf` | Transitions entre vues (fondu 140 ms en opacité seule, `{#key}` sur le pathname), préchargement des chunks de route au survol des liens (`data-sveltekit-preload-code="hover"`), squelette de la grille collection (tuiles factices même gabarit + shimmer `.skel` en `var(--…)`), cache localStorage de la dernière page collection (`mtg_coll_last`, peinture instantanée au retour), `preview.proxy` dans vite.config. Re-check Lighthouse (build preview :4173) : perf 68 → 78, CLS 0,125 → 0,047, LCP 2,4 s → 2,0 s, TBT 1050 → 830 ms | livrée |
-| 11 | `dev-svelte-cutover` | Parité vérifiée, suppression de index.html + js/ + css/ (remplacés), docs réécrites (AGENTS.md, API.md §3, gotchas.md, README-APP.md), smoke CI | App finale |
+| 11 | `dev-svelte-cutover` | Parité vérifiée (10/10 routes), suppression de index.html + js/ + css/, `build/` servi par le serveur Node (fallback SPA 200.html, /assets/* depuis la racine), docs réécrites (AGENTS.md, API.md, gotchas.md, README-APP.md), CI smoke avec `npm run build` | **livrée** — app finale |
 
 Sous-étapes de la branche 9 (décision 2026-12 : `dev-svelte-misc-views` découpée en 5 sous-branches `dev-svelte-*`, toutes créées depuis `dev-migrationSvelteKit` au SHA de la PR32 `a19a17a`) :
 
@@ -94,6 +95,5 @@ Règles de flux :
 ## 6. Points d'attention de la migration (issus de gotchas.md)
 
 - CLS : le pattern « 1re vue attend sa 1re réponse API avant le 1er paint » ne s'applique qu'au boot ; ensuite squelettes/remplacement partiel.
-- Le client vanilla reste la référence de parité vue par vue jusqu'au cutover.
 - `npm run dev` sur :5173, le serveur sur :3000 à lancer séparément ; Ctrl+F5 sur :5173 pour le cache Vite.
-- Après le cutover : mettre à jour ce fichier (statut « terminé ») puis le garder comme historique de décision.
+- Cutover effectué (2026-12-05) : ce fichier est à jour (statut « terminé ») et conservé comme historique de décision. Après chaque modif de `src/` en prod : `npm run build` (le serveur sert `build/`, jamais `src/`).

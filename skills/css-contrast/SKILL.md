@@ -1,13 +1,13 @@
 ---
 name: css-contrast
-description: "Invoquer dès qu'on modifie une couleur, un thème (css/themes.css, css/app.css), un style inline JS ou un canvas : auditer les contrastes WCAG (texte >= 4.5:1), éviter blanc-sur-clair / noir-sur-foncé, et ne jamais mettre de couleur en dur hors exceptions documentées."
+description: "Invoquer dès qu'on modifie une couleur ou un thème (src/app.css, styles scopés des composants .svelte) : auditer les contrastes WCAG (texte >= 4.5:1), éviter blanc-sur-clair / noir-sur-foncé, et ne jamais mettre de couleur en dur hors exceptions documentées."
 ---
 
 # Maîtrise des contrastes CSS
 
 ## Règle d'or
-Toute couleur affichée passe par les variables de `css/themes.css` (sélecteurs
-`html[data-theme="…"]`, thème posé par `js/core/themes.js`). **Jamais de couleur en dur**
+Toute couleur affichée passe par les variables de thème de `src/app.css` (sélecteurs
+`html[data-theme="…"]`, thème posé par le store `#lib/stores/theme.js`). **Jamais de couleur en dur**
 hors exceptions volontaires et documentées : pastilles `.cond-*` (fixes par design),
 bulles de tooltip canvas (`rgba(20,22,30,.92)` + texte `#fff` — fond sombre dans les deux thèmes),
 placeholder image carte (`background:#000`).
@@ -22,9 +22,10 @@ placeholder image carte (`background:#000`).
 ```
 node skills/css-contrast/contrast_audit.cjs
 ```
-Le script parse chaque thème de `themes.css`, calcule les ratios des paires sémantiques
+Le script parse chaque thème de l'ancien `css/themes.css` (client vanilla supprimé au
+cutover 2026-12 — à repointer sur `src/app.css`), calcule les ratios des paires sémantiques
 (texte/fond, muted, accent, on-accent, topbar, chip, lettres de mana, icône du switch…)
-et scanne les couleurs en dur hors thèmes dans `css/`, `index.html` et `js/`.
+et scanne les couleurs en dur hors thèmes.
 **Toute paire de texte doit sortir OK (>= 4.5).** Nouvelle paire sémantique → l'ajouter
 à la liste `PAIRS` du script.
 

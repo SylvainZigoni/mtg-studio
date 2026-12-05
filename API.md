@@ -30,13 +30,13 @@ Schémas :
   - Pièges SQLite (`"set"` à quoter, `last_date` TEXT) : voir `gotchas.md` → « Bases de données ».
 - `mtgtop8.sqlite` : `formats`, `events(eid PK, …, fetched)`, `decks(did PK, eid, …, fetched)`, `deck_cards(did, board, card, qty)`, + recherche par carte : index `ix_cards_card` (utilisé par le filtre `card=` exact) ; `cards(card PK)` + `cards_fts` (FTS5 trigram) + triggers `cards_ai`/`cards_fts_ai` = dictionnaire des noms maintenu pour une future autocomplétion — migration one-shot `PRAGMA user_version=2` (backfill dans `db()` de `scripts/scraper.py`, **commit explicite** requis).
 
-**Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`js/core/pricedb.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
+**Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`#lib/model/util.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
 
-**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée **à la demande** (lazy, une seule fois) par les vues qui affichent des prix — `loadLastPrices()` dans `js/core/pricedb.js` (`dbPrice(sfid, foil)`), jamais au boot. Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
+**Source de vérité côté client pour les prix affichés** : `GET /api/prices/last` → map `scryfall_id -> [last_norm, last_foil]`, chargée **à la demande** (lazy, une seule fois) par les vues qui affichent des prix — `loadLastPrices()` dans `#lib/stores/prices.js` (`dbPrice(sfid, foil)`), jamais au boot. Repli Scryfall UNIQUEMENT pour le calcul de valeur de set si `prices.db` absent.
 
-**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, helper `langFlagHTML(code)` dans `js/core/util.js`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, helper `manaCostHTML` dans `js/core/mana.js`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
+**Images** : dérivées du `scryfall_id` — `https://cards.scryfall.io/<size>/front/<c1>/<c2>/<uuid>.jpg` (1 caractère par dossier, testé 200 en HEAD). **Drapeaux de langue** : `/assets/icons/flags/<code>.svg` (statique, composant `LangFlag.svelte`). **Symboles de mana** : `/assets/icons/mana/<CODE>.svg` (statiques, composant `ManaCost.svelte`) — un code absent du set local est téléchargé à la volée depuis `svgs.scryfall.io`, mis en cache localStorage, puis persisté dans `assets/icons/mana/` via `POST /api/mana/symbol`.
 
-**Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`paper()` dans `js/core/scryfall.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
+**Scryfall (API externe, client uniquement)** : métadonnées, recherche avancée, autocomplétion — toujours avec `game:paper` (`#lib/scryfall/index.js`). Ne JAMAIS scanner Scryfall pour les prix ou la recherche Marché (trop lent) : tout est dans `prices.db`.
 
 ---
 
@@ -44,7 +44,7 @@ Schémas :
 
 - Réponses JSON : `{ ok: true, … }` ; erreurs `{ ok: false, error }` avec 400 (params), 404 (inconnu), 409 (déjà en cours), 500 (erreur interne), 501 (non implémenté), 502 (calcul en échec), 503 (base absente — message dit quoi lancer).
 - Caches serveur : TTL 12 h (`MARKET_TTL`), invalidés par le **mtime des fichiers lus** (`prices.db` + `mtg_data.db` pour le marché, `mtgtop8.sqlite` pour les decks) — piège WAL (mtime `-wal`/`-shm`, `dataMtimeMs()`) : `gotchas.md` → « Caches & mtime ».
-- Fichiers statiques : `/` → `index.html` (`Cache-Control: no-cache`), autres fichiers avec `Last-Modified` + `304` ; **les `*.db` ne sont jamais servis**.
+- Fichiers statiques : `/` → `build/index.html` (`Cache-Control: no-cache`), routes client inconnues → fallback SPA `build/200.html`, `/assets/*` et `/_app/immutable/*` servis `immutable` 1 an depuis la racine/build, autres fichiers avec `Last-Modified` + `304` ; **les `*.db` ne sont jamais servis**.
 
 ---
 
@@ -160,19 +160,19 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 | Donnée | Endpoint / module client | À NE PAS faire |
 |---|---|---|
-| Prix affiché (tuiles, popup, collection) | `/api/prices/last` → `js/core/pricedb.js` `dbPrice(sfid, foil)` | ne pas appeler Scryfall pour un prix |
-| Timeline jours historisés + jauge dates | `/api/prices/days` → `priceDays()` / `mountPriceTimeline()` | — |
-| Historique/sparkline d'une carte (popup fiche) | `/api/price?sfid=` → sparkline 2 courbes via `R.drawSpark` (normal+foil) ; `loadPriceChart`/`drawPriceChart` restent exposés via R (marché) | — |
+| Prix affiché (tuiles, popup, collection) | `/api/prices/last` → `#lib/stores/prices.js` `dbPrice(sfid, foil)` | ne pas appeler Scryfall pour un prix |
+| Timeline jours historisés + jauge dates | `/api/prices/days` → `priceDays()` (`#lib/api/prices.js`) / `PriceTimeline.svelte`, `PriceDaterange.svelte`, `EvRange.svelte` | — |
+| Historique/sparkline d'une carte (popup fiche) | `/api/price?sfid=` → `Sparkline.svelte` (normal+foil) ; marché : `SparkMini.svelte` | — |
 | Recherche Marché (cartes) | `/api/market/cards` (100 % `prices.db`) | ne pas paginer Scryfall |
 | Recherche Marché (éditions) | `/api/market/sets` (100 % `prices.db` + collection `mtg_data.db`) | ne pas paginer Scryfall |
 | Top/flop, valeur collection, valeur par set | `/api/market`, `/api/collvalue`, `/api/setvalues` | — |
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
-| Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `js/core/model.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
-| Decks perso / dossiers de decks / matchs / tags | `/api/state` (petites SYNC_KEYS) → `js/core/store.js` | — |
-| Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`js/core/scryfall.js`) — exclure les impressions `memorabilia`/Art Series (`isMemorabiliaPrint`) et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
-| Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`js/core/cardimg.js` `cardImgTag`) partout ; le zoom au survol (`data-zoom`) reste sur le CDN `large` | — |
-| Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`js/core/mana.js` `manaCostHTML`/`fetchManaSym`) | idem — visuel uniquement, aucun prix |
-| Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis `sfCardByName` (`gatherMeta`, `js/views/decks.js`) | le repli Scryfall reste métadonnées uniquement |
+| Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `#lib/api/collection.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
+| Decks perso / dossiers de decks / matchs / tags | `/api/state` (petites SYNC_KEYS) → `#lib/stores/state.js` | — |
+| Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`#lib/scryfall/index.js`) — exclure les impressions `memorabilia`/Art Series et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
+| Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`CardThumb.svelte`) partout ; le zoom au survol reste sur le CDN `large` | — |
+| Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`ManaCost.svelte`) | idem — visuel uniquement, aucun prix |
+| Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis recherche par nom (`gatherMeta`, `#lib/scryfall/index.js`) | le repli Scryfall reste métadonnées uniquement |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
 
-*Dernière revue : 2026-11-26.*
+*Dernière revue : 2026-12-05.*

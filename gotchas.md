@@ -4,7 +4,7 @@ Lu obligatoirement avant toute tâche (référencé par `AGENTS.md`). Chaque nou
 
 ## À ne jamais faire
 
-Voir **AGENTS.md → « Règles absolues »** (LF partout, prix = `prices.db` uniquement, `*.db` jamais servis, grep avant d'écrire, lire avant d'éditer, cohérence `index.html`/`js/`, test sur port neuf, pas de `2>nul`…).
+Voir **AGENTS.md → « Règles absolues »** (LF partout, prix = `prices.db` uniquement, `*.db` jamais servis, grep avant d'écrire, lire avant d'éditer, build client obligatoire après modif de `src/`, test sur port neuf, pas de `2>nul`…).
 
 Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `read_file` (les guillemets y sont échappés).
 
@@ -32,6 +32,8 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 ### Collection servie par API — jamais chargée en bloc côté client
 
+> Les références `js/…` ci-dessous sont historiques (client vanilla supprimé) ; côté SvelteKit les équivalents sont dans `#lib/api/collection.js`, `#lib/stores/state.js`, `#lib/scryfall/index.js`.
+
 - `mtg_collection` (~12 Mo pour 46 k entrées) n'est PLUS une `SYNC_KEYS` : le boot fait `GET /api/state?keys=<petites clés>` (`pullState` dans `js/core/model.js` supprime aussi l'ancienne clé localStorage) et ne télécharge plus la collection. La vue Collection est **paginée côté serveur** (`GET /api/collection?page&limit&filtres&sort` — métadonnées + prix joints depuis prices.db dans la réponse, `loading="lazy"` sur les vignettes), les badges ×N passent par `/api/collection/qty?pairs=…`, l'analyse « possédé » des decks par `/api/collection/qty?names=…` (`analyzeList` async dans `js/views/decks.js`), et chaque mutation est **unitaire** (`POST /api/collection/entry|patch|remove|bulk|import`) suivie d'un rechargement de la page — plus de POST de 12 Mo à chaque sauvegarde. Ne jamais réintroduire un chargement global de la collection côté client (12 Mo au boot = app inutilisable, crash Firefox au rendu de 46 k lignes DOM + 46 k `<img>`).
 - Serveur : ne JAMAIS faire de lookup métadonnées par entrée en boucle avec mtime recalculé à chaque appel — `metaFor` (`collectionController.js`) passe par une map `(UPPER(set)|cn)` préchargée en UN scan `cards LEFT JOIN series` (cache mtime), et `pricesMtime()` y est **throttlée à 500 ms** car appelée dans les comparateurs de tri (46 k entrées × ~15 comparaisons ≈ 700 k appels × 3 `statSync` = ~30 s de freeze sinon). Les clés de tri sont précalculées UNE fois par requête, pas dans le comparateur.
 - Le miroir mémoire `mem` de `js/core/store.js` ne concerne plus que les petites clés `SYNC_KEYS` (protection quota localStorage ~10 Mo UTF-16) : `store.raw(k)` lit `mem` d'abord, `persistRaw()` y écrit toujours puis localStorage en best-effort.
@@ -40,7 +42,9 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 - `/api/decks/arch` a un **cache serveur** (`archResultCache` dans `decksController.js`, clé = params, invalidé par `decksVersion` comme `searchCountCache`) : ~450 ms froid, ~20 ms chaud. Ne pas supprimer ce cache (l'agrégat GROUP BY sur 248 k decks coûte ~1 s).
 - `MAX_BODY` (`server/utils/http.js`) = **40 Mo** (import/export d'une grosse collection). App locale 127.0.0.1 uniquement, jamais exposée.
 
-### Client (DOM, canvas, images)
+### Client (DOM, canvas, images) — HISTORIQUE client vanilla
+
+> Cette section décrit le client vanilla (`index.html` + `js/` + `css/`), **supprimé au cutover SvelteKit (2026-12, branche `dev-svelte-cutover`)**. Conservée comme historique ; les règles toujours vraies en SvelteKit sont dans la section suivante.
 
 - Un `<canvas>` ne résout pas `var(--…)` dans `strokeStyle`/`fillStyle` (affectation ignorée, couleur parasite héritée) : résoudre la couleur via `getComputedStyle(document.documentElement).getPropertyValue('--accent')` (et ne JAMAIS écrire `fillStyle = 'var(--…)'`, pattern interdit par la CI). Ne pas hardcoder non plus les couleurs du thème sombre (`#e8eaf0`, `#232838`…) : en thème clair elles deviennent illisibles — toujours passer par `--text`/`--muted`/`--panel2` résolus. Les graphiques peuvent recevoir des `var(--…)` en argument : `chartDonut`/`chartBars` (`js/views/stats.js`) les résolvent eux-mêmes via `getComputedStyle` avant `fillStyle`.
 - **Icône thémée en `<img>`** : un SVG en `fill="currentColor"` servi via `<img>` rend en noir, le CSS `color` ne traverse pas la balise — pour une icône qui suit le thème, utiliser un masque CSS (`background: var(--text)` + `mask-image: url(…)`, ex. `#theme-toggle .ticon` dans `app.css`).

@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [developpement]
+    branches: [developpement, dev-migrationSvelteKit]
   push:
     branches: [developpement]
 
@@ -18,36 +18,43 @@ jobs:
         with:
           node-version: '22.x'   # package.json engines: node >= 22.5
 
-      - name: Syntaxe JS (node --check sur server/, js/, .vibe/hooks/)
+      - name: Syntaxe JS (node --check sur server/, .vibe/hooks/)
         run: |
-          find server js .vibe/hooks -name '*.js' -print0 | while IFS= read -r -d '' f; do
+          find server .vibe/hooks -name '*.js' -print0 | while IFS= read -r -d '' f; do
             node --check "$f" || exit 1
           done
 
-      - name: Syntaxe Python (scripts racine)
+      - name: Syntaxe Python (scripts/)
         run: python3 -m py_compile scripts/price_seed.py scripts/scraper.py scripts/crawl.py scripts/scrape_run.py scripts/scrape_year.py scripts/check_scrape.py
 
       - name: Anti-régression (patterns interdits dans le code)
         run: |
           # chaque ligne échoue le step si le pattern est trouvé (git grep exit 0 = match)
-          ! git grep -n 'GET /api/decks"' -- server js index.html          # endpoint supprimé, ne pas ressusciter
-          ! git grep -n 'decks\.json' -- server js index.html              # dataset abandonné
-          ! git grep -n "order:'eur'" -- js                                # jamais de tri prix via Scryfall
-          ! git grep -n 'eur>=\|eur<=' -- js                               # jamais de filtre prix via Scryfall
-          ! git grep -n 'console\.log' -- js                               # pas de logs côté client
-          ! git grep -nE '(fillStyle|strokeStyle)[^;]*var\(--' -- js       # canvas ne résout pas var(--…)
-          ! git grep -l $'\r' -- '*.js' '*.py' '*.md' '*.html' '*.css' '*.yml' '*.toml'   # projet 100 % LF
+          ! git grep -n 'GET /api/decks"' -- server src          # endpoint supprimé, ne pas ressusciter
+          ! git grep -n 'decks\.json' -- server src              # dataset abandonné
+          ! git grep -n "order:'eur'" -- src                     # jamais de tri prix via Scryfall
+          ! git grep -n 'eur>=\|eur<=' -- src                    # jamais de filtre prix via Scryfall
+          ! git grep -n 'console\.log' -- src                    # pas de logs côté client
+          ! git grep -nE '(fillStyle|strokeStyle)[^;]*var\(--' -- src  # canvas ne résout pas var(--…)
+          ! git grep -l $'\r' -- '*.js' '*.py' '*.md' '*.html' '*.css' '*.svelte' '*.yml' '*.toml'   # projet 100 % LF
 
-      - name: Boot serveur + smoke API (port 3999)
+      - name: Install + build client SvelteKit
+        run: |
+          npm ci
+          npm run build
+
+      - name: Boot serveur + smoke API + SPA (port 3999)
         run: |
           node server/server.js 3999 &
           SRV=$!
           for i in $(seq 1 20); do curl -sf http://localhost:3999/api/health >/dev/null 2>&1 && break; sleep 0.5; done
           curl -sf http://localhost:3999/api/health   # attendu {"ok":true}
           HTML=$(curl -sf http://localhost:3999/)
-          echo "$HTML" | grep -q 'js/main.js'
-          ! echo "$HTML" | grep -q 'cloudflareinsights'   # regression anti-beacon
-          ! echo "$HTML" | grep -q 'pickbtn'               # code mort decks.json retiré
+          echo "$HTML" | grep -q '_app/immutable'              # build SvelteKit servi sur /
+          ! echo "$HTML" | grep -q 'cloudflareinsights'         # regression anti-beacon
+          # fallback SPA : les routes client rendent le shell SvelteKit
+          SPA=$(curl -sf http://localhost:3999/collection)
+          echo "$SPA" | grep -q '_app/immutable'
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3999/mtg_data.db)
           [ "$code" = "404" ] || [ "$code" = "403" ]      # les *.db ne sont jamais servis
           # bases absentes en CI (gitignées) -> 503 avec message clair, jamais de 500
