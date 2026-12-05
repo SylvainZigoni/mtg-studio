@@ -194,6 +194,34 @@ function resolveCollSfid(c, e) {
   return r2 ? r2.scryfall_id : null;
 }
 
+/* Résolution collection -> scryfall_id, mémoïsée par mtime de mtg_data.db (+ -wal/-shm) :
+   la résolution (set,cn)->sfid de chaque entrée (~46 k requêtes SQL) ne se refait que quand
+   la collection change, pas à chaque requête marché (sinon ~20 s perdues à chaque recherche
+   avec une nouvelle combinaison de filtres). */
+let collCache = { mtime: -1, sfidByEntry: null, qtyBySfid: null };
+function getCollCache(c) {
+  const mt = dataMtimeMs();
+  if (collCache.mtime === mt && collCache.sfidByEntry) return collCache;
+  const sfidByEntry = new Map(); // "SET|cn|foil|name" -> scryfall_id (ou null)
+  const qtyBySfid = new Map(); // "sfid|foil" -> qté totale possédée
+  for (const e of collectionEntries()) {
+    if ((e.qty || 1) <= 0) continue;
+    const sc = String(e.set || '').toUpperCase();
+    if (!sc) continue;
+    const key = sc + '|' + (e.cn ?? '') + '|' + (e.foil ? 1 : 0) + '|' + String(e.name || '').toLowerCase();
+    let sfid = sfidByEntry.get(key);
+    if (sfid === undefined) {
+      sfid = resolveCollSfid(c, e);
+      sfidByEntry.set(key, sfid);
+    }
+    if (!sfid) continue;
+    const k = sfid + '|' + (e.foil ? 1 : 0);
+    qtyBySfid.set(k, (qtyBySfid.get(k) || 0) + (e.qty || 1));
+  }
+  collCache = { mtime: mt, sfidByEntry, qtyBySfid };
+  return collCache;
+}
+
 function emptyMarketResult(from, to, limit) {
   return { ok: true, from: dayStr(from), to: dayStr(to), total: 0, page: 1, pages: 1, limit,
     kpi: { n: 0, up: 0, down: 0, flat: 0, median: null, avg: null,
@@ -204,7 +232,6 @@ function emptyMarketResult(from, to, limit) {
 
 function computeMarketCards(q, from, to) {
   const c = getPricesDb();
-  const entries = collectionEntries();
   const scopeColl = (q.scope || 'all') === 'collection';
   marketStatus.running = true; marketStatus.since = Date.now(); marketStatus.phase = 'recherche'; marketStatus.page = 0; marketStatus.cards = 0;
   try {
@@ -219,8 +246,11 @@ function computeMarketCards(q, from, to) {
     if (String(q.reserved) === '1' || String(q.reserved) === 'true') where.push('c.reserved = 1');
     const cols = String(q.colors || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
     if (cols.length) {
-      where.push('(' + cols.map(() => 'c.colors LIKE ?').join(' OR ') + ')');   // c:W or c:U
-      args.push(...cols.map(col => '%,' + col + ',%'));
+      const conds = cols.map(col => col === 'C'
+        ? "(c.colors IS NULL OR c.colors NOT GLOB '*[WUBRG]*')"   // C = incolore (colors vide/NULL, ex. ',,')
+        : 'c.colors LIKE ?');   // c:W or c:U
+      where.push('(' + conds.join(' OR ') + ')');
+      for (const col of cols) if (col !== 'C') args.push('%,' + col + ',%');
     }
     const types = String(q.types || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
     if (types.length) {
@@ -246,15 +276,8 @@ function computeMarketCards(q, from, to) {
     const rows = c.prepare(sql).all(...args);
     marketStatus.phase = 'prix'; marketStatus.cards = rows.length;
 
-    // qté collection par (scryfall_id, finition), entrée résolue via prices.db
-    const collMap = new Map();
-    for (const e of entries) {
-      if ((e.qty || 1) <= 0) continue;
-      const sfid = resolveCollSfid(c, e);
-      if (!sfid) continue;
-      const k = sfid + '|' + (e.foil ? 1 : 0);
-      collMap.set(k, (collMap.get(k) || 0) + (e.qty || 1));
-    }
+    // qté collection par (scryfall_id, finition) — mémoïsée par mtime de la collection
+    const collMap = getCollCache(c).qtyBySfid;
 
     const wantFoil = String(q.foil) === '1' ? true : String(q.foil) === '0' ? false : null;
     const out = [];
@@ -471,11 +494,12 @@ function computeMarketSets(from, to) {
     if (counted) a.n++;
   }
   // ---- impact collection : flat de la finition possédée (normal ou foil) x qté, par entrée
+  const collCacheSets = getCollCache(c);
   for (const e of collectionEntries()) {
     if ((e.qty || 1) <= 0) continue;
     const sc = String(e.set || '').toUpperCase();
     if (!sc) continue;
-    const sfid = resolveCollSfid(c, e);
+    const sfid = collCacheSets.sfidByEntry.get(sc + '|' + (e.cn ?? '') + '|' + (e.foil ? 1 : 0) + '|' + String(e.name || '').toLowerCase()) ?? null;
     if (!sfid) continue;
     const row = c.prepare('SELECT s.normal, s.foil FROM cards c JOIN series s ON s.uuid = c.uuid WHERE c.scryfall_id = ?').get(sfid);
     if (!row) continue;
