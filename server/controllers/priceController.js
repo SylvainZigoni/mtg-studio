@@ -7,7 +7,7 @@ import { getPricesDb, pricesAvailable, blobPoints, blobAt, dayStr, todayOrdinal 
 import { loadState } from './stateController.js';
 import { dataMtimeMs } from '../utils/db.js';
 import { sendJson } from '../utils/http.js';
-import { ROOT, PRICES_DB, DB_PATH } from '../utils/paths.js';
+import { ROOT, PRICES_DB } from '../utils/paths.js';
 
 const MARKET_WINDOWS = { '1w': 7, '1m': 30, '1y': 365, '3y': 1095, '5y': 1825, '10y': 3650, 'rel': null };
 const MARKET_TTL = 12 * 3600;

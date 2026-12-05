@@ -12,6 +12,9 @@ prices.db-shm
 mtgtop8.sqlite
 mtgtop8.sqlite-wal
 mtgtop8.sqlite-shm
+
+# --- Garde-fou global : les bases vivent dans data/ (voir DATA-DIR.md), JAMAIS commitées ---
+data/
 # decks.json.gz : abandonné (decks servis via /api/decks/* depuis mtgtop8.sqlite)
 decks.json.gz
 

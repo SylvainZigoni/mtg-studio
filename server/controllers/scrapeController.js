@@ -6,9 +6,9 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { sendJson } from '../utils/http.js';
 import { ROOT } from '../utils/paths.js';
+import { SNAPSHOT_DB } from '../utils/snapshotDb.js';
 
 const STATUS_FILE = path.join(ROOT, 'scrape_status.json');
-const SNAPSHOT_DB = path.join(ROOT, 'mtgtop8.sqlite');
 
 function readJsonFile(p, fallback) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); }

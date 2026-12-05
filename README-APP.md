@@ -36,7 +36,7 @@ modification est enregistrée unitairement (`POST /api/collection/…`) — voir
 matchs, decks perso et tags restent en localStorage).
 
 ## Sauvegarde et sécurité des données
-- `data/mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.
+- `data/mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder (avec son sidecar `-wal` s'il existe — serveur arrêté de préférence, sinon des écritures récentes peuvent manquer).
 - À chaque enregistrement, le serveur garde aussi un **snapshot** des 100
   dernières versions (table `snapshots`) : en cas de fausse manipulation,
   l'historique est récupérable.
