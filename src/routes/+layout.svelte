@@ -5,6 +5,8 @@
 	import { onMount } from 'svelte';
 	import { theme } from '#lib/stores/theme.js';
 	import { pullState, syncStatus } from '#lib/stores/state.js';
+	import { priceToday } from '#lib/api/prices.js';
+	import { scrapeStart } from '#lib/api/decks.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
 	import DeckViewerModal from '#lib/components/DeckViewerModal.svelte';
 	import Zoomer from '#lib/components/Zoomer.svelte';
@@ -48,9 +50,18 @@
 
 	const unsubscribe = theme.subscribe((/** @type {string} */ t) => (currentTheme = t));
 
+	/* budget crawl du scraping auto au lancement (phase1 tourne toujours en entier ;
+	   le crawl des decks est plafonné). Lancer manuel « complet » reste dispo en Paramètres. */
+	const BOOT_SCRAPE_SECS = 1800;
+
 	onMount(() => {
 		theme.init();
 		pullState(); // boot : petites clés SYNC_KEYS depuis /api/state (jamais la collection en bloc)
+		// tâches de fond au lancement, fire-and-forget (n'attendent pas le 1er paint) :
+		// prix du jour (1×/jour max côté serveur, comme le vanilla js/main.js) +
+		// scraping des derniers tournois MTGTop8 (409 ignoré si un scraping tourne déjà)
+		priceToday().catch(() => {});
+		scrapeStart(BOOT_SCRAPE_SECS).catch(() => {});
 		const mq = window.matchMedia('(max-width:900px)');
 		isMobile = mq.matches;
 		const onMq = () => (isMobile = mq.matches);
