@@ -6,7 +6,7 @@
    Sert l'app (index.html, css/, js/) ET enregistre les saisies
    (collection, classeurs, matchs, tags, decks perso, réglages Cardmarket)
    dans mtg_data.db (SQLite, à côté). Les prix sont lus dans prices.db
-   (généré/maintenu par price_seed.py, resté en Python).
+   (généré/maintenu par scripts/price_seed.py, resté en Python).
 
    Lancement :   node server/server.js          (port 3000)
                   node server/server.js 8000     (port personnalisé)
@@ -20,10 +20,10 @@
      GET  /api/price?sfid=…    -> historique d'une carte (prices.db)
      GET  /api/market?w=&scope=&limit=   -> top/flop (cache 12h)
      GET  /api/collvalue       -> valorisation de la collection
-     GET|POST /api/price/today -> lance price_seed.py today en arrière-plan
+     GET|POST /api/price/today -> lance scripts/price_seed.py today en arrière-plan
      GET|POST /api/mkm/settings, POST /api/mkm/* -> proxy signé OAuth Cardmarket
-     GET|POST /api/scrape, GET /api/scrape/status -> scraping MTGTop8 année en cours (scrape_run.py : phase1 + crawl)
-     POST /api/scrape/one {year,format,seconds}, GET /api/scrape/grid -> scraping ciblé année x format (scrape_year.py) + grille formats x années lue dans la snapshot
+     GET|POST /api/scrape, GET /api/scrape/status -> scraping MTGTop8 année en cours (scripts/scrape_run.py : phase1 + crawl)
+     POST /api/scrape/one {year,format,seconds}, GET /api/scrape/grid -> scraping ciblé année x format (scripts/scrape_year.py) + grille formats x années lue dans la snapshot
      GET  /api/decks/meta    -> compteurs (decks/events/cartes/max date, par format)
      GET  /api/decks/search  -> recherche paginee : view=events|decks, fmt, q, dateFrom, dateTo, players, sort, dir, page, limit
      GET  /api/decks/deck?did= -> 1 deck complet (13 champs, main/side)

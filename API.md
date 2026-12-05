@@ -16,19 +16,19 @@ autre source » : lire cette table avant toute nouvelle fonctionnalité.
 | Fichier | Rôle | Alimentation | Servie en HTTP ? |
 |---|---|---|---|
 | `mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`*.db` bloqués par le middleware statique) |
-| `prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
-| `mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scraper.py` / `scrape_run.py` / `scrape_year.py` | NON, exposée via `/api/decks*` |
+| `prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `scripts/price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
+| `mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scripts/scraper.py` / `scripts/scrape_run.py` / `scripts/scrape_year.py` | NON, exposée via `/api/decks*` |
 
 Schémas :
 
 - `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks`, `mtg_deck_folders` (dossiers des decks perso `[{id,name}]`, le deck porte `folderId`) ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
 - `prices.db` :
-  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, color_identity (JSON, identité recto+verso), type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, set_type)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `price_seed.py cardsmeta` (NULL avant la prochaine exécution).
+  - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, color_identity (JSON, identité recto+verso), type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, set_type)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `scripts/price_seed.py cardsmeta` (NULL avant la prochaine exécution).
   - `series(uuid PK, normal BLOB, foil BLOB, last_norm, last_foil, last_date)` — lien `cards.uuid = series.uuid`.
   - `meta(k, v)` — `today_done`, `last_weekly`, `run` (pid en cours).
   - **Blob de prix** : `uint32 count` (little-endian) puis `count` paires `(int32 jour_ordinal, float32 prix)` triées par jour. Décodage Node : `server/utils/pricesDb.js` (`blobPoints`, `blobAt`).
   - Pièges SQLite (`"set"` à quoter, `last_date` TEXT) : voir `gotchas.md` → « Bases de données ».
-- `mtgtop8.sqlite` : `formats`, `events(eid PK, …, fetched)`, `decks(did PK, eid, …, fetched)`, `deck_cards(did, board, card, qty)`, + recherche par carte : index `ix_cards_card` (utilisé par le filtre `card=` exact) ; `cards(card PK)` + `cards_fts` (FTS5 trigram) + triggers `cards_ai`/`cards_fts_ai` = dictionnaire des noms maintenu pour une future autocomplétion — migration one-shot `PRAGMA user_version=2` (backfill dans `db()` de `scraper.py`, **commit explicite** requis).
+- `mtgtop8.sqlite` : `formats`, `events(eid PK, …, fetched)`, `decks(did PK, eid, …, fetched)`, `deck_cards(did, board, card, qty)`, + recherche par carte : index `ix_cards_card` (utilisé par le filtre `card=` exact) ; `cards(card PK)` + `cards_fts` (FTS5 trigram) + triggers `cards_ai`/`cards_fts_ai` = dictionnaire des noms maintenu pour une future autocomplétion — migration one-shot `PRAGMA user_version=2` (backfill dans `db()` de `scripts/scraper.py`, **commit explicite** requis).
 
 **Jours** : ordinals proleptiques (ex. 739939 = 2026-11-19) ; conversion `dayStr()` côté serveur, `ordOf()/isoOf()` côté client (`js/core/pricedb.js`). Décalage de publication MTGJSON (1 jour) : `gotchas.md` → « Données externes ».
 
@@ -108,8 +108,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Route | Params | Réponse | Source |
 |---|---|---|---|
 | `GET /api/price/status` | — | `{ok, cards, series, lastPoint, todayDone, lastWeekly, run, mtime}` | `prices.db` `meta` + compteurs |
-| `POST /api/price/seed` | body `{mode: today\|weekly\|prices\|cards}` (défaut today) | `{ok, started, mode}` ; spawn `python price_seed.py <mode>` en arrière-plan (409 si déjà en cours, lu dans `meta.run`) | MTGJSON via `price_seed.py`, log `price_seed.log` |
-| `GET\|POST /api/price/today` | — | `{ok, started:true}` ; spawn `price_seed.py today` (point quotidien AllPricesToday) | MTGJSON |
+| `POST /api/price/seed` | body `{mode: today\|weekly\|prices\|cards}` (défaut today) | `{ok, started, mode}` ; spawn `python scripts/price_seed.py <mode>` en arrière-plan (409 si déjà en cours, lu dans `meta.run`) | MTGJSON via `scripts/price_seed.py`, log `price_seed.log` |
+| `GET\|POST /api/price/today` | — | `{ok, started:true}` ; spawn `scripts/price_seed.py today` (point quotidien AllPricesToday) | MTGJSON |
 
 ### Symboles de mana (assets locaux)
 
@@ -141,8 +141,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 | Route | Params | Réponse | Source |
 |---|---|---|---|
-| `POST /api/scrape` | body `{seconds}` (défaut 3600, min 60) | `{ok, started, seconds}` ; spawn `scrape_run.py` (409 si déjà en cours) | `mtgtop8.sqlite`, log `scrape.log` |
-| `POST /api/scrape/one` | body `{year, format: MO\|LE\|VI\|PAU\|PEA\|PREM\|EDH, seconds, recheck}` | `{ok, started, year, format, seconds, recheck}` ; spawn `scrape_year.py <year> <FORMAT> <secs> [--recheck]` | idem |
+| `POST /api/scrape` | body `{seconds}` (défaut 3600, min 60) | `{ok, started, seconds}` ; spawn `scripts/scrape_run.py` (409 si déjà en cours) | `mtgtop8.sqlite`, log `scrape.log` |
+| `POST /api/scrape/one` | body `{year, format: MO\|LE\|VI\|PAU\|PEA\|PREM\|EDH, seconds, recheck}` | `{ok, started, year, format, seconds, recheck}` ; spawn `scripts/scrape_year.py <year> <FORMAT> <secs> [--recheck]` | idem |
 | `GET /api/scrape/status` | — | `{ok, running, pid, phase, …}` lu dans `scrape_status.json` | fichier de statut |
 | `GET /api/scrape/grid` | — | `{ok, grid:{FORMAT:{année:{total, fetched}}}}` — nb de decks scrapés par format × année | `mtgtop8.sqlite` |
 

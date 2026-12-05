@@ -25,7 +25,7 @@ jobs:
           done
 
       - name: Syntaxe Python (scripts racine)
-        run: python3 -m py_compile price_seed.py scraper.py crawl.py scrape_run.py scrape_year.py check_scrape.py
+        run: python3 -m py_compile scripts/price_seed.py scripts/scraper.py scripts/crawl.py scripts/scrape_run.py scripts/scrape_year.py scripts/check_scrape.py
 
       - name: Anti-régression (patterns interdits dans le code)
         run: |

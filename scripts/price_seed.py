@@ -3,8 +3,8 @@
 price_seed.py (version 2026-11-14b) — construit prices.db (historique de prix Cardmarket) depuis MTGJSON.
 
 Deux étapes (relançables indépendamment) :
-  1) python3 price_seed.py prices      # AllPrices.json.gz -> table series (streaming, ~10-20 min)
-  2) python3 price_seed.py cards       # {SET}.json.gz de chaque extension -> table cards (noms, scryfall ids, ~15 min)
+  1) python3 scripts/price_seed.py prices  # AllPrices.json.gz -> table series (streaming, ~10-20 min)
+  2) python3 scripts/price_seed.py cards   # {SET}.json.gz de chaque extension -> table cards (noms, scryfall ids, ~15 min)
 
 Aucune dépendance : bibliothèque standard Python uniquement.
 Le fichier AllPrices.json.gz (148 Mo) est téléchargé automatiquement s'il est absent.
@@ -12,9 +12,10 @@ Le fichier AllPrices.json.gz (148 Mo) est téléchargé automatiquement s'il est
 import gzip, io, json, os, re, sqlite3, struct, sys, time, urllib.request
 
 BASE_URL = "https://mtgjson.com/api/v5"
-HERE = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(HERE, "prices.db")
-CACHE_DIR = os.path.join(HERE, "price_cache")
+HERE = os.path.dirname(os.path.abspath(__file__))   # scripts/
+ROOT = os.path.dirname(HERE)                        # racine du dépôt
+DB_PATH = os.path.join(ROOT, "prices.db")
+CACHE_DIR = os.path.join(ROOT, "price_cache")
 EPOCH_DAY = 24 * 60 * 60
 
 # ---------------------------------------------------------------- utilitaires

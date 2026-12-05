@@ -25,7 +25,7 @@ const rankOf = r => (REGULAR_SETS.includes(r.set_type) ? '0' : '1') + '|' + Stri
 export function getCardsMeta(req, res) {
   try {
     if (!pricesAvailable()) {
-      return sendJson(res, 503, { ok: false, error: 'prices.db absent — lancer `python price_seed.py cardsmeta`' });
+      return sendJson(res, 503, { ok: false, error: 'prices.db absent — lancer `python scripts/price_seed.py cardsmeta`' });
     }
     const db = getPricesDb();
     const names = [...new Set(String(req.query.names || '').split('|').map(s => s.trim()).filter(Boolean))].slice(0, MAX_NAMES);

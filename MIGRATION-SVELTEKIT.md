@@ -88,7 +88,7 @@ Règles de flux :
 
 ## 5. Ce qui est conservé tel quel
 
-- `server/` entier (routes, contrôleurs, middleware, utils), les 3 bases (`mtg_data.db`, `prices.db`, `mtgtop8.sqlite`), les scripts Python (`price_seed.py`, `scraper.py`…), `skills/`.
+- `server/` entier (routes, contrôleurs, middleware, utils), les 3 bases (`mtg_data.db`, `prices.db`, `mtgtop8.sqlite`), les scripts Python (`scripts/price_seed.py`, `scripts/scraper.py`…), `skills/`.
 - Les règles non-client de AGENTS.md/gotchas.md restent valables : LF partout, prix = prices.db uniquement, `.db` jamais servis ni commités, grep avant d'écrire, skill docs-update dans le même commit.
 
 ## 6. Points d'attention de la migration (issus de gotchas.md)
