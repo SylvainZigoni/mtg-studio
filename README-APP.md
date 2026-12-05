@@ -21,7 +21,7 @@ En développement, le client peut tourner à part : `npm run dev` → http://loc
 (proxy Vite `/api` + `/assets` vers le serveur Node sur :3000, à lancer à côté).
 
 Le serveur n'a **aucune dépendance** (API standard de Node) et crée
-automatiquement à côté de lui un fichier `mtg_data.db` : c'est la base SQLite
+automatiquement dans `data/mtg_data.db` (les 3 BDD vivent dans `data/`) : c'est la base SQLite
 où sont enregistrées vos saisies (collection avec éditions/foil/tags,
 classeurs-tags, matchs), à chaque modification. Les fichiers `*.db` ne sont
 pas servis en HTTP.
@@ -36,11 +36,11 @@ modification est enregistrée unitairement (`POST /api/collection/…`) — voir
 matchs, decks perso et tags restent en localStorage).
 
 ## Sauvegarde et sécurité des données
-- `mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.
+- `data/mtg_data.db` est un simple fichier : copiez-le pour le sauvegarder.
 - À chaque enregistrement, le serveur garde aussi un **snapshot** des 100
   dernières versions (table `snapshots`) : en cas de fausse manipulation,
   l'historique est récupérable.
-- La BDD fait foi : au démarrage, l'app restaure depuis `mtg_data.db`.
+- La BDD fait foi : au démarrage, l'app restaure depuis `data/mtg_data.db`.
 - Les boutons Exporter/Importer (JSON) restent disponibles.
 
 ## Fonctionnalités clés
@@ -108,7 +108,7 @@ matchs, decks perso et tags restent en localStorage).
 
 ### Activer le marché (le plus simple)
 Téléchargez directement `prices.db` (déjà construit, mis à jour chaque lundi
-par une tâche planifiée) et déposez-le à côté de `server/`. Sinon, construisez-le :
+par une tâche planifiée) et déposez-le dans `data/`. Sinon, construisez-le :
 ```
 python3 scripts/price_seed.py prices   # télécharge AllPrices.json.gz (~150 Mo), construit prices.db (~2 min)
 python3 scripts/price_seed.py cards    # télécharge les extensions MTGJSON : noms + ids Scryfall (~2 min)

@@ -4,7 +4,7 @@ import datetime, os, re, sys, time, sqlite3, urllib.request, gzip
 
 BASE = "https://www.mtgtop8.com/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # racine du dépôt (scripts/ -> racine)
-DB = os.environ.get("MTGTOP8_DB") or os.path.join(ROOT, "mtgtop8.sqlite")
+DB = os.environ.get("MTGTOP8_DB") or os.path.join(ROOT, "data", "mtgtop8.sqlite")
 YEAR = int(datetime.date.today().year)  # année en cours : en 2027, scrappe 2027
 DELAY = 0.12
 FORMATS = {

@@ -14,7 +14,7 @@ import gzip, io, json, os, re, sqlite3, struct, sys, time, urllib.request
 BASE_URL = "https://mtgjson.com/api/v5"
 HERE = os.path.dirname(os.path.abspath(__file__))   # scripts/
 ROOT = os.path.dirname(HERE)                        # racine du dépôt
-DB_PATH = os.path.join(ROOT, "prices.db")
+DB_PATH = os.path.join(ROOT, "data", "prices.db")
 CACHE_DIR = os.path.join(ROOT, "price_cache")
 EPOCH_DAY = 24 * 60 * 60
 

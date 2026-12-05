@@ -6,7 +6,7 @@
    Sert le build SvelteKit (build/, produit par `npm run build`) + /assets/* depuis la racine,
    ET enregistre les saisies
    (collection, classeurs, matchs, tags, decks perso, réglages Cardmarket)
-   dans mtg_data.db (SQLite, à côté). Les prix sont lus dans prices.db
+   dans data/mtg_data.db (SQLite). Les prix sont lus dans data/prices.db
    (généré/maintenu par scripts/price_seed.py, resté en Python).
 
    Lancement :   node server/server.js          (port 3000)

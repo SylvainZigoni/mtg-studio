@@ -15,9 +15,11 @@ autre source » : lire cette table avant toute nouvelle fonctionnalité.
 
 | Fichier | Rôle | Alimentation | Servie en HTTP ? |
 |---|---|---|---|
-| `mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`*.db` bloqués par le middleware statique) |
-| `prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `scripts/price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
-| `mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scripts/scraper.py` / `scripts/scrape_run.py` / `scripts/scrape_year.py` | NON, exposée via `/api/decks*` |
+| `data/mtg_data.db` | état de l'app : collection, classeurs, matchs, tags, decks perso, réglages MKM | POST `/api/state` (app) | **NON** (`*.db` bloqués par le middleware statique) |
+| `data/prices.db` | **prix Cardmarket de TOUTES les cartes papier** + métadonnées cartes (`cards`) + séries temporelles (`series`) | `scripts/price_seed.py` depuis MTGJSON (`today` quotidien, `weekly` fusion 3 mois) | NON, mais exposée via les endpoints `/api/price*` ci-dessous |
+| `data/mtgtop8.sqlite` | tournois/decks MTGTop8 2026 (papier uniquement) | `scripts/scraper.py` / `scripts/scrape_run.py` / `scripts/scrape_year.py` | NON, exposée via `/api/decks*` |
+
+> Les 3 BDD vivent dans **`data/`** (chemins centralisés : `server/utils/paths.js` → `DB_PATH`/`PRICES_DB`, `server/utils/snapshotDb.js` → `SNAPSHOT_DB`, `scripts/price_seed.py` → `DB_PATH`, `scripts/scraper.py` → `DB`).
 
 Schémas :
 

@@ -55,9 +55,10 @@ MTG Studio/                  racine du dépôt
 ├── build/                   build statique du client (npm run build, gitigné) — servi par le serveur Node sur :3000
 ├── assets/                  icônes + cache local des images de cartes (assets/cards/ gitigné) — servi en /assets/*
 ├── skills/                  skills réutilisables (index dans skills/README.md)
-├── mtg_data.db              état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL, jamais servie
-├── prices.db                prix Cardmarket + métadonnées cartes + séries temporelles (scripts/price_seed.py / MTGJSON)
-├── mtgtop8.sqlite           tournois/decks MTGTop8 2026 — exposés via /api/decks/*
+├── data/                    les 3 BDD (jamais servies en HTTP, gitignées) :
+│   ├── mtg_data.db          état app (collection, classeurs, matchs, tags, decks perso, réglages MKM) — WAL
+│   ├── prices.db            prix Cardmarket + métadonnées cartes + séries temporelles (scripts/price_seed.py / MTGJSON)
+│   └── mtgtop8.sqlite       tournois/decks MTGTop8 2026 — exposés via /api/decks/*
 ├── scripts/                 scripts Python stdlib : price_seed.py (seed/màj prices.db : today, weekly, cards, cardsmeta, prices),
 │                            scraper.py + crawl.py + scrape_run.py + scrape_year.py (scraping MTGTop8), check_scrape.py (contrôle lecture seule)
 ├── API.md                   source de vérité des endpoints + schémas des 3 BDD
