@@ -38,8 +38,8 @@ def init_db():
         cmc REAL, rarity TEXT, image TEXT, reserved INTEGER DEFAULT 0, lang TEXT);
     CREATE INDEX IF NOT EXISTS cards_setcn ON cards("set", cn);
     CREATE INDEX IF NOT EXISTS cards_name ON cards(name);
-    # index NOCASE indispensable à GET /api/cards/meta (name COLLATE NOCASE IN (...)) :
-    # sans lui, chaque nom = balayage complet (~90 ms x 100 noms = 8 s par deck non caché)
+    -- index NOCASE indispensable à GET /api/cards/meta (name COLLATE NOCASE IN (...)) :
+    -- sans lui, chaque nom = balayage complet (~90 ms x 100 noms = 8 s par deck non caché)
     CREATE INDEX IF NOT EXISTS cards_name_nocase ON cards(name COLLATE NOCASE);
     CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
     """)
