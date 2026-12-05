@@ -62,7 +62,7 @@ Points de conformité : routage par fichiers (`src/routes`), alias `#lib` (Svelt
 | 7 | `dev-svelte-archetypes` | Archétypes + profil d'archétype | Oui |
 | 8 | `dev-svelte-mydecks` | Decks perso : affichage uniquement (le builder est un MVP post-migration) | Oui |
 | 9 | `dev-svelte-misc-views` | matches, stats, browse, market, settings — découpé en sous-branches 9.1 → 9.5 (voir tableau ci-dessous) ; `statscoll` reste en placeholder | Oui |
-| 10 | `dev-svelte-perf` | Transitions Svelte entre vues, squelettes, data loading + préchargement, re-check Lighthouse (cible ≥ scores actuels) | Oui |
+| 10 | `dev-svelte-perf` | Transitions entre vues (fondu 140 ms en opacité seule, `{#key}` sur le pathname), préchargement des chunks de route au survol des liens (`data-sveltekit-preload-code="hover"`), squelette de la grille collection (tuiles factices même gabarit + shimmer `.skel` en `var(--…)`), cache localStorage de la dernière page collection (`mtg_coll_last`, peinture instantanée au retour), `preview.proxy` dans vite.config. Re-check Lighthouse (build preview :4173) : perf 68 → 78, CLS 0,125 → 0,047, LCP 2,4 s → 2,0 s, TBT 1050 → 830 ms | livrée |
 | 11 | `dev-svelte-cutover` | Parité vérifiée, suppression de index.html + js/ + css/ (remplacés), docs réécrites (AGENTS.md, API.md §3, gotchas.md, README-APP.md), smoke CI | App finale |
 
 Sous-étapes de la branche 9 (décision 2026-12 : `dev-svelte-misc-views` découpée en 5 sous-branches `dev-svelte-*`, toutes créées depuis `dev-migrationSvelteKit` au SHA de la PR32 `a19a17a`) :

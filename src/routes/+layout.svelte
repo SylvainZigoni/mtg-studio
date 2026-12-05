@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { theme } from '#lib/stores/theme.js';
 	import { pullState, syncStatus } from '#lib/stores/state.js';
 	import { priceToday } from '#lib/api/prices.js';
@@ -155,7 +156,7 @@
 					</button>
 					<div class="side-sub">
 						{#each item.children as child (child.route)}
-							<a class="side-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={onNavClick}>
+							<a class="side-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
 								{child.icon}
 								{child.label}
 							</a>
@@ -163,7 +164,7 @@
 					</div>
 				</div>
 			{:else}
-				<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} onclick={onNavClick}>
+				<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
 					{item.icon}
 					{item.label}
 				</a>
@@ -172,10 +173,20 @@
 	</aside>
 
 	<main class="view">
-		{@render children()}
+		{#key page.url.pathname}
+			<!-- transition de vue : fondu rapide en opacité seule (aucun shift de layout) -->
+			<div class="viewfade" transition:fade={{ duration: 140 }}>{@render children()}</div>
+		{/key}
 	</main>
 
 	<CardInfoModal />
 	<DeckViewerModal />
 	<Zoomer />
 </div>
+
+<style>
+	/* fondu de transition entre vues (opacité seule : aucun impact CLS) */
+	.viewfade {
+		height: 100%;
+	}
+</style>
