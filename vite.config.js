@@ -19,5 +19,12 @@ export default defineConfig({
 			'/api': 'http://localhost:3000',
 			'/assets': 'http://localhost:3000'
 		}
+	},
+	preview: {
+		// Preview du build statique (vite preview) : même proxy, sinon /api 404
+		proxy: {
+			'/api': 'http://localhost:3000',
+			'/assets': 'http://localhost:3000'
+		}
 	}
 });

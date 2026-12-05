@@ -612,20 +612,20 @@ button.btn.danger {
 }
 .cond-MT {
     color: #fff;
-    border-color: #17a2b8;
-    background: #17a2b8;
+    border-color: #117a8b;
+    background: #117a8b;
     font-weight: 700;
 }
 .cond-NM {
     color: #fff;
-    border-color: #3bae56;
-    background: #3bae56;
+    border-color: #2e7d32;
+    background: #2e7d32;
     font-weight: 700;
 }
 .cond-EX {
     color: #fff;
-    border-color: #82891e;
-    background: #82891e;
+    border-color: #5f6417;
+    background: #5f6417;
     font-weight: 700;
 }
 .cond-GD {
@@ -636,14 +636,14 @@ button.btn.danger {
 }
 .cond-LP {
     color: #fff;
-    border-color: #fb892a;
-    background: #fb892a;
+    border-color: #c2410c;
+    background: #c2410c;
     font-weight: 700;
 }
 .cond-PL {
     color: #fff;
-    border-color: #e06370;
-    background: #e06370;
+    border-color: #b23a48;
+    background: #b23a48;
     font-weight: 700;
 }
 .cond-PO {
@@ -960,10 +960,10 @@ td {
 }
 .pricerange input[type="range"] {
     position: absolute;
-    top: 2px;
+    top: 0;
     left: 0;
     width: 100%;
-    height: 20px;
+    height: 24px;
     margin: 0;
     -webkit-appearance: none;
     appearance: none;
@@ -1300,6 +1300,27 @@ td.c-deck {
 @keyframes sp {
     to {
         transform: rotate(360deg);
+    }
+}
+
+/* squelette de chargement (shimmer) — couleurs en var(--…) pour suivre le thème */
+.skel {
+    position: relative;
+    overflow: hidden;
+    background: var(--panel2);
+    border-radius: 8px;
+}
+.skel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    transform: translateX(-100%);
+    animation: skel 1.2s infinite;
+}
+@keyframes skel {
+    to {
+        transform: translateX(100%);
     }
 }
 .statgrid {

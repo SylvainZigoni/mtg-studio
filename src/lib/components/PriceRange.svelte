@@ -66,6 +66,7 @@
 	<div class="pr-track"><div class="pr-fill" style="left:{rmin / 10}%;width:{Math.max(0, (rmax - rmin) / 10)}%"></div></div>
 	<input
 		type="range"
+		aria-label="Prix minimum"
 		min="0"
 		max="1000"
 		step="1"
@@ -78,6 +79,7 @@
 	/>
 	<input
 		type="range"
+		aria-label="Prix maximum"
 		min="0"
 		max="1000"
 		step="1"
