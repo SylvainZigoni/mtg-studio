@@ -67,9 +67,13 @@ matchs, decks perso et tags restent en localStorage).
 - **Decks perso** : création (nom + format demandé à la création), dossiers
   imbriqués à volonté (sous-dossier via le bouton « + », suppression en cascade
   avec avertissement), liste paginée (25/50/100/200 decks par page, tient dans
-  l'écran), dates JJ/MM/AAAA, compteurs main+side, commentaires, historique
-  automatique des modifications (changelog daté), comparaison avec votre
-  collection. L'ajout/retrait de cartes dans un deck reste à venir (builder).
+  l'écran), dates JJ/MM/AAAA, compteurs main+side, pastilles de couleurs,
+  commentaires éditables, historique automatique des modifications (changelog
+  daté), comparaison avec votre collection, **import** (lien Moxfield ou
+  copier-coller « 1 Nom (SET) n° » — l'édition précisée devient l'illustration
+  au survol, sinon 1ʳᵉ édition) et **export JSON** (liste entière ou deck
+  courant), édition des quantités (+/−/SB/MD par ligne) et choix de
+  l'illustration au survol (menu ⋮).
 - **Archétypes (MTGTop8)** : par format, liste des archétypes (nb de decks) ;
   fiche archétype avec filtres (format, archétype, plage de dates) : liste des
   cartes agrégées main+sideboard avec **taux de présence**, **nombre moyen** et

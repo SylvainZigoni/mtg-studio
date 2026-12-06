@@ -8,13 +8,14 @@
 	   head avec KPI possédé / cartes manquantes), commentaires et historique en
 	   lecture seule. Le builder édition/ajout de cartes reste un MVP post-migration. */
 	import { SvelteSet } from 'svelte/reactivity';
-	import { myDecks, deckFolders, saveDecks, saveDeckFolders } from '#lib/stores/state.js';
+	import { myDecks, deckFolders, saveDecks, saveDeckFolders, getLocal, setLocal } from '#lib/stores/state.js';
 	import { collQtyNames } from '#lib/api/collection.js';
 	import { gatherMeta, analyzeLists, costColors } from '#lib/model/decks.js';
+	import { parseDeckText, fetchMoxfield } from '#lib/model/importDeck.js';
 	import { frDate, norm } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
 	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
-	import { sfNamesBatch } from '#lib/scryfall/index.js';
+	import { sfNamesBatch, sfPrints } from '#lib/scryfall/index.js';
 
 	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'].sort((a, b) => a.localeCompare(b, 'fr'));
 	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
@@ -59,7 +60,79 @@
 	let addName = $state(''); // champ « Recherche carte » du builder (page détail)
 	let addWhere = $state('main'); // main | side | cmd | maybe
 	let commentsDraft = $state(''); // brouillon du textarea commentaires
-	let fileInput = $state(null); // input file caché pour l'import de decks
+	let showImport = $state(false); // modale « Importer un deck »
+	let importMode = $state('text'); // 'link' (Moxfield) | 'text' (copier-coller)
+	let importUrl = $state('');
+	let importText = $state('');
+
+	function openImport() {
+		importMode = 'text';
+		importUrl = '';
+		importText = '';
+		showImport = true;
+	}
+
+	/* pose les illustrations des éditions précisées dans le texte importé (cache sfPrints) */
+	async function applyImportArts(hints) {
+		if (!hints.length) return;
+		let arts = getLocal('mtg_deck_art', {});
+		for (const h of hints) {
+			try {
+				const prints = await sfPrints(h.name);
+				const p = prints.find((x) => x.set.toUpperCase() === h.set && (!h.cn || x.cn === h.cn)) || prints.find((x) => x.set.toUpperCase() === h.set);
+				if (p) arts = { ...arts, [norm(h.name)]: p.id };
+			} catch {
+				/* carte inconnue de Scryfall : on ignore */
+			}
+		}
+		setLocal('mtg_deck_art', arts);
+	}
+
+	/* OK de la modale d'import : parse (texte ou lien Moxfield), crée/remplace le deck */
+	async function confirmImport() {
+		let parsed;
+		try {
+			parsed = importMode === 'link' ? await fetchMoxfield(importUrl) : parseDeckText(importText);
+		} catch (e) {
+			alert('Import impossible : ' + (e.message || e));
+			return;
+		}
+		const list = [
+			...parsed.main.map(([name, qty]) => ({ name, qty })),
+			...parsed.side.map(([name, qty]) => ({ name, qty, side: true })),
+			...parsed.maybe.map(([name, qty]) => ({ name, qty, maybe: true })),
+			...parsed.commanders.map(([name, qty]) => ({ name, qty, side: true }))
+		];
+		if (!list.length) {
+			alert('Aucune carte reconnue.');
+			return;
+		}
+		const now = new Date().toISOString();
+		const src = importMode === 'link' ? 'lien Moxfield' : 'copier-coller';
+		if (cur) {
+			// page détail : remplacer la liste du deck ouvert
+			if (!confirm(`Remplacer la liste de « ${cur.name} » par ${list.length} carte(s) importée(s) ?`)) return;
+			saveDecks($myDecks.map((x) => (x.id !== cur.id ? x : { ...x, list, changelog: [...(x.changelog || []), { date: now, text: `Import ${src} (${list.length} cartes)` }] })));
+			openDeck(cur.id);
+		} else {
+			// liste : créer un nouveau deck
+			let name = parsed.name || prompt('Nom du deck importé ?', 'Deck importé') || 'Deck importé';
+			if ($myDecks.some((d) => d.name.toLowerCase() === name.toLowerCase())) name += ` (${now.slice(0, 10)})`;
+			const deck = {
+				id: 'd' + Math.random().toString(36).slice(2, 10),
+				name,
+				format: parsed.format || '',
+				createdAt: now,
+				list,
+				comments: '',
+				changelog: [{ date: now, text: `Deck importé (${src}, ${list.length} cartes)` }]
+			};
+			saveDecks([...$myDecks, deck]);
+			openDeck(deck.id);
+		}
+		showImport = false;
+		applyImportArts(parsed.arts); // éditions précisées -> illustration choisie
+	}
 
 	/* exporte tous les decks perso + dossiers en JSON téléchargé */
 	function exportDecks() {
@@ -84,23 +157,7 @@
 		URL.revokeObjectURL(a.href);
 	}
 
-	/* importe un fichier JSON de decks (remplace la liste actuelle, après confirmation) */
-	async function importDecks(e) {
-		const f = e.currentTarget.files?.[0];
-		e.currentTarget.value = '';
-		if (!f) return;
-		try {
-			const j = JSON.parse(await f.text());
-			const decks = Array.isArray(j) ? j : j.decks;
-			const folders = Array.isArray(j) ? [] : j.folders || [];
-			if (!Array.isArray(decks)) throw new Error('pas de champ decks');
-			if (!confirm(`Importer ${decks.length} deck(s) ? La liste actuelle (${$myDecks.length} deck(s)) sera remplacée.`)) return;
-			saveDecks(decks);
-			if (folders.length) saveDeckFolders(folders);
-		} catch (err) {
-			alert('Fichier invalide : ' + (err.message || err));
-		}
-	}
+
 	const ADD_LABELS = { main: 'maindeck', side: 'sideboard', cmd: 'commandant', maybe: 'maybeboard' };
 
 	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
@@ -515,7 +572,7 @@
 {#if cur}
 	<button type="button" class="btn ghost" onclick={back}>← Mes decks</button>
 	<button type="button" class="btn ghost" onclick={exportCurDeck} title="Télécharger ce deck en JSON"><span class="bexp" aria-hidden="true"></span>Exporter</button>
-	<button type="button" class="btn ghost" onclick={() => fileInput?.click()} title="Importer dans ce deck (JSON pour l'instant ; copier-coller / lien Moxfield à venir)"><span class="bimp" aria-hidden="true"></span>Importer</button>
+	<button type="button" class="btn ghost" onclick={openImport} title="Importer dans ce deck (lien Moxfield ou copier-coller)"><span class="bimp" aria-hidden="true"></span>Importer</button>
 	<div class="panel" style="margin-top:12px">
 		{#if loading || !view}
 			<p class="hint">Chargement…</p>
@@ -549,7 +606,7 @@
 			<button type="button" class="btn" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
 			<button type="button" class="btn" onclick={newDeck}><span class="bdeck" aria-hidden="true"></span>Nouveau deck</button>
 			<button type="button" class="btn ghost" onclick={exportDecks} title="Télécharger tous mes decks en JSON"><span class="bexp" aria-hidden="true"></span>Exporter</button>
-			<button type="button" class="btn ghost" onclick={() => fileInput?.click()} title="Importer des decks depuis un fichier JSON"><span class="bimp" aria-hidden="true"></span>Importer</button>
+			<button type="button" class="btn ghost" onclick={openImport} title="Importer un deck (lien Moxfield ou copier-coller)"><span class="bimp" aria-hidden="true"></span>Importer</button>
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
 			<div class="md-list">
@@ -576,7 +633,28 @@
 	</div>
 {/if}
 
-<input type="file" accept="application/json,.json" bind:this={fileInput} onchange={importDecks} style="display:none" />
+{#if showImport}
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showImport = false; }} onkeydown={(e) => { if (e.key === 'Escape') showImport = false; }}>
+		<div class="modal" style="max-width:560px" role="dialog" aria-label="Importer un deck">
+			<button type="button" class="close" onclick={() => (showImport = false)}>✕</button>
+			<h3 style="margin-top:0">Importer un deck</h3>
+			<div class="col" style="gap:10px">
+				<label class="row" style="gap:6px">
+					<input type="radio" name="impmode" bind:group={importMode} value="link" /> Lien Moxfield
+				</label>
+				<input type="text" bind:value={importUrl} placeholder="https://moxfield.com/decks/…" autocomplete="off" disabled={importMode !== 'link'} />
+				<label class="row" style="gap:6px">
+					<input type="radio" name="impmode" bind:group={importMode} value="text" /> Champ texte (copier-coller)
+				</label>
+				<textarea rows="12" bind:value={importText} disabled={importMode !== 'text'} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit"></textarea>
+				<div class="row" style="justify-content:flex-end;gap:8px">
+					<button type="button" class="btn ghost" onclick={() => (showImport = false)}>Annuler</button>
+					<button type="button" class="btn" onclick={confirmImport}>OK</button>
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
 
 {#if moveDeck}
 	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) moveDeck = null; }} onkeydown={(e) => { if (e.key === 'Escape') moveDeck = null; }}>
