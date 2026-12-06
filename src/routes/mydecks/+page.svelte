@@ -546,8 +546,7 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex: 0 1 auto;
-		min-width: 0;
+		flex: none; /* pas de shrink : le nom ne doit pas être tronqué, max-width ci-dessous suffit */
 	}
 	.md-dactions {
 		gap: 4px;
