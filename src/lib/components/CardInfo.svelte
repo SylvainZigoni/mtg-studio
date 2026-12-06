@@ -39,6 +39,7 @@
 	let langOpen = $state(false);
 	let newTag = $state('');
 	let selSet = $state(null); // édition choisie dans le dropdown (prioritaire sur ctx.set)
+	let selCn = $state(null); // n° de carte choisi (une même édition peut avoir plusieurs impressions)
 
 	/* état du formulaire d'ajout, conservé quand on change d'édition */
 	const form = $state({ lang: null, cond: 'NM', foil: false, signed: false, qty: 1, tags: [] });
@@ -108,11 +109,12 @@
 			}
 			let c = null;
 			const wantSet = selSet || ctx.set; // l'édition choisie dans le dropdown prime sur ctx.set
+			const wantCn = selSet ? selCn : ctx.cn; // idem pour le n° : une même édition peut avoir plusieurs impressions
 			// matching set insensible à la casse (collection en MAJUSCULES, Scryfall en minuscules)
 			if (wantSet) {
 				const ws = String(wantSet).toUpperCase();
 				c =
-					prints.find((p) => String(p.set).toUpperCase() === ws && (!ctx.cn || String(p.cn) === String(ctx.cn))) ||
+					prints.find((p) => String(p.set).toUpperCase() === ws && (!wantCn || String(p.cn) === String(wantCn))) ||
 					prints.find((p) => String(p.set).toUpperCase() === ws) ||
 					null;
 			}
@@ -188,9 +190,10 @@
 	}
 
 	async function onSetChange(e) {
-		const p = prints.find((x) => x.set === e.currentTarget.value);
+		const p = prints.find((x) => x.id === e.currentTarget.value); // une option = une impression (id Scryfall)
 		if (!p) return;
 		selSet = p.set; // mémorisé : render() ne retombe pas sur ctx.set / prints[0]
+		selCn = p.cn ?? null; // idem pour le n° de carte
 		cur = p;
 		loading = true;
 		await render();
@@ -236,10 +239,30 @@
 	const customTags = $derived(getCustomTags(name));
 	const lp = $derived(get(lastPoint));
 
+	/* options du dropdown d'édition : une par impression (édition + n°), triées par édition puis n° */
+	const printOpts = $derived(
+		prints
+			.slice()
+			.sort(
+				(a, b) =>
+					String(a.set_name || a.set).localeCompare(String(b.set_name || b.set), 'fr') ||
+					String(a.cn ?? '').localeCompare(String(b.cn ?? ''), 'fr', { numeric: true })
+			)
+	);
+	/* set|n° présents sur plusieurs impressions (langues) -> on affiche aussi la langue */
+	const cnDup = $derived.by(() => {
+		const m = new Map();
+		for (const p of prints) {
+			const k = p.set + '|' + (p.cn ?? '');
+			m.set(k, (m.get(k) || 0) + 1);
+		}
+		return m;
+	});
+
 	$effect(() => {
 		name;
 		ctx;
-		selSet = null; // nouvelle carte : le dropdown repart de ctx.set
+		selSet = null; selCn = null; // nouvelle carte : le dropdown repart de ctx.set
 		render();
 	});
 </script>
@@ -260,9 +283,9 @@
 				<span class="qtyb cp-qset" title="{qSet} de cette édition dans la collection">×{qSet}</span>
 				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection">×{qAll}</span>
 			</div>
-			<select class="cp-set" title="Toutes les éditions où cette carte a été imprimée" value={cur.set} onchange={onSetChange}>
-				{#each [...new Map(prints.map((p) => [p.set, p])).values()].sort((a, b) => String(a.set_name || a.set).localeCompare(String(b.set_name || b.set), 'fr')) as p (p.set)}
-					<option value={p.set}>{p.set_name || p.set}</option>
+			<select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
+				{#each printOpts as p (p.id)}
+					<option value={p.id}>{p.set_name || p.set}{#if p.cn != null}&nbsp;— n° {p.cn}{/if}{#if (cnDup.get(p.set + '|' + (p.cn ?? '')) || 0) > 1}&nbsp;({String(p.lang || '').toUpperCase()}){/if}</option>
 				{/each}
 			</select>
 		</div>
