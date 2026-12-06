@@ -218,8 +218,9 @@
 	{/each}
 {/snippet}
 
-{#snippet deckRow(d, indented)}
-	<div class="row md-deck{indented ? ' indented' : ''}">
+{#snippet deckRow(d, depth = 0)}
+	{@const indented = depth > 0}
+	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth - 1} style:padding-left="{indented ? depth * 18 + 8 : 0}px">
 		<span
 			class="link md-name"
 			role="button"
@@ -237,11 +238,11 @@
 	</div>
 {/snippet}
 
-{#snippet folderNode(f, depth)}
+{#snippet folderNode(f, depth, last = false)}
 	{@const kids = visibleChildren(f.id)}
 	{@const decksHere = pagedDecks.filter((d) => d.folderId === f.id)}
 	{@const isOpen = ql ? true : open.has(f.id)}
-	<div class="md-folder" style:padding-left="{depth * 18}px">
+	<div class="md-folder{depth ? '' : ' md-root'}{last ? ' md-last' : ''}" style:--d={depth} style:padding-left="{depth * 18}px">
 		<div class="row md-fhead">
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
 				<span class="chev">{isOpen ? '▾' : '▸'}</span> <span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
@@ -253,11 +254,11 @@
 			</span>
 		</div>
 		{#if isOpen}
-			{#each kids as k (k.id)}
-				{@render folderNode(k, depth + 1)}
+			{#each kids as k, i (k.id)}
+				{@render folderNode(k, depth + 1, i === kids.length - 1 && !decksHere.length)}
 			{/each}
 			{#each decksHere as d (d.id)}
-				{@render deckRow(d, true)}
+				{@render deckRow(d, depth + 1)}
 			{/each}
 		{/if}
 	</div>
@@ -304,7 +305,7 @@
 					{@render folderNode(f, 0)}
 				{/each}
 				{#each unfiledPaged as d (d.id)}
-					{@render deckRow(d, false)}
+					{@render deckRow(d, 0)}
 				{/each}
 				{#if !visibleRoots.length && !unfiledPaged.length}
 					<p class="hint">Aucun résultat pour « {q} ».</p>
@@ -372,8 +373,51 @@
 		gap: 12px;
 	}
 	.md-fhead {
+		position: relative;
 		justify-content: space-between;
 		gap: 8px;
+	}
+	/* ---- lignes d'arbre (hiérarchie des dossiers) ---- */
+	.md-folder {
+		position: relative;
+	}
+	/* ligne verticale du niveau (pas à la racine) */
+	.md-folder:not(.md-root)::before {
+		content: '';
+		position: absolute;
+		left: calc(var(--d) * 18px + 8px);
+		top: 0;
+		bottom: 0;
+		width: 1px;
+		background: var(--border);
+	}
+	/* dernier enfant du parent : la ligne s'arrête au connecteur horizontal */
+	.md-folder.md-last::before {
+		bottom: auto;
+		height: 14px;
+	}
+	/* connecteur horizontal vers un sous-dossier */
+	.md-folder:not(.md-root) .md-fhead::before {
+		content: '';
+		position: absolute;
+		left: calc(var(--d) * 18px + 8px);
+		top: 50%;
+		width: 18px;
+		height: 1px;
+		background: var(--border);
+	}
+	/* connecteur horizontal vers un deck rangé dans le dossier */
+	.md-deck.indented {
+		position: relative;
+	}
+	.md-deck.indented::before {
+		content: '';
+		position: absolute;
+		left: calc(var(--d) * 18px + 8px);
+		top: 50%;
+		width: 18px;
+		height: 1px;
+		background: var(--border);
 	}
 	.md-ftoggle {
 		all: unset;
@@ -434,9 +478,6 @@
 		gap: 12px;
 		padding: 4px 0;
 		align-items: center;
-	}
-	.md-deck.indented {
-		padding-left: 26px;
 	}
 	.md-name {
 		flex: 1;
