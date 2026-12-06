@@ -220,7 +220,7 @@
 
 {#snippet deckRow(d, depth = 0)}
 	{@const indented = depth > 0}
-	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="{indented ? depth * 18 + 8 : 0}px">
+	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
 		<span
 			class="link md-name"
 			role="button"
@@ -242,7 +242,7 @@
 	{@const kids = visibleChildren(f.id)}
 	{@const decksHere = pagedDecks.filter((d) => d.folderId === f.id)}
 	{@const isOpen = ql ? true : open.has(f.id)}
-	<div class="md-folder{depth ? '' : ' md-root'}" style:--d={depth} style:padding-left="{depth * 18}px">
+	<div class="md-folder{depth ? '' : ' md-root'}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
 		<div class="row md-fhead">
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
 				<span class="chev">{isOpen ? '▾' : '▸'}</span> <span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
@@ -363,6 +363,7 @@
 		max-width: 100%;
 	}
 	.md-list {
+		--md-indent: 16px; /* pas d'indentation par niveau d'arbre */
 		margin-top: 10px;
 		display: flex;
 		flex-direction: column;
@@ -388,7 +389,7 @@
 	.md-deck.indented::before {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px - 10px);
+		left: calc(var(--d) * var(--md-indent) - 10px);
 		top: 0;
 		bottom: 0;
 		width: 1px;
@@ -417,9 +418,9 @@
 	.md-deck.indented::after {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px - 10px);
+		left: calc(var(--d) * var(--md-indent) - 10px);
 		top: 50%;
-		width: 18px;
+		width: 10px;
 		height: 1px;
 		background: var(--border);
 	}
@@ -428,7 +429,7 @@
 		cursor: pointer;
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 4px;
 		padding: 4px 0;
 	}
 	.md-ftoggle:hover {
