@@ -29,13 +29,22 @@
 	// rien après être passé par « Recherche avancée »).
 	const mode = $derived(page.url.searchParams.get('mode') === 'search' ? 'search' : 'sets'); // 'sets' | 'search'
 	const curSet = $derived(page.url.searchParams.get('set') || null); // code de l'extension en détail
-	let setsLoaded = false;
+	let setsLoaded = false; // liste des extensions chargée (filtre « Extension » de la recherche avancée)
+	let setsFullLoaded = false; // + stats collection et valorisations (onglet « Par extension »)
 
-	/* charge les extensions la 1re fois qu'on affiche l'onglet « Par extension » */
+	/* charge la liste des extensions dès l'affichage d'un onglet : la recherche avancée en a besoin
+	   pour son filtre « Extension » (sinon le select reste bloqué sur « toutes » en arrivée directe) ;
+	   les stats/valorisations ne sont chargées que sur l'onglet « Par extension » */
 	$effect(() => {
-		if (mode === 'sets' && !curSet && !setsLoaded) {
+		if (mode === 'sets' && !curSet) {
+			if (!setsFullLoaded) {
+				setsFullLoaded = true;
+				setsLoaded = true;
+				loadSets(); // liste + stats/valorisations
+			}
+		} else if (!setsLoaded) {
 			setsLoaded = true;
-			loadSets();
+			loadSetList(); // recherche avancée / détail d'extension : la liste suffit
 		}
 	});
 
@@ -330,10 +339,20 @@
 		return total;
 	}
 
-	async function loadSets() {
-		loadingSets = true;
+	/* liste des extensions seule (cache localStorage mtg_sf_sets) — alimente le filtre « Extension » */
+	async function loadSetList() {
+		if (sets.length) return;
 		try {
 			sets = (await sfSets()).filter((s) => !s.digital).sort((a, b) => (b.released_at || '').localeCompare(a.released_at || ''));
+		} catch {
+			sets = [];
+		}
+	}
+
+	async function loadSets() {
+		loadingSets = true;
+		await loadSetList();
+		try {
 			const st = await collStats();
 			owned = {};
 			for (const [code, ps] of Object.entries(st.perSet)) owned[code] = { distinct: ps.distinct, qty: ps.qty, value: ps.value };
