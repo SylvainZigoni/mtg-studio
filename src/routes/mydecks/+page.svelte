@@ -16,7 +16,7 @@
 	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
 	import { sfNamesBatch } from '#lib/scryfall/index.js';
 
-	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'];
+	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'].sort((a, b) => a.localeCompare(b, 'fr'));
 	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
 
 	let curId = $state(null); // deck ouvert
