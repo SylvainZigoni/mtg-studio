@@ -58,6 +58,7 @@
 	let partner = $state(false); // le commandant saisi a la capacité Partner
 	let addName = $state(''); // champ « Recherche carte » du builder (page détail)
 	let addWhere = $state('main'); // main | side | cmd | maybe
+	let commentsDraft = $state(''); // brouillon du textarea commentaires
 	const ADD_LABELS = { main: 'maindeck', side: 'sideboard', cmd: 'commandant', maybe: 'maybeboard' };
 
 	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
@@ -311,6 +312,12 @@
 		view = { main, side, maybe, a: analyzeLists(main, side, false, view?.a?.qtyMap || new Map()) };
 	}
 
+	/* sauvegarde les commentaires du deck ouvert (push /api/state déjà debounced à 700 ms) */
+	function saveComments() {
+		if (!cur || (cur.comments || '') === commentsDraft) return;
+		saveDecks($myDecks.map((x) => (x.id !== cur.id ? x : { ...x, comments: commentsDraft })));
+	}
+
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
 	   quantités collection (pastilles possédé/manquant du visualiseur) */
 	async function openDeck(id) {
@@ -324,6 +331,7 @@
 			return;
 		}
 		if (CMD_FORMATS.has(d.format)) addWhere = 'cmd'; // défaut « Commandant » pour les formats commander
+		commentsDraft = d.comments || '';
 		const main = (d.list || []).filter((c) => !c.side && !c.maybe).map((c) => [c.name, c.qty]);
 		const side = (d.list || []).filter((c) => c.side && !c.maybe).map((c) => [c.name, c.qty]);
 		const maybe = (d.list || []).filter((c) => c.maybe).map((c) => [c.name, c.qty]);
@@ -473,7 +481,7 @@
 	</div>
 	<div class="panel" style="margin-top:12px">
 		<h4 class="sub">Commentaires sur le deck</h4>
-		<textarea rows="4" readonly style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px">{cur.comments || ''}</textarea>
+		<textarea rows="4" bind:value={commentsDraft} oninput={saveComments} onblur={saveComments} placeholder="Ajouter un commentaire…" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"></textarea>
 	</div>
 	<div class="panel" style="margin-top:12px">
 		<h4 class="sub">Historique des modifications</h4>
