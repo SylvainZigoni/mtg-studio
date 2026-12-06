@@ -399,11 +399,12 @@
 		bottom: auto;
 		height: 14px;
 	}
-	/* connecteur horizontal d'un sous-dossier (jusqu'au chevron) */
+	/* connecteur horizontal d'un sous-dossier (jusqu'au chevron) : le fhead démarre déjà
+	   à d*18 (padding sur .md-folder), donc left relatif = -10px, indépendant de la profondeur */
 	.md-folder:not(.md-root) .md-fhead::before {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px - 10px);
+		left: -10px;
 		top: 50%;
 		width: 10px;
 		height: 1px;
