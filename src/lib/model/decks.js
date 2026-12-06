@@ -301,22 +301,25 @@ function deckLegalities(main, side) {
 					reasons.push(`${q}x ${n} (singleton)`);
 				}
 			}
-			const cmds = list.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
+			// commandants = créatures légendaires de la section side (zone commandant) ;
+			// repli sur le main si aucune. Partner : l'identité du deck est l'UNION
+			// des identités des commandants (Ludevic UR + Yoshimaru W -> WUR).
+			let cmds = side.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
+			if (!cmds.length) cmds = main.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
 			if (!cmds.length) {
 				construct = false;
 				reasons.push('aucun commandant détecté (créature légendaire)');
 			} else {
-				const okId = cmds.some((cn) => {
-					const id = colorIdentity(metaOf(cn));
-					return list.every(([n]) => {
-						const ci = colorIdentity(metaOf(n));
-						if (!ci.size) return true; // carte incolore : aucune identité, toujours autorisée
-						return [...ci].every((c) => id.has(c));
-					});
+				const id = new Set();
+				for (const cn of cmds) for (const c of colorIdentity(metaOf(cn))) id.add(c);
+				const bad = list.filter(([n]) => {
+					const ci = colorIdentity(metaOf(n));
+					return ci.size > 0 && ![...ci].every((c) => id.has(c)); // incolore = toujours OK
 				});
-				if (!okId) {
+				if (bad.length) {
 					construct = false;
-					reasons.push(`hors identité de couleur du commandant (${cmds.join(', ')})`);
+					const names = bad.map(([n]) => n);
+					reasons.push(`hors identité de couleur des commandants (${cmds.join(' + ')}) : ${names.slice(0, 8).join(', ')}${names.length > 8 ? `… (${names.length})` : ''}`);
 				}
 			}
 		}
