@@ -191,8 +191,8 @@
 
 	const cur = $derived($myDecks.find((d) => d.id === curId) || null);
 	const isCmdFmt = $derived(cur ? CMD_FORMATS.has(cur.format) : false);
-	const mainOf = (d) => (d.list || []).filter((c) => !c.side).reduce((a, c) => a + c.qty, 0);
-	const sideOf = (d) => (d.list || []).filter((c) => c.side).reduce((a, c) => a + c.qty, 0);
+	const mainOf = (d) => (d.list || []).filter((c) => !c.side && !c.maybe).reduce((a, c) => a + c.qty, 0); // maybeboard exclu du compte
+	const sideOf = (d) => (d.list || []).filter((c) => c.side && !c.maybe).reduce((a, c) => a + c.qty, 0);
 	const mainCount = $derived(cur ? mainOf(cur) : 0);
 	const sideCount = $derived(cur ? sideOf(cur) : 0);
 
@@ -1017,7 +1017,7 @@
 		color: var(--accent);
 	}
 	.md-deck {
-		gap: 10px;
+		gap: 18px;
 		padding: 4px 0;
 		align-items: center;
 		justify-content: flex-start; /* .md-left prend l'espace restant, les infos sont en colonnes fixes */
@@ -1028,6 +1028,7 @@
 		gap: 3px;
 		flex: none;
 		width: 92px; /* 5 pastilles max (5*16px + 4*3px) */
+		margin-right: 10px; /* espace plus marqué entre les couleurs et le format */
 	}
 	.md-fmt {
 		flex: none;
