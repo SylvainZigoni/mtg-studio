@@ -249,8 +249,12 @@
 			changelog: [{ date: now, text: `Deck créé (${newFormat})` }]
 		};
 		if (CMD_FORMATS.has(newFormat)) {
-			if (newCmd.trim()) deck.commander = newCmd.trim();
-			if (partner && newCmd2.trim()) deck.commander2 = newCmd2.trim();
+			// le(s) commandant(s) partent directement dans la liste, section « Commander » (side)
+			const cmds = [newCmd.trim(), partner ? newCmd2.trim() : ''].filter(Boolean);
+			for (const cn of cmds) deck.list.push({ name: cn, qty: 1, side: true });
+			if (cmds[0]) deck.commander = cmds[0];
+			if (cmds[1]) deck.commander2 = cmds[1];
+			if (cmds.length) deck.changelog[0].text += ` — commandant ${cmds.join(' / ')}`;
 		}
 		if (newFolderSel) deck.folderId = newFolderSel;
 		saveDecks([...$myDecks, deck]);
@@ -402,7 +406,7 @@
 		{#if loading || !view}
 			<p class="hint">Chargement…</p>
 		{:else}
-			<DeckViewer d={null} main={view.main} side={view.side} a={view.a} head={deckHead} />
+			<DeckViewer d={null} main={view.main} side={view.side} a={view.a} head={deckHead} sideLabel={cur && CMD_FORMATS.has(cur.format) ? 'Commander' : null} />
 		{/if}
 	</div>
 	<div class="panel" style="margin-top:12px">
