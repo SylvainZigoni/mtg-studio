@@ -48,7 +48,8 @@
 		if (cols.length) return cols;
 		return cc.C > 0 ? ['C'] : [];
 	};
-	let showNew = $state(false); // modale « Nouveau deck »
+	let showNew = $state(false); // modale « Nouveau deck » / « Modifier le deck »
+	let editing = $state(null); // id du deck en cours d'édition dans la modale, null = création
 	let newName = $state('');
 	let newFormat = $state('Standard');
 	let newCmd = $state(''); // commandant (formats commander)
@@ -327,8 +328,10 @@
 		);
 	}
 
-	/* ---- nouveau deck : nom + format (select des formats connus + Autre libre) ---- */
+	/* ---- nouveau deck : nom + format + commandants + emplacement ----
+	   La même modale sert à modifier un deck (editing = id du deck) ---- */
 	function newDeck() {
+		editing = null;
 		newName = '';
 		newFormat = 'Standard';
 		newCmd = '';
@@ -340,30 +343,76 @@
 		showNew = true;
 	}
 
+	/* ouvre la modale « Nouveau deck » préremplie pour modifier le deck d */
+	function editDeck(d) {
+		editing = d.id;
+		newName = d.name;
+		newFormat = d.format || 'Aucun';
+		newCmd = d.commander || '';
+		newCmd2 = d.commander2 || '';
+		newFolderSel = d.folderId || '';
+		destOpen = false;
+		newClosed.clear();
+		showNew = true;
+	}
+
 	function confirmNewDeck() {
 		const name = newName.trim();
 		if (!name) return;
-		if ($myDecks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
+		if ($myDecks.some((d) => d.id !== editing && d.name.toLowerCase() === name.toLowerCase())) {
 			alert('Un deck porte déjà ce nom.');
 			return;
 		}
 		const now = new Date().toISOString();
+		const format = newFormat === 'Aucun' ? '' : newFormat;
+		const cmds = CMD_FORMATS.has(newFormat) ? [newCmd.trim(), partner ? newCmd2.trim() : ''].filter(Boolean) : [];
+		if (editing) {
+			// édition : renomme, change format/commandants/emplacement, resynchronise la
+			// section « Commander » (side) de la liste avec les commandants saisis
+			saveDecks(
+				$myDecks.map((x) => {
+					if (x.id !== editing) return x;
+					const oldCmds = [x.commander, x.commander2].filter(Boolean);
+					let list = (x.list || []).filter((c) => !(c.side && !c.maybe && oldCmds.some((o) => norm(o) === norm(c.name)) && !cmds.some((n) => norm(n) === norm(c.name))));
+					for (const cn of cmds) {
+						if (!list.some((c) => c.side && !c.maybe && norm(c.name) === norm(cn))) list = [...list, { name: cn, qty: 1, side: true }];
+					}
+					const changes = [];
+					if (x.name !== name) changes.push(`renommé « ${name} »`);
+					if ((x.format || '') !== format) changes.push(`format ${format || 'Aucun'}`);
+					if (cmds.join('|') !== oldCmds.join('|')) changes.push(`commandant ${cmds.join(' / ') || 'aucun'}`);
+					if ((x.folderId || '') !== (newFolderSel || '')) changes.push('dossier changé');
+					return {
+						...x,
+						name,
+						format,
+						commander: cmds[0] || undefined,
+						commander2: cmds[1] || undefined,
+						folderId: newFolderSel || undefined,
+						list,
+						changelog: [...(x.changelog || []), { date: now, text: `Modifié : ${changes.join(', ') || 'sans changement'}` }]
+					};
+				})
+			);
+			showNew = false;
+			if (cur && cur.id === editing) openDeck(editing); // refresh si le deck est ouvert
+			return;
+		}
 		const deck = {
 			id: 'd' + Math.random().toString(36).slice(2, 10),
 			name,
-			format: newFormat === 'Aucun' ? '' : newFormat,
+			format,
 			createdAt: now,
 			list: [],
 			comments: '',
 			changelog: [{ date: now, text: `Deck créé (${newFormat})` }]
 		};
-		if (CMD_FORMATS.has(newFormat)) {
+		if (cmds.length) {
 			// le(s) commandant(s) partent directement dans la liste, section « Commander » (side)
-			const cmds = [newCmd.trim(), partner ? newCmd2.trim() : ''].filter(Boolean);
 			for (const cn of cmds) deck.list.push({ name: cn, qty: 1, side: true });
-			if (cmds[0]) deck.commander = cmds[0];
+			deck.commander = cmds[0];
 			if (cmds[1]) deck.commander2 = cmds[1];
-			if (cmds.length) deck.changelog[0].text += ` — commandant ${cmds.join(' / ')}`;
+			deck.changelog[0].text += ` — commandant ${cmds.join(' / ')}`;
 		}
 		if (newFolderSel) deck.folderId = newFolderSel;
 		saveDecks([...$myDecks, deck]);
@@ -490,7 +539,7 @@
 				onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
 			<span class="row md-dactions">
 				<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
-				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+				<button type="button" class="editic" title="Modifier le deck" onclick={() => editDeck(d)}></button>
 				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
 			</span>
 		</span>
@@ -693,9 +742,9 @@
 
 {#if showNew}
 	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target !== e.currentTarget) return; if (destOpen) destOpen = false; else showNew = false; }} onkeydown={(e) => { if (e.key === 'Escape') { if (destOpen) destOpen = false; else showNew = false; } }}>
-		<div class="modal" style="max-width:460px" role="dialog" aria-label="Nouveau deck">
+		<div class="modal" style="max-width:460px" role="dialog" aria-label={editing ? 'Modifier le deck' : 'Nouveau deck'}>
 			<button type="button" class="close" onclick={() => (showNew = false)}>✕</button>
-			<h3 style="margin-top:0">Nouveau deck</h3>
+			<h3 style="margin-top:0">{editing ? 'Modifier le deck' : 'Nouveau deck'}</h3>
 			<div class="col" style="gap:12px">
 				<label class="col" style="gap:4px">Nom du deck
 					<input type="text" bind:value={newName} placeholder="ex. Burn Modern" autocomplete="off" />
