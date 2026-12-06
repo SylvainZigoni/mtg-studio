@@ -72,6 +72,18 @@
 		URL.revokeObjectURL(a.href);
 	}
 
+	/* exporte le deck actuellement ouvert (page détail) en JSON téléchargé */
+	function exportCurDeck() {
+		if (!cur) return;
+		const data = { v: 1, exported: new Date().toISOString(), decks: [cur], folders: [] };
+		const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = `${cur.name.replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
+
 	/* importe un fichier JSON de decks (remplace la liste actuelle, après confirmation) */
 	async function importDecks(e) {
 		const f = e.currentTarget.files?.[0];
@@ -502,6 +514,8 @@
 
 {#if cur}
 	<button type="button" class="btn ghost" onclick={back}>← Mes decks</button>
+	<button type="button" class="btn ghost" onclick={exportCurDeck} title="Télécharger ce deck en JSON"><span class="bexp" aria-hidden="true"></span>Exporter</button>
+	<button type="button" class="btn ghost" onclick={() => fileInput?.click()} title="Importer dans ce deck (JSON pour l'instant ; copier-coller / lien Moxfield à venir)"><span class="bimp" aria-hidden="true"></span>Importer</button>
 	<div class="panel" style="margin-top:12px">
 		{#if loading || !view}
 			<p class="hint">Chargement…</p>
@@ -536,7 +550,6 @@
 			<button type="button" class="btn" onclick={newDeck}><span class="bdeck" aria-hidden="true"></span>Nouveau deck</button>
 			<button type="button" class="btn ghost" onclick={exportDecks} title="Télécharger tous mes decks en JSON"><span class="bexp" aria-hidden="true"></span>Exporter</button>
 			<button type="button" class="btn ghost" onclick={() => fileInput?.click()} title="Importer des decks depuis un fichier JSON"><span class="bimp" aria-hidden="true"></span>Importer</button>
-			<input type="file" accept="application/json,.json" bind:this={fileInput} onchange={importDecks} style="display:none" />
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
 			<div class="md-list">
@@ -562,6 +575,8 @@
 		{/if}
 	</div>
 {/if}
+
+<input type="file" accept="application/json,.json" bind:this={fileInput} onchange={importDecks} style="display:none" />
 
 {#if moveDeck}
 	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) moveDeck = null; }} onkeydown={(e) => { if (e.key === 'Escape') moveDeck = null; }}>

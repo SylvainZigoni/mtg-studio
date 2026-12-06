@@ -38,6 +38,7 @@
 	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
 
 	let hovered = $state(null); // nom de la carte survolée
+	let menuFor = $state(null); // carte dont le menu ⋮ est ouvert (édition uniquement)
 	let hoveredQ = $state(0); // quantité affichée de la carte survolée
 	let collapsed = new SvelteSet(); // groupes de type pliés
 	let hyp = $state({ n: 60, k: 4, d: 7, x: 1 });
@@ -203,6 +204,17 @@
 			</span>
 		{/if}
 		<span class="own {st.cls}" title={st.title}>{st.lab}</span>
+		{#if editable}
+			<span class="dv-kebab-wrap">
+				<button type="button" class="dv-eb" title="Options de la carte" onclick={() => (menuFor = menuFor === n ? null : n)}>⋮</button>
+				{#if menuFor === n}
+					<div class="dv-menu">
+						<button type="button" onclick={() => { menuFor = null; hovered = n; hoveredQ = q; }}>Aperçu de la carte</button>
+						<button type="button" onclick={() => { menuFor = null; onNameClick(n); }}>Fiche carte</button>
+					</div>
+				{/if}
+			</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -335,7 +347,47 @@
 	</div>
 {/if}
 
+{#if menuFor}
+	<div class="dv-menu-overlay" onclick={() => (menuFor = null)}></div>
+{/if}
+
 <style>
+	.dv-kebab-wrap {
+		position: relative;
+		display: inline-flex;
+	}
+	.dv-menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 2px);
+		z-index: 95;
+		display: flex;
+		flex-direction: column;
+		min-width: 140px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+		overflow: hidden;
+	}
+	.dv-menu button {
+		all: unset;
+		cursor: pointer;
+		padding: 6px 10px;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+		white-space: nowrap;
+	}
+	.dv-menu button:hover {
+		background: var(--panel2);
+		color: var(--accent);
+	}
+	.dv-menu-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 94;
+	}
 	.dv-editbtns {
 		display: inline-flex;
 		align-items: center; /* icônes +/− (10px) centrées verticalement avec SB/MD (18px) */
