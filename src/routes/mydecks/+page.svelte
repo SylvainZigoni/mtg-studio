@@ -600,6 +600,7 @@
 		gap: 10px;
 		padding: 4px 0;
 		align-items: center;
+		justify-content: space-between; /* infos réparties sur toute la ligne */
 	}
 	/* pastilles de mana des decks (SVG officiels = cercle coloré) */
 	.md-colors {
@@ -612,7 +613,8 @@
 		height: 16px;
 	}
 	.md-name {
-		flex: 1;
+		flex: 0 1 auto; /* ne prend plus toute la largeur : les infos se répartissent (space-between) */
+		max-width: 45%;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
