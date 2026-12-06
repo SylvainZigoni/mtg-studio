@@ -35,11 +35,14 @@
 		gatherMeta(names).then(() => metaTick++);
 	});
 
-	/* couleurs du deck (pastilles façon Moxfield) : couleurs des coûts, ordre W U B R G C */
+	/* couleurs du deck (pastilles façon Moxfield) : couleurs des coûts, ordre W U B R G ;
+	   incolore (C) seulement si le deck n'a aucune couleur (les lands comptent C dans costColors) */
 	const deckColors = (d) => {
 		metaTick; // dépendance : recalcul quand les métadonnées arrivent
 		const cc = costColors((d.list || []).map((c) => [c.name, c.qty]));
-		return ['W', 'U', 'B', 'R', 'G', 'C'].filter((c) => cc[c] > 0);
+		const cols = ['W', 'U', 'B', 'R', 'G'].filter((c) => cc[c] > 0);
+		if (cols.length) return cols;
+		return cc.C > 0 ? ['C'] : [];
 	};
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
