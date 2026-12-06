@@ -249,18 +249,20 @@
 {#snippet deckRow(d, depth = 0)}
 	{@const indented = depth > 0}
 	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
-		<span class="row md-dactions">
-			<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
-			<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
-			<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+		<span class="row md-left">
+			<span class="row md-dactions">
+				<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
+				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+			</span>
+			<span
+				class="link md-name"
+				role="button"
+				tabindex="0"
+				title="Ouvrir le deck"
+				onclick={() => openDeck(d.id)}
+				onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
 		</span>
-		<span
-			class="link md-name"
-			role="button"
-			tabindex="0"
-			title="Ouvrir le deck"
-			onclick={() => openDeck(d.id)}
-			onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
 		<span class="md-colors" title="Couleurs du deck">
 			{#each deckColors(d) as c (c)}
 				<img class="md-pip" src="/assets/icons/mana/{c}.svg" alt={c} />
@@ -540,9 +542,15 @@
 		width: 18px;
 		height: 18px;
 	}
+	.md-left {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		flex: 0 1 auto;
+		min-width: 0;
+	}
 	.md-dactions {
 		gap: 4px;
-		margin-right: -6px; /* icônes collées au nom du deck */
 	}
 	/* icône « settings » pour changer de dossier (masque CSS comme .ficon) */
 	.md-set {
