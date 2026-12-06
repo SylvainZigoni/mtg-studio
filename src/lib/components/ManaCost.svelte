@@ -29,9 +29,7 @@
 	}
 </script>
 
-{#if !toks.length}
-	<span class="hint">—</span>
-{:else}
+{#if toks.length}
 	{#each toks as tok, i (i)}
 		{@const code = String(tok).replace('/', '').toUpperCase()}
 		{#if !CODE_RE.test(code) || resolved[tok] === 'text'}
@@ -43,3 +41,4 @@
 		{/if}
 	{/each}
 {/if}
+<!-- rien affiché si pas de coût (terrains, etc.) -->
