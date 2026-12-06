@@ -233,8 +233,6 @@
 				<button type="button" class="dv-eb" title="Options de la carte" onclick={() => (menuFor = menuFor === n ? null : n)}>⋮</button>
 				{#if menuFor === n}
 					<div class="dv-menu">
-						<button type="button" onclick={() => { menuFor = null; hovered = n; hoveredQ = q; }}>Aperçu de la carte</button>
-						<button type="button" onclick={() => { menuFor = null; onNameClick(n); }}>Fiche carte</button>
 						<button type="button" onclick={() => chooseArt(n)}>Changer l'illustration…</button>
 					</div>
 				{/if}
