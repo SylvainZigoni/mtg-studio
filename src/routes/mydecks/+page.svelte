@@ -256,11 +256,11 @@
 	{@const isOpen = !moveClosed.has(f.id)}
 	<div class="md-move-opt" style:padding-left="{depth * 16}px">
 		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (moveClosed.has(f.id)) moveClosed.delete(f.id); else moveClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
+		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { moveSel = id; moveClosed.delete(f.id); } }}></button>
 		<label class="row md-move-lab">
 			<input type="radio" name="movedest" bind:group={moveSel} value={f.id} />
 			<span class="ficon" aria-hidden="true"></span> {f.name}
 		</label>
-		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { moveSel = id; moveClosed.delete(f.id); } }}></button>
 	</div>
 	{#if isOpen}
 		{#each childrenOf(f.id) as k (k.id)}
@@ -581,8 +581,8 @@
 	.md-move-opt {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
+		justify-content: flex-start; /* icônes (chevron, +) à gauche, devant le nom */
+		gap: 4px;
 		padding: 3px 6px;
 		border-radius: 6px;
 	}
