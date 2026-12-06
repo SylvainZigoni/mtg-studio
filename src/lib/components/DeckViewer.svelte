@@ -439,6 +439,8 @@
 		width: 5px;
 		min-width: 5px;
 		padding: 0;
+		border: none; /* pas de cadre autour du ⋮ */
+		background: none;
 	}
 	.dv-prints {
 		max-height: 340px;
