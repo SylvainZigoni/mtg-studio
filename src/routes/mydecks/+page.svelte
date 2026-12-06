@@ -266,8 +266,9 @@
 		openDeck(deck.id); // ouvre l'écran du deck (création de la liste)
 	}
 
-	/* ajoute la carte saisie dans le board choisi (doublon -> qty+1), changelog, refresh */
-	function addCard() {
+	/* ajoute la carte saisie dans le board choisi (doublon -> qty+1), changelog, puis
+	   refresh LOCAL du visualiseur (pas de rechargement de la page) */
+	async function addCard() {
 		const name = addName.trim();
 		if (!cur || !name) return;
 		const entry = { name, qty: 1 };
@@ -286,7 +287,14 @@
 			)
 		);
 		addName = '';
-		openDeck(cur.id);
+		// refresh local : métadonnées du seul nom ajouté + sa qté collection, recalcul d'analyzeLists
+		await gatherMeta([name]);
+		const qm = await collQtyNames([name]);
+		const qtyMap = new Map([...(view?.a?.qtyMap || []), ...qm]);
+		const main = list.filter((c) => !c.side && !c.maybe).map((c) => [c.name, c.qty]);
+		const side = list.filter((c) => c.side && !c.maybe).map((c) => [c.name, c.qty]);
+		const maybe = list.filter((c) => c.maybe).map((c) => [c.name, c.qty]);
+		view = { main, side, maybe, a: analyzeLists(main, side, false, qtyMap) };
 	}
 
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
