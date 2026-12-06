@@ -220,7 +220,7 @@
 
 {#snippet deckRow(d, depth = 0)}
 	{@const indented = depth > 0}
-	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth - 1} style:padding-left="{indented ? depth * 18 + 8 : 0}px">
+	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="{indented ? depth * 18 + 8 : 0}px">
 		<span
 			class="link md-name"
 			role="button"
@@ -238,11 +238,11 @@
 	</div>
 {/snippet}
 
-{#snippet folderNode(f, depth, last = false)}
+{#snippet folderNode(f, depth)}
 	{@const kids = visibleChildren(f.id)}
 	{@const decksHere = pagedDecks.filter((d) => d.folderId === f.id)}
 	{@const isOpen = ql ? true : open.has(f.id)}
-	<div class="md-folder{depth ? '' : ' md-root'}{last ? ' md-last' : ''}" style:--d={depth} style:padding-left="{depth * 18}px">
+	<div class="md-folder{depth ? '' : ' md-root'}" style:--d={depth} style:padding-left="{depth * 18}px">
 		<div class="row md-fhead">
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
 				<span class="chev">{isOpen ? '▾' : '▸'}</span> <span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
@@ -254,8 +254,8 @@
 			</span>
 		</div>
 		{#if isOpen}
-			{#each kids as k, i (k.id)}
-				{@render folderNode(k, depth + 1, i === kids.length - 1 && !decksHere.length)}
+			{#each kids as k (k.id)}
+				{@render folderNode(k, depth + 1)}
 			{/each}
 			{#each decksHere as d (d.id)}
 				{@render deckRow(d, depth + 1)}
@@ -377,32 +377,35 @@
 		justify-content: space-between;
 		gap: 8px;
 	}
-	/* ---- lignes d'arbre (hiérarchie des dossiers) ---- */
+	/* ---- lignes d'arbre (hiérarchie des dossiers) ----
+	   chaque élément (dossier/deck) dessine à sa gauche la ligne verticale du niveau
+	   PARENT (left = (d-1)*18+8), sur toute sa hauteur ; :last-child la coupe à mi-hauteur
+	   de sa 1ʳᵉ ligne. Connecteur horizontal vers son propre contenu. */
 	.md-folder {
 		position: relative;
 	}
-	/* ligne verticale du niveau (pas à la racine) */
-	.md-folder:not(.md-root)::before {
+	.md-folder:not(.md-root)::before,
+	.md-deck.indented::before {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px + 8px);
+		left: calc(var(--d) * 18px - 10px);
 		top: 0;
 		bottom: 0;
 		width: 1px;
 		background: var(--border);
 	}
-	/* dernier enfant du parent : la ligne s'arrête au connecteur horizontal */
-	.md-folder.md-last::before {
+	.md-folder:not(.md-root):last-child::before,
+	.md-deck.indented:last-child::before {
 		bottom: auto;
 		height: 14px;
 	}
-	/* connecteur horizontal vers un sous-dossier */
+	/* connecteur horizontal d'un sous-dossier (jusqu'au chevron) */
 	.md-folder:not(.md-root) .md-fhead::before {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px + 8px);
+		left: calc(var(--d) * 18px - 10px);
 		top: 50%;
-		width: 18px;
+		width: 10px;
 		height: 1px;
 		background: var(--border);
 	}
@@ -410,10 +413,10 @@
 	.md-deck.indented {
 		position: relative;
 	}
-	.md-deck.indented::before {
+	.md-deck.indented::after {
 		content: '';
 		position: absolute;
-		left: calc(var(--d) * 18px + 8px);
+		left: calc(var(--d) * 18px - 10px);
 		top: 50%;
 		width: 18px;
 		height: 1px;
