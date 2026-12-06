@@ -59,6 +59,36 @@
 	let addName = $state(''); // champ « Recherche carte » du builder (page détail)
 	let addWhere = $state('main'); // main | side | cmd | maybe
 	let commentsDraft = $state(''); // brouillon du textarea commentaires
+	let fileInput = $state(null); // input file caché pour l'import de decks
+
+	/* exporte tous les decks perso + dossiers en JSON téléchargé */
+	function exportDecks() {
+		const data = { v: 1, exported: new Date().toISOString(), decks: $myDecks, folders: $deckFolders };
+		const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = `mes-decks_${new Date().toISOString().slice(0, 10)}.json`;
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
+
+	/* importe un fichier JSON de decks (remplace la liste actuelle, après confirmation) */
+	async function importDecks(e) {
+		const f = e.currentTarget.files?.[0];
+		e.currentTarget.value = '';
+		if (!f) return;
+		try {
+			const j = JSON.parse(await f.text());
+			const decks = Array.isArray(j) ? j : j.decks;
+			const folders = Array.isArray(j) ? [] : j.folders || [];
+			if (!Array.isArray(decks)) throw new Error('pas de champ decks');
+			if (!confirm(`Importer ${decks.length} deck(s) ? La liste actuelle (${$myDecks.length} deck(s)) sera remplacée.`)) return;
+			saveDecks(decks);
+			if (folders.length) saveDeckFolders(folders);
+		} catch (err) {
+			alert('Fichier invalide : ' + (err.message || err));
+		}
+	}
 	const ADD_LABELS = { main: 'maindeck', side: 'sideboard', cmd: 'commandant', maybe: 'maybeboard' };
 
 	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
@@ -504,6 +534,9 @@
 			</select>
 			<button type="button" class="btn" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
 			<button type="button" class="btn" onclick={newDeck}><span class="bdeck" aria-hidden="true"></span>Nouveau deck</button>
+			<button type="button" class="btn ghost" onclick={exportDecks} title="Télécharger tous mes decks en JSON"><span class="bexp" aria-hidden="true"></span>Exporter</button>
+			<button type="button" class="btn ghost" onclick={() => fileInput?.click()} title="Importer des decks depuis un fichier JSON"><span class="bimp" aria-hidden="true"></span>Importer</button>
+			<input type="file" accept="application/json,.json" bind:this={fileInput} onchange={importDecks} style="display:none" />
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
 			<div class="md-list">
@@ -793,6 +826,25 @@
 		background-color: currentColor;
 		-webkit-mask: url('/assets/icons/deck.svg') center/contain no-repeat;
 		mask: url('/assets/icons/deck.svg') center/contain no-repeat;
+	}
+	.bexp,
+	.bimp {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		margin-right: 6px;
+		vertical-align: -0.12em;
+		background-color: currentColor;
+		-webkit-mask: center/contain no-repeat;
+		mask: center/contain no-repeat;
+	}
+	.bexp {
+		-webkit-mask-image: url('/assets/icons/export.svg');
+		mask-image: url('/assets/icons/export.svg');
+	}
+	.bimp {
+		-webkit-mask-image: url('/assets/icons/import.svg');
+		mask-image: url('/assets/icons/import.svg');
 	}
 	.md-add {
 		all: unset;
