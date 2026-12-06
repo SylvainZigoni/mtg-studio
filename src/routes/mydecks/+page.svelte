@@ -548,9 +548,9 @@
 				<img class="md-pip" src="/assets/icons/mana/{c}.svg" alt={c} />
 			{/each}
 		</span>
-		<span class="hint">{d.format || '—'}</span>
-		<span class="hint">{frDate(d.createdAt)}</span>
-		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
+		<span class="hint md-fmt">{d.format || '—'}</span>
+		<span class="hint md-date">{frDate(d.createdAt)}</span>
+		<span class="hint md-count">{mainOf(d)} main + {sideOf(d)} side</span>
 	</div>
 {/snippet}
 
@@ -931,7 +931,8 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex: none; /* pas de shrink : le nom ne doit pas être tronqué, max-width ci-dessous suffit */
+		flex: 1 1 auto; /* absorbe l'espace restant : les colonnes info restent alignées entre lignes */
+		min-width: 0;
 	}
 	.md-dactions {
 		gap: 4px;
@@ -1019,13 +1020,30 @@
 		gap: 10px;
 		padding: 4px 0;
 		align-items: center;
-		justify-content: space-between; /* infos réparties sur toute la ligne */
+		justify-content: flex-start; /* .md-left prend l'espace restant, les infos sont en colonnes fixes */
 	}
-	/* pastilles de mana des decks (SVG officiels = cercle coloré) */
+	/* colonnes d'info à largeur fixe -> alignées verticalement d'une ligne de deck à l'autre */
 	.md-colors {
 		display: flex;
 		gap: 3px;
 		flex: none;
+		width: 92px; /* 5 pastilles max (5*16px + 4*3px) */
+	}
+	.md-fmt {
+		flex: none;
+		width: 140px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.md-date {
+		flex: none;
+		width: 92px;
+	}
+	.md-count {
+		flex: none;
+		width: 140px;
+		text-align: right;
 	}
 	.md-pip {
 		width: 16px;
