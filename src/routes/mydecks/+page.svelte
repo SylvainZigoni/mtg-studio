@@ -612,14 +612,24 @@
 		display: flex;
 		flex-direction: column;
 	}
-	/* barre d'ajout de carte dans l'en-tête du visualiseur (page détail) */
+	/* barre d'ajout de carte dans l'en-tête du visualiseur (page détail) :
+	   pleine largeur, les 3 éléments remplissent et restent collés côte à côte */
 	.md-addbar {
+		flex: 1;
+		min-width: 0;
 		gap: 8px;
-		flex-wrap: wrap;
 	}
 	.md-addbar :global(.ac-wrap) {
-		width: 260px;
-		max-width: 100%;
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.md-addbar :global(.ac-wrap input) {
+		width: 100%;
+		min-width: 0;
+	}
+	.md-addbar select,
+	.md-addbar .btn {
+		flex: none;
 	}
 	.md-toolbar {
 		justify-content: space-between;
