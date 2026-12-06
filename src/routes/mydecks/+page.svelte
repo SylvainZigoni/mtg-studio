@@ -64,11 +64,13 @@
 	let importMode = $state('text'); // 'link' (Moxfield) | 'text' (copier-coller)
 	let importUrl = $state('');
 	let importText = $state('');
+	let importFormat = $state(''); // format choisi dans la modale d'import
 
 	function openImport() {
 		importMode = 'text';
 		importUrl = '';
 		importText = '';
+		importFormat = cur ? cur.format : '';
 		showImport = true;
 	}
 
@@ -80,8 +82,9 @@
 		let arts = getLocal('mtg_deck_art', {});
 		for (const h of hints) {
 			try {
-				const p = await sfPrintHint(h.name, h.set, h.cn);
-				if (p) arts = { ...arts, [norm(h.name)]: p.id };
+				// hint direct (import lien Moxfield : scryfall_id exact) ou résolution set:+n°
+				const id = h.sfid || (await sfPrintHint(h.name, h.set, h.cn))?.id;
+				if (id) arts = { ...arts, [norm(h.name)]: id };
 			} catch {
 				/* carte inconnue de Scryfall : on ignore */
 			}
@@ -110,10 +113,11 @@
 		}
 		const now = new Date().toISOString();
 		const src = importMode === 'link' ? 'lien Moxfield' : 'copier-coller';
+		const fmt = importFormat || parsed.format || ''; // format choisi dans la modale, sinon celui du lien
 		if (cur) {
 			// page détail : remplacer la liste du deck ouvert
 			if (!confirm(`Remplacer la liste de « ${cur.name} » par ${list.length} carte(s) importée(s) ?`)) return;
-			saveDecks($myDecks.map((x) => (x.id !== cur.id ? x : { ...x, list, changelog: [...(x.changelog || []), { date: now, text: `Import ${src} (${list.length} cartes)` }] })));
+			saveDecks($myDecks.map((x) => (x.id !== cur.id ? x : { ...x, list, format: fmt, changelog: [...(x.changelog || []), { date: now, text: `Import ${src} (${list.length} cartes)` }] })));
 			openDeck(cur.id);
 		} else {
 			// liste : créer un nouveau deck
@@ -122,7 +126,7 @@
 			const deck = {
 				id: 'd' + Math.random().toString(36).slice(2, 10),
 				name,
-				format: parsed.format || '',
+				format: fmt,
 				createdAt: now,
 				list,
 				comments: '',
@@ -649,6 +653,13 @@
 				</label>
 				<textarea rows="12" bind:value={importText} disabled={importMode !== 'text'} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93\nCommander:\n1 Yoshimaru, Ever Faithful (NEO) 30'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit"></textarea>
 				<p class="hint" style="margin:0">Astuce : le commandant va dans la section « Commander » en le plaçant sous une ligne <b>Commander:</b> (Sideboard: / Maybeboard: fonctionnent pareil). L'édition « (SET) n° » devient l'illustration au survol.</p>
+				<label class="col" style="gap:4px">Format du deck
+					<select bind:value={importFormat}>
+						{#each NEW_FORMATS as f}
+							<option value={f}>{f}</option>
+						{/each}
+					</select>
+				</label>
 				<div class="row" style="justify-content:flex-end;gap:8px">
 					<button type="button" class="btn ghost" onclick={() => (showImport = false)}>Annuler</button>
 					<button type="button" class="btn" onclick={confirmImport}>OK</button>

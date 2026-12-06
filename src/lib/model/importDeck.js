@@ -40,8 +40,30 @@ function parseDeckText(text) {
 	return out;
 }
 
+/** format Moxfield (ex. "commander", "duel_commander") -> libellé de nos formats perso */
+function mapMoxfieldFormat(f) {
+	const s = String(f || '').toLowerCase().replace(/[\s-]+/g, '_');
+	const map = {
+		commander: 'Commander multi',
+		edh: 'Commander multi',
+		duel_commander: 'Duel Commander',
+		duel: 'Duel Commander',
+		standard: 'Standard',
+		pioneer: 'Pioneer',
+		modern: 'Modern',
+		legacy: 'Legacy',
+		vintage: 'Vintage',
+		pauper: 'Pauper',
+		peasant: 'Peasant',
+		premodern: 'Premodern'
+	};
+	return map[s] || '';
+}
+
 /** lien Moxfield (https://moxfield.com/decks/<slug>) -> deck via le proxy serveur
- *  /api/moxfield/deck (le client ne peut pas appeler api2.moxfield.com : CORS) */
+ *  /api/moxfield/deck (le client ne peut pas appeler api2.moxfield.com : CORS).
+ *  Le proxy interroge l'endpoint public /v3/decks/all/<publicId> : réponse avec
+ *  boards.<board>.cards = { cle: { quantity, card: { name, scryfall_id, set, cn } } } */
 async function fetchMoxfield(url) {
 	const raw = String(url || '').trim();
 	if (!raw) throw new Error('lien Moxfield invalide');
@@ -62,24 +84,29 @@ async function fetchMoxfield(url) {
 	const d = j.deck || {};
 	const out = {
 		name: d.name || null,
-		format: d.format ? String(d.format) : '',
+		format: mapMoxfieldFormat(d.format),
 		main: [],
 		side: [],
 		maybe: [],
 		commanders: [],
 		arts: []
 	};
-	const add = (board, obj) => {
-		for (const e of Object.values(obj || {})) {
-			const name = e.card && e.card.name;
-			if (name) board.push([name, e.quantity || 1]);
+	const add = (board, boardName) => {
+		const cards = (d.boards && d.boards[boardName] && d.boards[boardName].cards) || {};
+		for (const e of Object.values(cards)) {
+			const c = e.card || {};
+			if (!c.name) continue;
+			board.push([c.name, e.quantity || 1]);
+			// le scryfall_id Moxfield = l'illustration exacte choisie sur Moxfield (foil comprise)
+			if (c.scryfall_id) out.arts.push({ name: c.name, sfid: c.scryfall_id });
+			else if (c.set) out.arts.push({ name: c.name, set: String(c.set).toUpperCase(), cn: c.cn || null });
 		}
 	};
-	add(out.main, d.mainboard);
-	add(out.side, d.sideboard);
-	add(out.maybe, d.maybeboard);
-	add(out.commanders, d.commanders);
+	add(out.main, 'mainboard');
+	add(out.side, 'sideboard');
+	add(out.maybe, 'maybeboard');
+	add(out.commanders, 'commanders');
 	return out;
 }
 
-export { parseDeckText, fetchMoxfield };
+export { parseDeckText, fetchMoxfield, mapMoxfieldFormat };
