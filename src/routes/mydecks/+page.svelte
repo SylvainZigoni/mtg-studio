@@ -539,8 +539,8 @@
 	.md-factions :global(.trash),
 	.md-dactions :global(.editic),
 	.md-dactions :global(.trash) {
-		width: 18px;
-		height: 18px;
+		width: 13px;
+		height: 13px;
 	}
 	.md-left {
 		display: flex;
