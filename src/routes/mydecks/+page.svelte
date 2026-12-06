@@ -10,7 +10,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { myDecks, deckFolders, saveDecks, saveDeckFolders } from '#lib/stores/state.js';
 	import { collQtyNames } from '#lib/api/collection.js';
-	import { gatherMeta, analyzeLists, LEGAL_FMTS } from '#lib/model/decks.js';
+	import { gatherMeta, analyzeLists, LEGAL_FMTS, costColors } from '#lib/model/decks.js';
 	import { frDate } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
 
@@ -26,6 +26,21 @@
 	let moveDeck = $state(null); // deck en cours de déplacement (modale de choix de dossier)
 	let moveSel = $state(''); // destination choisie dans la modale ('' = sans dossier)
 	let moveClosed = new SvelteSet(); // dossiers pliés DANS la modale (tout déplié par défaut)
+	let metaTick = $state(0); // bump après gatherMeta pour recalculer les couleurs des decks
+
+	/* résout les métadonnées de tous les decks (local d'abord, batch) pour les pastilles de couleur */
+	$effect(() => {
+		const names = [...new Set($myDecks.flatMap((d) => (d.list || []).map((c) => c.name)))];
+		if (!names.length) return;
+		gatherMeta(names).then(() => metaTick++);
+	});
+
+	/* couleurs du deck (pastilles façon Moxfield) : couleurs des coûts, ordre W U B R G C */
+	const deckColors = (d) => {
+		metaTick; // dépendance : recalcul quand les métadonnées arrivent
+		const cc = costColors((d.list || []).map((c) => [c.name, c.qty]));
+		return ['W', 'U', 'B', 'R', 'G', 'C'].filter((c) => cc[c] > 0);
+	};
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
 	let newFormat = $state('Modern');
@@ -246,6 +261,11 @@
 			title="Ouvrir le deck"
 			onclick={() => openDeck(d.id)}
 			onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
+		<span class="md-colors" title="Couleurs du deck">
+			{#each deckColors(d) as c (c)}
+				<img class="md-pip" src="/assets/icons/mana/{c}.svg" alt={c} />
+			{/each}
+		</span>
 		<span class="hint">{d.format || '—'}</span>
 		<span class="hint">{frDate(d.createdAt)}</span>
 		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
@@ -580,6 +600,16 @@
 		gap: 10px;
 		padding: 4px 0;
 		align-items: center;
+	}
+	/* pastilles de mana des decks (SVG officiels = cercle coloré) */
+	.md-colors {
+		display: flex;
+		gap: 3px;
+		flex: none;
+	}
+	.md-pip {
+		width: 16px;
+		height: 16px;
 	}
 	.md-name {
 		flex: 1;
