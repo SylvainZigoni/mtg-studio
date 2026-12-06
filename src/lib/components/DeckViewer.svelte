@@ -338,6 +338,7 @@
 <style>
 	.dv-editbtns {
 		display: inline-flex;
+		align-items: center; /* icônes +/− (10px) centrées verticalement avec SB/MD (18px) */
 		gap: 2px;
 		margin: 0 4px;
 	}
