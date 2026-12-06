@@ -10,11 +10,11 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { myDecks, deckFolders, saveDecks, saveDeckFolders } from '#lib/stores/state.js';
 	import { collQtyNames } from '#lib/api/collection.js';
-	import { gatherMeta, analyzeLists, costColors, metaOf } from '#lib/model/decks.js';
-	import { frDate } from '#lib/model/util.js';
+	import { gatherMeta, analyzeLists, costColors } from '#lib/model/decks.js';
+	import { frDate, norm } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
 	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
-	import { sfCardByName } from '#lib/scryfall/index.js';
+	import { sfNamesBatch } from '#lib/scryfall/index.js';
 
 	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'];
 	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
@@ -56,17 +56,22 @@
 	let newClosed = new SvelteSet(); // dossiers pliés dans la modale « Nouveau deck »
 	let partner = $state(false); // le commandant saisi a la capacité Partner
 
-	/* détecte Partner sur le commandant saisi (métadonnées résolues via gatherMeta) */
+	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
+	   complète (oracle_text) — la résolution locale prices.db ne remplit pas oracle, et
+	   sfCardByName court-circuite sur le cache déjà rempli par gatherMeta */
 	$effect(() => {
 		const n = newCmd.trim();
 		partner = false;
 		if (!CMD_FORMATS.has(newFormat) || n.length < 3) return;
 		let alive = true;
 		const t = setTimeout(async () => {
-			await gatherMeta([n]);
-			// la résolution locale (prices.db) ne remplit pas oracle : repli Scryfall pour le lire
-			if (!metaOf(n)?.oracle) await sfCardByName(n).catch(() => {});
-			if (alive) partner = /\bpartner\b/i.test(metaOf(n)?.oracle || '');
+			try {
+				const batch = await sfNamesBatch([n]);
+				const c = batch.get(norm(n));
+				if (alive && c) partner = /\bpartner\b/i.test(c.oracle_text || (c.card_faces || []).map((f) => f.oracle_text || '').join(' // '));
+			} catch {
+				/* hors-ligne */
+			}
 		}, 300);
 		return () => {
 			alive = false;
