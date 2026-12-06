@@ -359,7 +359,7 @@
 				<option value={200}>200 / page</option>
 			</select>
 			<button type="button" class="btn" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
-			<button type="button" class="btn" onclick={newDeck}>+ Nouveau deck</button>
+			<button type="button" class="btn" onclick={newDeck}><span class="bdeck" aria-hidden="true"></span>Nouveau deck</button>
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
 			<div class="md-list">
@@ -586,6 +586,16 @@
 		background-color: currentColor;
 		-webkit-mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
 		mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
+	}
+	.bdeck {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		margin-right: 6px;
+		vertical-align: -0.12em;
+		background-color: currentColor;
+		-webkit-mask: url('/assets/icons/deck.svg') center/contain no-repeat;
+		mask: url('/assets/icons/deck.svg') center/contain no-repeat;
 	}
 	.md-add {
 		all: unset;
