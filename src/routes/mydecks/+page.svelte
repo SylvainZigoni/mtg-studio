@@ -25,6 +25,7 @@
 	let pageSize = $state(50); // decks par page
 	let moveDeck = $state(null); // deck en cours de déplacement (modale de choix de dossier)
 	let moveSel = $state(''); // destination choisie dans la modale ('' = sans dossier)
+	let moveClosed = new SvelteSet(); // dossiers pliés DANS la modale (tout déplié par défaut)
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
 	let newFormat = $state('Modern');
@@ -102,13 +103,14 @@
 
 	function newFolder(parentId = null) {
 		const name = prompt(parentId ? 'Nom du sous-dossier ?' : 'Nom du dossier ?');
-		if (!name || !name.trim()) return;
+		if (!name || !name.trim()) return null;
 		// unicité du nom parmi les dossiers de même parent (pas globale : « Test » dans Modern et dans Legacy est OK)
-		if ($deckFolders.some((f) => (f.parentId || null) === (parentId || null) && f.name.toLowerCase() === name.trim().toLowerCase())) return;
+		if ($deckFolders.some((f) => (f.parentId || null) === (parentId || null) && f.name.toLowerCase() === name.trim().toLowerCase())) return null;
 		const f = { id: 'f' + Math.random().toString(36).slice(2, 10), name: name.trim() };
 		if (parentId) f.parentId = parentId;
 		saveDeckFolders([...$deckFolders, f]);
-		if (parentId) open.add(parentId); // déplier le parent pour voir le nouveau sous-dossier
+		if (parentId) open.add(parentId); // déplier le parent dans la liste pour voir le nouveau sous-dossier
+		return f.id;
 	}
 
 	function renameFolder(f) {
@@ -251,16 +253,20 @@
 {/snippet}
 
 {#snippet moveNode(f, depth)}
+	{@const isOpen = !moveClosed.has(f.id)}
 	<div class="md-move-opt" style:padding-left="{depth * 16}px">
-		<label class="row">
+		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (moveClosed.has(f.id)) moveClosed.delete(f.id); else moveClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
+		<label class="row md-move-lab">
 			<input type="radio" name="movedest" bind:group={moveSel} value={f.id} />
 			<span class="ficon" aria-hidden="true"></span> {f.name}
 		</label>
-		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => newFolder(f.id)}></button>
+		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { moveSel = id; moveClosed.delete(f.id); } }}></button>
 	</div>
-	{#each childrenOf(f.id) as k (k.id)}
-		{@render moveNode(k, depth + 1)}
-	{/each}
+	{#if isOpen}
+		{#each childrenOf(f.id) as k (k.id)}
+			{@render moveNode(k, depth + 1)}
+		{/each}
+	{/if}
 {/snippet}
 
 {#snippet folderNode(f, depth)}
@@ -362,7 +368,7 @@
 					{@render moveNode(f, 0)}
 				{/each}
 			</div>
-			<button type="button" class="btn ghost" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
+			<button type="button" class="btn ghost" onclick={() => { const parent = moveSel || null; const id = newFolder(parent); if (id) { moveSel = id; if (parent) moveClosed.delete(parent); } }}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
 			<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
 				<button type="button" class="btn ghost" onclick={() => (moveDeck = null)}>Annuler</button>
 				<button type="button" class="btn" onclick={applyMove}>OK</button>
@@ -588,5 +594,21 @@
 		align-items: center;
 		gap: 6px;
 		cursor: pointer;
+	}
+	.md-move-lab {
+		flex: 1;
+		min-width: 0;
+	}
+	.md-mchev {
+		all: unset;
+		cursor: pointer;
+		width: 14px;
+		text-align: center;
+		opacity: 0.7;
+		flex: none;
+	}
+	.md-mchev:hover {
+		opacity: 1;
+		color: var(--accent);
 	}
 </style>
