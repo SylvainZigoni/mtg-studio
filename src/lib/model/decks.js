@@ -224,13 +224,15 @@ function isBasicLand(n, m) {
 	return BASIC_LANDS.has(norm(n)) || (!!m && /basic/i.test(m.type_line || ''));
 }
 
-/** identité de couleur : champ Scryfall color_identity (autoritaire), sinon repli
- *  couleurs + symboles de mana de l'oracle + produced_mana (jamais l'oracle brut seul). */
+/** identité de couleur d'une carte : JAMAIS de 'C' et JAMAIS produced_mana — une carte
+ *  incolore n'a aucune identité (elle peut être dans tous les decks ; ex. Command Tower
+ *  produit WUBRG mais reste incolore), contrairement au filtre de recherche « incolore »
+ *  (c:C sur les coûts). Source : tableau Scryfall color_identity (autoritaire, même vide) ;
+ *  repli : couleurs + symboles de mana de l'oracle, en ne gardant que WUBRG. */
 function colorIdentity(m) {
-	if (m && m.color_identity) return new Set(m.color_identity);
-	const s = new Set(m?.colors || []);
+	if (m && Array.isArray(m.color_identity)) return new Set(m.color_identity.filter((c) => 'WUBRG'.includes(c)));
+	const s = new Set((m?.colors || []).filter((c) => 'WUBRG'.includes(c)));
 	for (const t of (m?.oracle || '').match(/\{[^}]+\}/g) || []) for (const ch of t) if ('WUBRG'.includes(ch)) s.add(ch);
-	for (const p of m?.produced_mana || []) if ('WUBRG'.includes(p)) s.add(p);
 	return s;
 }
 
@@ -306,7 +308,11 @@ function deckLegalities(main, side) {
 			} else {
 				const okId = cmds.some((cn) => {
 					const id = colorIdentity(metaOf(cn));
-					return list.every(([n]) => [...colorIdentity(metaOf(n))].every((c) => id.has(c)));
+					return list.every(([n]) => {
+						const ci = colorIdentity(metaOf(n));
+						if (!ci.size) return true; // carte incolore : aucune identité, toujours autorisée
+						return [...ci].every((c) => id.has(c));
+					});
 				});
 				if (!okId) {
 					construct = false;
