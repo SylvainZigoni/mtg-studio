@@ -349,7 +349,7 @@
 	<div class="md-move-opt" style:padding-left="{depth * 16}px">
 		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (newClosed.has(f.id)) newClosed.delete(f.id); else newClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
 		<label class="row md-move-lab">
-			<input type="radio" name="newdest" bind:group={newFolderSel} value={f.id} onclick={() => (destOpen = false)} />
+			<input type="radio" name="newdest" bind:group={newFolderSel} value={f.id} onchange={() => (destOpen = false)} />
 			<span class="ficon" aria-hidden="true"></span> {f.name}
 		</label>
 	</div>
@@ -513,7 +513,7 @@
 						{#if destOpen}
 							<div class="md-move-list md-dest-pop">
 								<label class="md-move-opt md-move-lab row">
-									<input type="radio" name="newdest" bind:group={newFolderSel} value="" onclick={() => (destOpen = false)} /> Sans dossier
+									<input type="radio" name="newdest" bind:group={newFolderSel} value="" onchange={() => (destOpen = false)} /> Sans dossier
 								</label>
 								{#each childrenOf(null) as f (f.id)}
 									{@render newDestNode(f, 0)}
