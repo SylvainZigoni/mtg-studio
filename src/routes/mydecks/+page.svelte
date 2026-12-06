@@ -295,7 +295,7 @@
 				<option value={100}>100 / page</option>
 				<option value={200}>200 / page</option>
 			</select>
-			<button type="button" class="btn" onclick={() => newFolder()}>+ Nouveau dossier</button>
+			<button type="button" class="btn" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
 			<button type="button" class="btn" onclick={newDeck}>+ Nouveau deck</button>
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
@@ -404,9 +404,20 @@
 		-webkit-mask: url('/assets/icons/folder.svg') center/contain no-repeat;
 		mask: url('/assets/icons/folder.svg') center/contain no-repeat;
 	}
+	.bficon {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		margin-right: 6px;
+		vertical-align: -0.12em;
+		background-color: currentColor;
+		-webkit-mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
+		mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
+	}
 	.md-add {
 		all: unset;
 		cursor: pointer;
+		display: inline-block; /* sinon width/height ignorés (inline) -> icône invisible */
 		width: 18px;
 		height: 18px;
 		border-radius: 6px;
