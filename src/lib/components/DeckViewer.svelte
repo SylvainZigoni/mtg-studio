@@ -13,6 +13,8 @@
 	} from '#lib/model/decks.js';
 	import { chartBars, chartDonut } from '#lib/model/charts.js';
 	import { showCardInfo, setModalBack } from '#lib/stores/cardinfo.js';
+	import { getLocal, setLocal } from '#lib/stores/state.js';
+	import { sfPrints } from '#lib/scryfall/index.js';
 	import { reopenLastDeck } from '#lib/stores/deckviewer.js';
 	import CardThumb from './CardThumb.svelte';
 	import ManaCost from './ManaCost.svelte';
@@ -39,6 +41,27 @@
 
 	let hovered = $state(null); // nom de la carte survolée
 	let menuFor = $state(null); // carte dont le menu ⋮ est ouvert (édition uniquement)
+	/* préférence d'illustration au survol (decks perso) : norm(nom) -> scryfall_id du print choisi */
+	let arts = $state(getLocal('mtg_deck_art', {}));
+	let artFor = $state(null); // carte dont on choisit l'illustration
+	let printsList = $state([]);
+
+	async function chooseArt(n) {
+		menuFor = null;
+		artFor = n;
+		printsList = [];
+		try {
+			printsList = await sfPrints(n);
+		} catch {
+			printsList = [];
+		}
+	}
+	function pickArt(p) {
+		if (!artFor) return;
+		arts = { ...arts, [norm(artFor)]: p.id };
+		setLocal('mtg_deck_art', arts);
+		artFor = null;
+	}
 	let hoveredQ = $state(0); // quantité affichée de la carte survolée
 	let collapsed = new SvelteSet(); // groupes de type pliés
 	let hyp = $state({ n: 60, k: 4, d: 7, x: 1 });
@@ -211,6 +234,7 @@
 					<div class="dv-menu">
 						<button type="button" onclick={() => { menuFor = null; hovered = n; hoveredQ = q; }}>Aperçu de la carte</button>
 						<button type="button" onclick={() => { menuFor = null; onNameClick(n); }}>Fiche carte</button>
+						<button type="button" onclick={() => chooseArt(n)}>Changer l'illustration…</button>
 					</div>
 				{/if}
 			</span>
@@ -243,8 +267,9 @@
 
 <div class="dv-body">
 	<aside class="dv-hover">
-		{#if hoverMeta && hoverMeta.id}
-			<div class="cardart"><CardThumb sfid={hoverMeta.id} size="large" alt={hovered} loading="eager" /></div>
+		{@const artId = hovered ? arts[norm(hovered)] || hoverMeta?.id : null}
+		{#if hoverMeta && artId}
+			<div class="cardart"><CardThumb sfid={artId} size="large" alt={hovered} loading="eager" /></div>
 		{:else if hoverMeta && (hoverMeta.image_lg || hoverMeta.image)}
 			<div class="cardart"><img src={hoverMeta.image_lg || hoverMeta.image} alt={hovered} /></div>
 		{:else}
@@ -351,6 +376,26 @@
 	<div class="dv-menu-overlay" role="presentation" onclick={() => (menuFor = null)} onkeydown={(e) => { if (e.key === 'Escape') menuFor = null; }}></div>
 {/if}
 
+{#if artFor}
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) artFor = null; }} onkeydown={(e) => { if (e.key === 'Escape') artFor = null; }}>
+		<div class="modal" style="max-width:460px" role="dialog" aria-label="Choisir l'illustration">
+			<button type="button" class="close" onclick={() => (artFor = null)}>✕</button>
+			<h3 style="margin-top:0">Illustration de « {artFor} »</h3>
+			<p class="hint">Par défaut : 1ʳᵉ édition. Le choix est mémorisé pour les decks perso.</p>
+			<div class="dv-prints">
+				{#each printsList as p (p.id)}
+					<button type="button" class="dv-print{arts[norm(artFor)] === p.id ? ' sel' : ''}" onclick={() => pickArt(p)}>
+						{#if p.image}<img src={p.image} alt="" loading="lazy" />{/if}
+						<span>{p.set_name || p.set} · {p.set.toUpperCase()} {p.cn}{p.released_at ? ` · ${p.released_at.slice(0, 4)}` : ''}</span>
+					</button>
+				{:else}
+					<p class="hint">Chargement des éditions…</p>
+				{/each}
+			</div>
+		</div>
+	</div>
+{/if}
+
 <style>
 	.dv-kebab-wrap {
 		position: relative;
@@ -387,6 +432,41 @@
 		position: fixed;
 		inset: 0;
 		z-index: 94;
+	}
+	.dv-kebab-wrap .dv-eb {
+		width: 5px;
+		min-width: 5px;
+		padding: 0;
+	}
+	.dv-prints {
+		max-height: 340px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		margin-top: 8px;
+	}
+	.dv-print {
+		all: unset;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 6px;
+		border-radius: 6px;
+		color: var(--text);
+		font-size: 13px;
+	}
+	.dv-print:hover {
+		background: var(--panel2);
+	}
+	.dv-print.sel {
+		outline: 1px solid var(--accent);
+	}
+	.dv-print img {
+		width: 28px;
+		height: 39px;
+		border-radius: 3px;
 	}
 	.dv-editbtns {
 		display: inline-flex;
