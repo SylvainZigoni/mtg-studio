@@ -64,9 +64,12 @@ matchs, decks perso et tags restent en localStorage).
   pas seulement type/coût/couleur.
 - **Menu burger latéral** avec recherche globale : cartes (toutes langues),
   decks MTGTop8 (nom/archétype/joueur/carte contenue), decks perso.
-- **Decks perso** : création, ajout de cartes (main/side), commentaires,
-  historique automatique des modifications (changelog daté), comparaison
-  avec votre collection.
+- **Decks perso** : création (nom + format demandé à la création), dossiers
+  imbriqués à volonté (sous-dossier via le bouton « + », suppression en cascade
+  avec avertissement), liste paginée (25/50/100/200 decks par page, tient dans
+  l'écran), dates JJ/MM/AAAA, compteurs main+side, commentaires, historique
+  automatique des modifications (changelog daté), comparaison avec votre
+  collection. L'ajout/retrait de cartes dans un deck reste à venir (builder).
 - **Archétypes (MTGTop8)** : par format, liste des archétypes (nb de decks) ;
   fiche archétype avec filtres (format, archétype, plage de dates) : liste des
   cartes agrégées main+sideboard avec **taux de présence**, **nombre moyen** et

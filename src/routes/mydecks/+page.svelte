@@ -1,59 +1,111 @@
 <script>
-	/* Vue Decks perso — portage de js/views/mydecks.js, branche 8.
-	   Système de dossiers façon Moxfield (colonne de droite « most viewed/liked/recent"
-	   volontairement omise) : dossiers pliables avec compteur, création/renommage/
-	   suppression de dossier, rangement d'un deck par select « Sans dossier »/dossier.
-	   Stockage : clé mtg_deck_folders = [{id, name}] (SYNC_KEYS) + champ folderId sur
-	   chaque deck de mtg_decks. Page détail : DeckViewer en page (snippet head avec KPI
-	   possédé / cartes manquantes), commentaires et historique en lecture seule.
-	   Le builder édition/ajout de cartes reste un MVP post-migration. */
+	/* Vue Decks perso — dossiers imbriqués façon Moxfield (champ parentId, profondeur
+	   illimitée ; suppression en cascade avec avertissement), pagination des decks
+	   (25/50/100/200 par page), création de deck (nom + format via modale), dates
+	   JJ/MM/AAAA (frDate), compteurs main+side, icônes editic/trash de la collection.
+	   Stockage : clé mtg_deck_folders = [{id, name, parentId?}] (SYNC_KEYS) + champ
+	   folderId sur chaque deck de mtg_decks. Page détail : DeckViewer en page (snippet
+	   head avec KPI possédé / cartes manquantes), commentaires et historique en
+	   lecture seule. Le builder édition/ajout de cartes reste un MVP post-migration. */
 	import { SvelteSet } from 'svelte/reactivity';
 	import { myDecks, deckFolders, saveDecks, saveDeckFolders } from '#lib/stores/state.js';
 	import { collQtyNames } from '#lib/api/collection.js';
-	import { gatherMeta, analyzeLists } from '#lib/model/decks.js';
+	import { gatherMeta, analyzeLists, LEGAL_FMTS } from '#lib/model/decks.js';
+	import { frDate } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
+
+	const NEW_FORMATS = [...LEGAL_FMTS.map(([, label]) => label), 'Commander', 'Autre…'];
 
 	let curId = $state(null); // deck ouvert
 	let view = $state(null); // { main, side, a } du deck ouvert
 	let loading = $state(false);
 	let q = $state(''); // recherche (nom de deck ou de dossier)
 	let open = new SvelteSet(); // ids des dossiers dépliés (SvelteSet est déjà réactif)
+	let page = $state(1); // page courante (pagination des decks)
+	let pageSize = $state(50); // decks par page
+	let showNew = $state(false); // modale « Nouveau deck »
+	let newName = $state('');
+	let newFormat = $state('Modern');
+	let newFormatOther = $state('');
 
 	const cur = $derived($myDecks.find((d) => d.id === curId) || null);
-	const mainCount = $derived(cur ? (cur.list || []).filter((c) => !c.side).reduce((a, c) => a + c.qty, 0) : 0);
-	const sideCount = $derived(cur ? (cur.list || []).filter((c) => c.side).reduce((a, c) => a + c.qty, 0) : 0);
-
-	const ql = $derived(q.trim().toLowerCase());
 	const mainOf = (d) => (d.list || []).filter((c) => !c.side).reduce((a, c) => a + c.qty, 0);
-	const folderOf = (d) => $deckFolders.find((f) => f.id === d.folderId) || null;
+	const sideOf = (d) => (d.list || []).filter((c) => c.side).reduce((a, c) => a + c.qty, 0);
+	const mainCount = $derived(cur ? mainOf(cur) : 0);
+	const sideCount = $derived(cur ? sideOf(cur) : 0);
 
-	/* dossiers visibles : tri alpha ; avec une recherche, ceux dont le nom matche ou
-	   contenant un deck qui matche (et tous les decks sont alors dépliés) */
-	const visibleFolders = $derived.by(() => {
-		const list = [...$deckFolders].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-		if (!ql) return list;
-		return list.filter(
-			(f) => f.name.toLowerCase().includes(ql) || $myDecks.some((d) => d.folderId === f.id && d.name.toLowerCase().includes(ql))
-		);
+	/* ---- arborescence des dossiers ---- */
+	const folderById = (id) => $deckFolders.find((f) => f.id === id) || null;
+	const childrenOf = (parentId) =>
+		$deckFolders
+			.filter((f) => (f.parentId || null) === (parentId || null))
+			.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+	const subFolderIds = (id) => {
+		const out = [id];
+		for (const f of childrenOf(id)) out.push(...subFolderIds(f.id));
+		return out;
+	};
+	const subDeckCount = (id) => {
+		const ids = new Set(subFolderIds(id));
+		return $myDecks.filter((d) => d.folderId && ids.has(d.folderId)).length;
+	};
+
+	/* ---- recherche : un dossier matche par son nom, un descendant, ou un deck de son sous-arbre ---- */
+	const ql = $derived(q.trim().toLowerCase());
+	const deckMatches = (d) => {
+		if (d.name.toLowerCase().includes(ql)) return true;
+		let f = d.folderId ? folderById(d.folderId) : null;
+		while (f) {
+			if (f.name.toLowerCase().includes(ql)) return true;
+			f = f.parentId ? folderById(f.parentId) : null;
+		}
+		return false;
+	};
+	const folderMatches = (f) => {
+		if (f.name.toLowerCase().includes(ql)) return true;
+		if (childrenOf(f.id).some(folderMatches)) return true;
+		const ids = new Set(subFolderIds(f.id));
+		return $myDecks.some((d) => d.folderId && ids.has(d.folderId) && d.name.toLowerCase().includes(ql));
+	};
+	const visibleChildren = (parentId) => childrenOf(parentId).filter((f) => !ql || folderMatches(f));
+	const visibleRoots = $derived(visibleChildren(null));
+	const visibleDecks = $derived(ql ? $myDecks.filter(deckMatches) : $myDecks);
+	const visibleFolderIds = $derived.by(() => {
+		const s = new Set();
+		const walk = (parentId) => {
+			for (const f of visibleChildren(parentId)) {
+				s.add(f.id);
+				walk(f.id);
+			}
+		};
+		walk(null);
+		return s;
 	});
-	const visibleDecks = $derived(
-		ql
-			? $myDecks.filter((d) => d.name.toLowerCase().includes(ql) || (folderOf(d)?.name.toLowerCase().includes(ql) ?? false))
-			: $myDecks
-	);
-	/* decks sans dossier visible (jamais rangés, ou dossier masqué par la recherche) */
-	const unfiled = $derived(visibleDecks.filter((d) => !folderOf(d) || !visibleFolders.some((f) => f.id === d.folderId)));
 
+	/* ---- pagination des decks (les dossiers restent des en-têtes de groupe) ---- */
+	const pages = $derived(Math.max(1, Math.ceil(visibleDecks.length / pageSize)));
+	const pageClamped = $derived(Math.min(page, pages));
+	const pagedDecks = $derived(visibleDecks.slice((pageClamped - 1) * pageSize, pageClamped * pageSize));
+	const unfiledPaged = $derived(pagedDecks.filter((d) => !d.folderId || !visibleFolderIds.has(d.folderId)));
+	$effect(() => {
+		q; // à chaque changement de recherche, retour à la 1ʳᵉ page
+		page = 1;
+	});
+
+	/* ---- actions dossiers ---- */
 	function toggleFolder(id) {
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
 	}
 
-	function newFolder() {
-		const name = prompt('Nom du dossier ?');
+	function newFolder(parentId = null) {
+		const name = prompt(parentId ? 'Nom du sous-dossier ?' : 'Nom du dossier ?');
 		if (!name || !name.trim()) return;
 		if ($deckFolders.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())) return;
-		saveDeckFolders([...$deckFolders, { id: 'f' + Math.random().toString(36).slice(2, 10), name: name.trim() }]);
+		const f = { id: 'f' + Math.random().toString(36).slice(2, 10), name: name.trim() };
+		if (parentId) f.parentId = parentId;
+		saveDeckFolders([...$deckFolders, f]);
+		if (parentId) open.add(parentId); // déplier le parent pour voir le nouveau sous-dossier
 	}
 
 	function renameFolder(f) {
@@ -64,16 +116,13 @@
 	}
 
 	function delFolder(f) {
-		if (!confirm(`Supprimer le dossier « ${f.name} » ? Les decks restent, sans dossier.`)) return;
-		saveDeckFolders($deckFolders.filter((x) => x.id !== f.id));
-		saveDecks(
-			$myDecks.map((d) => {
-				if (d.folderId !== f.id) return d;
-				const c = { ...d };
-				delete c.folderId;
-				return c;
-			})
-		);
+		const ids = new Set(subFolderIds(f.id));
+		const subs = ids.size - 1;
+		const decks = $myDecks.filter((d) => d.folderId && ids.has(d.folderId)).length;
+		if (!confirm(`Supprimer le dossier « ${f.name} » et TOUT son contenu (${subs} sous-dossier(s), ${decks} deck(s)) ? Action définitive.`)) return;
+		saveDeckFolders($deckFolders.filter((x) => !ids.has(x.id)));
+		saveDecks($myDecks.filter((d) => !d.folderId || !ids.has(d.folderId)));
+		open.delete(f.id);
 	}
 
 	function setFolder(d, folderId) {
@@ -86,6 +135,38 @@
 				return c;
 			})
 		);
+	}
+
+	/* ---- nouveau deck : nom + format (select des formats connus + Autre libre) ---- */
+	function newDeck() {
+		newName = '';
+		newFormat = 'Modern';
+		newFormatOther = '';
+		showNew = true;
+	}
+
+	function confirmNewDeck() {
+		const name = newName.trim();
+		if (!name) return;
+		if ($myDecks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
+			alert('Un deck porte déjà ce nom.');
+			return;
+		}
+		const format = (newFormat === 'Autre…' ? newFormatOther : newFormat).trim();
+		if (!format) return;
+		const now = new Date().toISOString();
+		const deck = {
+			id: 'd' + Math.random().toString(36).slice(2, 10),
+			name,
+			format,
+			createdAt: now,
+			list: [],
+			comments: '',
+			changelog: [{ date: now, text: `Deck créé (${format})` }]
+		};
+		saveDecks([...$myDecks, deck]);
+		showNew = false;
+		openDeck(deck.id);
 	}
 
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
@@ -118,7 +199,7 @@
 	<div class="col">
 		<h2 class="dv-h2">{cur?.name || ''} <span class="fmt">{cur?.format || ''}</span></h2>
 		<p class="hint" style="margin:4px 0 0">
-			Créé le {(cur?.createdAt || '').slice(0, 10)} · {mainCount} main + {sideCount} side
+			Créé le {frDate(cur?.createdAt)} · {mainCount} main + {sideCount} side
 		</p>
 	</div>
 	{#if view}
@@ -127,6 +208,13 @@
 			<div class="box"><div class="v" style="color:{view.a.missingQty ? 'var(--bad)' : 'var(--ok)'}">{view.a.missingQty || 0}</div><div class="l">cartes manquantes</div></div>
 		</div>
 	{/if}
+{/snippet}
+
+{#snippet folderOptions(parentId, depth)}
+	{#each childrenOf(parentId) as f (f.id)}
+		<option value={f.id}>{'\u00A0'.repeat(depth * 3)}{f.name}</option>
+		{@render folderOptions(f.id, depth + 1)}
+	{/each}
 {/snippet}
 
 {#snippet deckRow(d, indented)}
@@ -139,14 +227,38 @@
 			onclick={() => openDeck(d.id)}
 			onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
 		<span class="hint">{d.format || '—'}</span>
-		<span class="hint">{(d.createdAt || '').slice(0, 10)}</span>
-		<span class="hint">{mainOf(d)} main</span>
+		<span class="hint">{frDate(d.createdAt)}</span>
+		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
 		<select class="md-fsel" title="Dossier" value={d.folderId || ''} onchange={(e) => setFolder(d, e.currentTarget.value)}>
 			<option value="">Sans dossier</option>
-			{#each $deckFolders as f (f.id)}
-				<option value={f.id}>{f.name}</option>
-			{/each}
+			{@render folderOptions(null, 0)}
 		</select>
+	</div>
+{/snippet}
+
+{#snippet folderNode(f, depth)}
+	{@const kids = visibleChildren(f.id)}
+	{@const decksHere = pagedDecks.filter((d) => d.folderId === f.id)}
+	{@const isOpen = ql ? true : open.has(f.id)}
+	<div class="md-folder" style:padding-left="{depth * 18}px">
+		<div class="row md-fhead">
+			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
+				<span class="chev">{isOpen ? '▾' : '▸'}</span> 📁 {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
+			</button>
+			<span class="row md-factions">
+				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}>+</button>
+				<button type="button" class="editic" title="Renommer le dossier" onclick={() => renameFolder(f)}></button>
+				<button type="button" class="trash" title="Supprimer le dossier et tout son contenu" onclick={() => delFolder(f)}></button>
+			</span>
+		</div>
+		{#if isOpen}
+			{#each kids as k (k.id)}
+				{@render folderNode(k, depth + 1)}
+			{/each}
+			{#each decksHere as d (d.id)}
+				{@render deckRow(d, true)}
+			{/each}
+		{/if}
 	</div>
 {/snippet}
 
@@ -166,7 +278,7 @@
 	<div class="panel" style="margin-top:12px">
 		<h4 class="sub">Historique des modifications</h4>
 		{#each cur.changelog || [] as c, i (i)}
-			<div class="row" style="gap:10px"><span class="hint" style="min-width:150px">{(c.date || '').slice(0, 10)}</span><span>{c.text}</span></div>
+			<div class="row" style="gap:10px"><span class="hint" style="min-width:150px">{frDate(c.date)}</span><span>{c.text}</span></div>
 		{:else}
 			<p class="hint">Aucune modification enregistrée.</p>
 		{/each}
@@ -176,40 +288,65 @@
 		<div class="row md-toolbar">
 			<h3>Mes decks</h3>
 			<input type="text" placeholder="Rechercher un deck ou un dossier…" autocomplete="off" bind:value={q} />
-			<button type="button" class="btn" onclick={newFolder}>+ Nouveau dossier</button>
+			<select bind:value={pageSize} onchange={() => (page = 1)} title="Decks par page">
+				<option value={25}>25 / page</option>
+				<option value={50}>50 / page</option>
+				<option value={100}>100 / page</option>
+				<option value={200}>200 / page</option>
+			</select>
+			<button type="button" class="btn" onclick={() => newFolder()}>+ Nouveau dossier</button>
+			<button type="button" class="btn" onclick={newDeck}>+ Nouveau deck</button>
 		</div>
 		{#if $myDecks.length || $deckFolders.length}
 			<div class="md-list">
-				{#each visibleFolders as f (f.id)}
-					{@const n = $myDecks.filter((d) => d.folderId === f.id).length}
-					{@const isOpen = ql ? true : open.has(f.id)}
-					<div class="md-folder">
-						<div class="row md-fhead">
-							<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
-								<span class="chev">{isOpen ? '▾' : '▸'}</span> 📁 {f.name} <span class="cnt">({n})</span>
-							</button>
-							<span class="row md-factions">
-								<button type="button" class="md-icon" title="Renommer le dossier" onclick={() => renameFolder(f)}>✏️</button>
-								<button type="button" class="md-icon trash" title="Supprimer le dossier (les decks restent, sans dossier)" onclick={() => delFolder(f)}>🗑</button>
-							</span>
-						</div>
-						{#if isOpen}
-							{#each visibleDecks.filter((d) => d.folderId === f.id) as d (d.id)}
-								{@render deckRow(d, true)}
-							{/each}
-						{/if}
-					</div>
+				{#each visibleRoots as f (f.id)}
+					{@render folderNode(f, 0)}
 				{/each}
-				{#each unfiled as d (d.id)}
+				{#each unfiledPaged as d (d.id)}
 					{@render deckRow(d, false)}
 				{/each}
-				{#if !visibleFolders.length && !unfiled.length}
+				{#if !visibleRoots.length && !unfiledPaged.length}
 					<p class="hint">Aucun résultat pour « {q} ».</p>
 				{/if}
 			</div>
+			{#if pages > 1}
+				<div class="row md-pager">
+					<button type="button" class="btn ghost" disabled={pageClamped <= 1} onclick={() => (page = pageClamped - 1)}>‹ Précédent</button>
+					<span class="hint">Page {pageClamped} / {pages} — {visibleDecks.length} deck(s)</span>
+					<button type="button" class="btn ghost" disabled={pageClamped >= pages} onclick={() => (page = pageClamped + 1)}>Suivant ›</button>
+				</div>
+			{/if}
 		{:else}
 			<p class="hint">Aucun deck perso. Créez-en un pour suivre vos listes, commentaires et modifications.</p>
 		{/if}
+	</div>
+{/if}
+
+{#if showNew}
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showNew = false; }} onkeydown={(e) => { if (e.key === 'Escape') showNew = false; }}>
+		<div class="modal" style="max-width:420px" role="dialog" aria-label="Nouveau deck">
+			<button type="button" class="close" onclick={() => (showNew = false)}>✕</button>
+			<h3 style="margin-top:0">Nouveau deck</h3>
+			<div class="col" style="gap:10px">
+				<label class="col" style="gap:4px">Nom du deck
+					<input type="text" bind:value={newName} placeholder="ex. Burn Modern" autocomplete="off" />
+				</label>
+				<label class="col" style="gap:4px">Format
+					<select bind:value={newFormat}>
+						{#each NEW_FORMATS as f}
+							<option value={f}>{f}</option>
+						{/each}
+					</select>
+				</label>
+				{#if newFormat === 'Autre…'}
+					<input type="text" bind:value={newFormatOther} placeholder="Format libre…" autocomplete="off" />
+				{/if}
+				<div class="row" style="justify-content:flex-end;gap:8px">
+					<button type="button" class="btn ghost" onclick={() => (showNew = false)}>Annuler</button>
+					<button type="button" class="btn" onclick={confirmNewDeck}>Créer</button>
+				</div>
+			</div>
+		</div>
 	</div>
 {/if}
 
@@ -227,6 +364,11 @@
 		margin-top: 10px;
 		display: flex;
 		flex-direction: column;
+	}
+	.md-pager {
+		margin-top: 12px;
+		justify-content: center;
+		gap: 12px;
 	}
 	.md-fhead {
 		justify-content: space-between;
@@ -246,16 +388,24 @@
 	.md-factions {
 		gap: 4px;
 	}
-	.md-icon {
+	/* mêmes icônes que la collection (classes globales .editic/.trash d'app.css), un peu plus compactes */
+	.md-factions :global(.editic),
+	.md-factions :global(.trash) {
+		width: 18px;
+		height: 18px;
+	}
+	.md-add {
 		all: unset;
 		cursor: pointer;
-		padding: 2px 6px;
+		padding: 2px 8px;
 		border-radius: 6px;
 		opacity: 0.75;
+		font-weight: 700;
 	}
-	.md-icon:hover {
+	.md-add:hover {
 		opacity: 1;
 		background: var(--panel2);
+		color: var(--accent);
 	}
 	.md-deck {
 		gap: 12px;

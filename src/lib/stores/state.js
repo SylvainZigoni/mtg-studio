@@ -67,7 +67,7 @@ export const syncStatus = writable(/** @type {boolean | null} */ (null)); // nul
 export const tags = writable(/** @type {string[]} */ ([]));
 export const matches = writable(/** @type {any[]} */ ([]));
 export const myDecks = writable(/** @type {any[]} */ ([]));
-export const deckFolders = writable(/** @type {{id: string, name: string}[]} */ ([]));
+export const deckFolders = writable(/** @type {{id: string, name: string, parentId?: string}[]} */ ([]));
 
 /* migration classeurs v1 -> tags (objets {name} -> noms) */
 function migrateTags() {
