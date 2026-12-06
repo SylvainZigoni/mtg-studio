@@ -12,9 +12,9 @@ function parseDeckText(text) {
 	for (const raw of String(text || '').split(/\r?\n/)) {
 		const line = raw.trim();
 		if (!line) continue;
-		const sec = line.match(/^(sideboard|maybeboard|commandboard|commandzone|commander)\s*:?$/i);
+		const sec = line.match(/^(sideboard|maybeboard|commandboard|commandzone|command zone|commanders?)\s*:?$/i);
 		if (sec) {
-			const s = sec[1].toLowerCase();
+			const s = sec[1].toLowerCase().replace(/\s/g, '');
 			board = s === 'sideboard' ? 'side' : s === 'maybeboard' ? 'maybe' : 'cmd';
 			continue;
 		}
@@ -38,21 +38,18 @@ function parseDeckText(text) {
 	return out;
 }
 
-/** lien Moxfield (https://moxfield.com/decks/<slug>) -> deck via l'API publique v2 */
+/** lien Moxfield (https://moxfield.com/decks/<slug>) -> deck via le proxy serveur
+ *  /api/moxfield/deck (le client ne peut pas appeler api2.moxfield.com : CORS) */
 async function fetchMoxfield(url) {
-	const slug = String(url || '')
-		.trim()
-		.split('?')[0]
-		.split('/')
-		.filter(Boolean)
-		.pop();
-	if (!slug) throw new Error('lien Moxfield invalide');
-	const r = await fetch(`https://api2.moxfield.com/v2/decks/${encodeURIComponent(slug)}`);
-	if (!r.ok) throw new Error(`Moxfield répond ${r.status}`);
+	const raw = String(url || '').trim();
+	if (!raw) throw new Error('lien Moxfield invalide');
+	const r = await fetch('/api/moxfield/deck?url=' + encodeURIComponent(raw));
 	const j = await r.json();
+	if (!j.ok) throw new Error(j.error || `Moxfield répond ${r.status}`);
+	const d = j.deck || {};
 	const out = {
-		name: j.name || null,
-		format: j.format ? String(j.format) : '',
+		name: d.name || null,
+		format: d.format ? String(d.format) : '',
 		main: [],
 		side: [],
 		maybe: [],
@@ -65,10 +62,10 @@ async function fetchMoxfield(url) {
 			if (name) board.push([name, e.quantity || 1]);
 		}
 	};
-	add(out.main, j.mainboard);
-	add(out.side, j.sideboard);
-	add(out.maybe, j.maybeboard);
-	add(out.commanders, j.commanders);
+	add(out.main, d.mainboard);
+	add(out.side, d.sideboard);
+	add(out.maybe, d.maybeboard);
+	add(out.commanders, d.commanders);
 	return out;
 }
 

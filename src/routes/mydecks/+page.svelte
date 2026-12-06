@@ -646,7 +646,8 @@
 				<label class="row" style="gap:6px">
 					<input type="radio" name="impmode" bind:group={importMode} value="text" /> Champ texte (copier-coller)
 				</label>
-				<textarea rows="12" bind:value={importText} disabled={importMode !== 'text'} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit"></textarea>
+				<textarea rows="12" bind:value={importText} disabled={importMode !== 'text'} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93\nCommander:\n1 Yoshimaru, Ever Faithful (NEO) 30'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit"></textarea>
+				<p class="hint" style="margin:0">Astuce : le commandant va dans la section « Commander » en le plaçant sous une ligne <b>Commander:</b> (Sideboard: / Maybeboard: fonctionnent pareil). L'édition « (SET) n° » devient l'illustration au survol.</p>
 				<div class="row" style="justify-content:flex-end;gap:8px">
 					<button type="button" class="btn ghost" onclick={() => (showImport = false)}>Annuler</button>
 					<button type="button" class="btn" onclick={confirmImport}>OK</button>
