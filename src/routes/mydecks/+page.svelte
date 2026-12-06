@@ -14,6 +14,7 @@
 	import { frDate } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
 	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
+	import { sfCardByName } from '#lib/scryfall/index.js';
 
 	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'];
 	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
@@ -63,6 +64,8 @@
 		let alive = true;
 		const t = setTimeout(async () => {
 			await gatherMeta([n]);
+			// la résolution locale (prices.db) ne remplit pas oracle : repli Scryfall pour le lire
+			if (!metaOf(n)?.oracle) await sfCardByName(n).catch(() => {});
 			if (alive) partner = /\bpartner\b/i.test(metaOf(n)?.oracle || '');
 		}, 300);
 		return () => {
@@ -440,7 +443,7 @@
 			<button type="button" class="close" onclick={() => (moveDeck = null)}>✕</button>
 			<h3 style="margin-top:0">Dossier de « {moveDeck.name} »</h3>
 			<div class="md-move-list">
-				<label class="md-move-opt row">
+				<label class="md-move-opt md-move-lab row">
 					<input type="radio" name="movedest" bind:group={moveSel} value="" /> Sans dossier
 				</label>
 				{#each childrenOf(null) as f (f.id)}
@@ -485,7 +488,7 @@
 				<div class="col" style="gap:4px">
 					<span class="hint">Emplacement</span>
 					<div class="md-move-list">
-						<label class="md-move-opt row">
+						<label class="md-move-opt md-move-lab row">
 							<input type="radio" name="newdest" bind:group={newFolderSel} value="" /> Sans dossier
 						</label>
 						{#each childrenOf(null) as f (f.id)}
@@ -503,6 +506,10 @@
 {/if}
 
 <style>
+	.col {
+		display: flex;
+		flex-direction: column;
+	}
 	.md-toolbar {
 		justify-content: space-between;
 		gap: 10px;
