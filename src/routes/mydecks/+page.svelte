@@ -307,11 +307,6 @@
 	{@const indented = depth > 0}
 	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
 		<span class="row md-left">
-			<span class="row md-dactions">
-				<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
-				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
-				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
-			</span>
 			<span
 				class="link md-name"
 				role="button"
@@ -319,6 +314,11 @@
 				title="Ouvrir le deck"
 				onclick={() => openDeck(d.id)}
 				onkeydown={(e) => { if (e.key === 'Enter') openDeck(d.id); }}>{d.name}</span>
+			<span class="row md-dactions">
+				<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
+				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+			</span>
 		</span>
 		<span class="md-colors" title="Couleurs du deck">
 			{#each deckColors(d) as c (c)}
@@ -374,11 +374,6 @@
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
 				<span class="chev">{isOpen ? '▾' : '▸'}</span>
 			</button>
-			<span class="row md-factions">
-				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}></button>
-				<button type="button" class="editic" title="Renommer le dossier" onclick={() => renameFolder(f)}></button>
-				<button type="button" class="trash" title="Supprimer le dossier et tout son contenu" onclick={() => delFolder(f)}></button>
-			</span>
 			<span
 				class="md-fname"
 				role="button"
@@ -387,6 +382,11 @@
 				onclick={() => toggleFolder(f.id)}
 				onkeydown={(e) => { if (e.key === 'Enter') toggleFolder(f.id); }}>
 				<span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
+			</span>
+			<span class="row md-factions">
+				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}></button>
+				<button type="button" class="editic" title="Renommer le dossier" onclick={() => renameFolder(f)}></button>
+				<button type="button" class="trash" title="Supprimer le dossier et tout son contenu" onclick={() => delFolder(f)}></button>
 			</span>
 		</div>
 		{#if isOpen}
@@ -628,8 +628,11 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex: 1;
+		flex: 0 1 auto; /* icônes juste après le libellé, pas poussées à droite */
 		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		cursor: pointer;
 		padding: 4px 0;
 	}
