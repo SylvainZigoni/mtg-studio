@@ -696,11 +696,11 @@
 				<label class="row" style="gap:6px">
 					<input type="radio" name="impmode" bind:group={importMode} value="link" /> Lien Moxfield
 				</label>
-				<input type="text" bind:value={importUrl} placeholder="https://moxfield.com/decks/…" autocomplete="off" disabled={importMode !== 'link'} />
+				<input type="text" bind:value={importUrl} placeholder="https://moxfield.com/decks/…" autocomplete="off" onfocus={() => (importMode = 'link')} style:opacity={importMode === 'link' ? 1 : 0.55} />
 				<label class="row" style="gap:6px">
 					<input type="radio" name="impmode" bind:group={importMode} value="text" /> Champ texte (copier-coller)
 				</label>
-				<textarea rows="12" bind:value={importText} disabled={importMode !== 'text'} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93\nCommander:\n1 Yoshimaru, Ever Faithful (NEO) 30'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit"></textarea>
+				<textarea rows="12" bind:value={importText} onfocus={() => (importMode = 'text')} placeholder={'1 Lightning Bolt (M10) 146\n4 Swamp (XLN) 270\nSideboard:\n2 Fatal Push (2XM) 93\nCommander:\n1 Yoshimaru, Ever Faithful (NEO) 30'} style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:inherit;opacity:{importMode === 'text' ? 1 : 0.55}"></textarea>
 				<p class="hint" style="margin:0">Astuce : le commandant va dans la section « Commander » en le plaçant sous une ligne <b>Commander:</b> (Sideboard: / Maybeboard: fonctionnent pareil). L'édition « (SET) n° » devient l'illustration au survol.</p>
 				<label class="col" style="gap:4px">Format du deck
 					<select bind:value={importFormat}>
