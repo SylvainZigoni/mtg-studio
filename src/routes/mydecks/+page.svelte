@@ -10,11 +10,13 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { myDecks, deckFolders, saveDecks, saveDeckFolders } from '#lib/stores/state.js';
 	import { collQtyNames } from '#lib/api/collection.js';
-	import { gatherMeta, analyzeLists, LEGAL_FMTS, costColors } from '#lib/model/decks.js';
+	import { gatherMeta, analyzeLists, costColors, metaOf } from '#lib/model/decks.js';
 	import { frDate } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
+	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
 
-	const NEW_FORMATS = [...LEGAL_FMTS.map(([, label]) => label), 'Commander', 'Autre…'];
+	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'];
+	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
 
 	let curId = $state(null); // deck ouvert
 	let view = $state(null); // { main, side, a } du deck ouvert
@@ -46,8 +48,28 @@
 	};
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
-	let newFormat = $state('Modern');
-	let newFormatOther = $state('');
+	let newFormat = $state('Standard');
+	let newCmd = $state(''); // commandant (formats commander)
+	let newCmd2 = $state(''); // second commandant si Partner
+	let newFolderSel = $state(''); // emplacement choisi dans la modale ('' = sans dossier)
+	let newClosed = new SvelteSet(); // dossiers pliés dans la modale « Nouveau deck »
+	let partner = $state(false); // le commandant saisi a la capacité Partner
+
+	/* détecte Partner sur le commandant saisi (métadonnées résolues via gatherMeta) */
+	$effect(() => {
+		const n = newCmd.trim();
+		partner = false;
+		if (!CMD_FORMATS.has(newFormat) || n.length < 3) return;
+		let alive = true;
+		const t = setTimeout(async () => {
+			await gatherMeta([n]);
+			if (alive) partner = /\bpartner\b/i.test(metaOf(n)?.oracle || '');
+		}, 300);
+		return () => {
+			alive = false;
+			clearTimeout(t);
+		};
+	});
 
 	const cur = $derived($myDecks.find((d) => d.id === curId) || null);
 	const mainOf = (d) => (d.list || []).filter((c) => !c.side).reduce((a, c) => a + c.qty, 0);
@@ -179,8 +201,12 @@
 	/* ---- nouveau deck : nom + format (select des formats connus + Autre libre) ---- */
 	function newDeck() {
 		newName = '';
-		newFormat = 'Modern';
-		newFormatOther = '';
+		newFormat = 'Standard';
+		newCmd = '';
+		newCmd2 = '';
+		newFolderSel = '';
+		newClosed.clear();
+		partner = false;
 		showNew = true;
 	}
 
@@ -191,21 +217,24 @@
 			alert('Un deck porte déjà ce nom.');
 			return;
 		}
-		const format = (newFormat === 'Autre…' ? newFormatOther : newFormat).trim();
-		if (!format) return;
 		const now = new Date().toISOString();
 		const deck = {
 			id: 'd' + Math.random().toString(36).slice(2, 10),
 			name,
-			format,
+			format: newFormat === 'Aucun' ? '' : newFormat,
 			createdAt: now,
 			list: [],
 			comments: '',
-			changelog: [{ date: now, text: `Deck créé (${format})` }]
+			changelog: [{ date: now, text: `Deck créé (${newFormat})` }]
 		};
+		if (CMD_FORMATS.has(newFormat)) {
+			if (newCmd.trim()) deck.commander = newCmd.trim();
+			if (partner && newCmd2.trim()) deck.commander2 = newCmd2.trim();
+		}
+		if (newFolderSel) deck.folderId = newFolderSel;
 		saveDecks([...$myDecks, deck]);
 		showNew = false;
-		openDeck(deck.id);
+		openDeck(deck.id); // ouvre l'écran du deck (création de la liste)
 	}
 
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
@@ -290,6 +319,22 @@
 	{#if isOpen}
 		{#each childrenOf(f.id) as k (k.id)}
 			{@render moveNode(k, depth + 1)}
+		{/each}
+	{/if}
+{/snippet}
+
+{#snippet newDestNode(f, depth)}
+	{@const isOpen = !newClosed.has(f.id)}
+	<div class="md-move-opt" style:padding-left="{depth * 16}px">
+		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (newClosed.has(f.id)) newClosed.delete(f.id); else newClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
+		<label class="row md-move-lab">
+			<input type="radio" name="newdest" bind:group={newFolderSel} value={f.id} />
+			<span class="ficon" aria-hidden="true"></span> {f.name}
+		</label>
+	</div>
+	{#if isOpen}
+		{#each childrenOf(f.id) as k (k.id)}
+			{@render newDestNode(k, depth + 1)}
 		{/each}
 	{/if}
 {/snippet}
@@ -413,10 +458,10 @@
 
 {#if showNew}
 	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showNew = false; }} onkeydown={(e) => { if (e.key === 'Escape') showNew = false; }}>
-		<div class="modal" style="max-width:420px" role="dialog" aria-label="Nouveau deck">
+		<div class="modal" style="max-width:460px" role="dialog" aria-label="Nouveau deck">
 			<button type="button" class="close" onclick={() => (showNew = false)}>✕</button>
 			<h3 style="margin-top:0">Nouveau deck</h3>
-			<div class="col" style="gap:10px">
+			<div class="col" style="gap:12px">
 				<label class="col" style="gap:4px">Nom du deck
 					<input type="text" bind:value={newName} placeholder="ex. Burn Modern" autocomplete="off" />
 				</label>
@@ -427,12 +472,30 @@
 						{/each}
 					</select>
 				</label>
-				{#if newFormat === 'Autre…'}
-					<input type="text" bind:value={newFormatOther} placeholder="Format libre…" autocomplete="off" />
+				{#if CMD_FORMATS.has(newFormat)}
+					<label class="col" style="gap:4px">Commandant
+						<CardAutocomplete bind:value={newCmd} placeholder="Nom du commandant…" />
+					</label>
+					{#if partner}
+						<label class="col" style="gap:4px">Second commandant (Partner)
+							<CardAutocomplete bind:value={newCmd2} placeholder="Nom du second commandant…" />
+						</label>
+					{/if}
 				{/if}
+				<div class="col" style="gap:4px">
+					<span class="hint">Emplacement</span>
+					<div class="md-move-list">
+						<label class="md-move-opt row">
+							<input type="radio" name="newdest" bind:group={newFolderSel} value="" /> Sans dossier
+						</label>
+						{#each childrenOf(null) as f (f.id)}
+							{@render newDestNode(f, 0)}
+						{/each}
+					</div>
+				</div>
 				<div class="row" style="justify-content:flex-end;gap:8px">
 					<button type="button" class="btn ghost" onclick={() => (showNew = false)}>Annuler</button>
-					<button type="button" class="btn" onclick={confirmNewDeck}>Créer</button>
+					<button type="button" class="btn" onclick={confirmNewDeck}>OK</button>
 				</div>
 			</div>
 		</div>
