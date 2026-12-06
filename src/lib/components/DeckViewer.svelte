@@ -30,7 +30,9 @@
 		right = null,
 		cardStats = null,
 		sideInList = false,
-		sideFirst = false
+		sideFirst = false,
+		editable = false, // decks perso : boutons +/-/SB/MD sur chaque ligne
+		onEdit = null // ({main, side, maybe, label}) -> applique la modif côté parent
 	} = $props();
 
 	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
@@ -136,6 +138,40 @@
 			reopenLastDeck();
 		});
 	}
+
+	/* ---- édition (decks perso) : +1/-1 sur la ligne, ou déplacement main<->side ---- */
+	const boardLabel = (b) => (b === 'side' ? sideKey : b === 'maybe' ? 'Maybeboard' : 'Main deck');
+	function editLine(n, board, delta) {
+		if (!editable || !onEdit) return;
+		const src = board === 'side' ? side : board === 'maybe' ? maybe : main;
+		const i = src.findIndex(([nn]) => norm(nn) === norm(n));
+		if (i < 0) return;
+		const q2 = src[i][1] + delta;
+		const newSrc = q2 <= 0 ? src.filter((_, j) => j !== i) : src.map((x, j) => (j === i ? [x[0], q2] : x));
+		onEdit({
+			main: board === 'main' ? newSrc : main,
+			side: board === 'side' ? newSrc : side,
+			maybe: board === 'maybe' ? newSrc : maybe,
+			label: `${delta > 0 ? '+1' : '−1'} ${n} (${boardLabel(board)})`
+		});
+	}
+	function moveLine(n, board, dest) {
+		if (!editable || !onEdit) return;
+		const src = board === 'side' ? side : board === 'maybe' ? maybe : main;
+		const i = src.findIndex(([nn]) => norm(nn) === norm(n));
+		if (i < 0) return;
+		const q = src[i][1];
+		const newSrc = src.filter((_, j) => j !== i);
+		const dst = dest === 'side' ? side : dest === 'maybe' ? maybe : main;
+		const j = dst.findIndex(([nn]) => norm(nn) === norm(n));
+		const newDst = j >= 0 ? dst.map((x, k) => (k === j ? [x[0], x[1] + q] : x)) : [...dst, [n, q]];
+		onEdit({
+			main: dest === 'main' ? newDst : board === 'main' ? newSrc : main,
+			side: dest === 'side' ? newDst : board === 'side' ? newSrc : side,
+			maybe: dest === 'maybe' ? newDst : board === 'maybe' ? newSrc : maybe,
+			label: `${q}× ${n} → ${boardLabel(dest)}`
+		});
+	}
 </script>
 
 {#snippet line(n, q, board)}
@@ -155,6 +191,17 @@
 			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
 		{/if}
 		<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
+		{#if editable}
+			<span class="dv-editbtns">
+				<button type="button" class="dv-eb" title="+1 dans {boardLabel(board)}" onclick={() => editLine(n, board, 1)}>+</button>
+				<button type="button" class="dv-eb" title="−1 (supprime la ligne à 0)" onclick={() => editLine(n, board, -1)}>−</button>
+				{#if board === 'side'}
+					<button type="button" class="dv-eb" title="Tout renvoyer en main deck" onclick={() => moveLine(n, board, 'main')}>MD</button>
+				{:else}
+					<button type="button" class="dv-eb" title="Tout envoyer en {sideKey}" onclick={() => moveLine(n, board, 'side')}>SB</button>
+				{/if}
+			</span>
+		{/if}
 		<span class="own {st.cls}" title={st.title}>{st.lab}</span>
 	</div>
 {/snippet}
@@ -282,8 +329,35 @@
 		<h4>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
 		<div class="dvh-items">
 			{#each maybe as [n, q] (n)}
-				{@render line(n, q, 'main')}
+				{@render line(n, q, 'maybe')}
 			{/each}
 		</div>
 	</div>
 {/if}
+
+<style>
+	.dv-editbtns {
+		display: inline-flex;
+		gap: 2px;
+		margin: 0 4px;
+	}
+	.dv-eb {
+		all: unset;
+		cursor: pointer;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 3px;
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		font-size: 11px;
+		line-height: 1;
+		text-align: center;
+		color: var(--muted);
+		opacity: 0.8;
+	}
+	.dv-eb:hover {
+		opacity: 1;
+		color: var(--accent);
+		border-color: var(--accent);
+	}
+</style>

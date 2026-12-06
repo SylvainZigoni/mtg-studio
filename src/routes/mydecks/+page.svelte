@@ -297,6 +297,20 @@
 		view = { main, side, maybe, a: analyzeLists(main, side, false, qtyMap) };
 	}
 
+	/* applique une édition de ligne venant du DeckViewer (boutons +/-/SB/MD) :
+	   sauvegarde la liste, changelog, refresh local du visualiseur */
+	function applyEdit({ main, side, maybe, label }) {
+		if (!cur) return;
+		const list = [
+			...main.map(([name, qty]) => ({ name, qty })),
+			...side.map(([name, qty]) => ({ name, qty, side: true })),
+			...maybe.map(([name, qty]) => ({ name, qty, maybe: true }))
+		];
+		const now = new Date().toISOString();
+		saveDecks($myDecks.map((x) => (x.id !== cur.id ? x : { ...x, list, changelog: [...(x.changelog || []), { date: now, text: label }] })));
+		view = { main, side, maybe, a: analyzeLists(main, side, false, view?.a?.qtyMap || new Map()) };
+	}
+
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
 	   quantités collection (pastilles possédé/manquant du visualiseur) */
 	async function openDeck(id) {
@@ -454,7 +468,7 @@
 		{#if loading || !view}
 			<p class="hint">Chargement…</p>
 		{:else}
-			<DeckViewer d={null} main={view.main} side={view.side} maybe={view.maybe} a={view.a} head={deckHead} sideLabel={cur && CMD_FORMATS.has(cur.format) ? 'Commander' : null} />
+			<DeckViewer d={null} main={view.main} side={view.side} maybe={view.maybe} a={view.a} head={deckHead} sideLabel={cur && CMD_FORMATS.has(cur.format) ? 'Commander' : null} editable={true} onEdit={applyEdit} />
 		{/if}
 	</div>
 	<div class="panel" style="margin-top:12px">
