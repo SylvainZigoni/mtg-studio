@@ -234,6 +234,11 @@
 {#snippet deckRow(d, depth = 0)}
 	{@const indented = depth > 0}
 	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
+		<span class="row md-dactions">
+			<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
+			<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+			<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+		</span>
 		<span
 			class="link md-name"
 			role="button"
@@ -244,11 +249,6 @@
 		<span class="hint">{d.format || '—'}</span>
 		<span class="hint">{frDate(d.createdAt)}</span>
 		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
-		<span class="row md-dactions">
-			<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
-			<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
-			<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
-		</span>
 	</div>
 {/snippet}
 
@@ -256,11 +256,11 @@
 	{@const isOpen = !moveClosed.has(f.id)}
 	<div class="md-move-opt" style:padding-left="{depth * 16}px">
 		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (moveClosed.has(f.id)) moveClosed.delete(f.id); else moveClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
-		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { moveSel = id; moveClosed.delete(f.id); } }}></button>
 		<label class="row md-move-lab">
 			<input type="radio" name="movedest" bind:group={moveSel} value={f.id} />
 			<span class="ficon" aria-hidden="true"></span> {f.name}
 		</label>
+		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { moveSel = id; moveClosed.delete(f.id); } }}></button>
 	</div>
 	{#if isOpen}
 		{#each childrenOf(f.id) as k (k.id)}
@@ -276,12 +276,21 @@
 	<div class="md-folder{depth ? '' : ' md-root'}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
 		<div class="row md-fhead">
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
-				<span class="chev">{isOpen ? '▾' : '▸'}</span> <span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
+				<span class="chev">{isOpen ? '▾' : '▸'}</span>
 			</button>
 			<span class="row md-factions">
 				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}></button>
 				<button type="button" class="editic" title="Renommer le dossier" onclick={() => renameFolder(f)}></button>
 				<button type="button" class="trash" title="Supprimer le dossier et tout son contenu" onclick={() => delFolder(f)}></button>
+			</span>
+			<span
+				class="md-fname"
+				role="button"
+				tabindex="0"
+				title="Plier/déplier ce dossier"
+				onclick={() => toggleFolder(f.id)}
+				onkeydown={(e) => { if (e.key === 'Enter') toggleFolder(f.id); }}>
+				<span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
 			</span>
 		</div>
 		{#if isOpen}
@@ -428,8 +437,8 @@
 	}
 	.md-fhead {
 		position: relative;
-		justify-content: space-between;
-		gap: 8px;
+		justify-content: flex-start; /* icônes d'action à gauche, devant le nom */
+		gap: 4px;
 	}
 	/* ---- lignes d'arbre (hiérarchie des dossiers) ----
 	   chaque élément (dossier/deck) dessine à sa gauche la ligne verticale du niveau
@@ -480,12 +489,24 @@
 	.md-ftoggle {
 		all: unset;
 		cursor: pointer;
+		width: 14px;
+		text-align: center;
+		padding: 4px 0;
+		flex: none;
+	}
+	.md-ftoggle:hover {
+		color: var(--accent);
+	}
+	.md-fname {
 		display: flex;
 		align-items: center;
 		gap: 4px;
+		flex: 1;
+		min-width: 0;
+		cursor: pointer;
 		padding: 4px 0;
 	}
-	.md-ftoggle:hover {
+	.md-fname:hover {
 		color: var(--accent);
 	}
 	.md-factions {
@@ -501,6 +522,7 @@
 	}
 	.md-dactions {
 		gap: 4px;
+		margin-right: -6px; /* icônes collées au nom du deck */
 	}
 	/* icône « settings » pour changer de dossier (masque CSS comme .ficon) */
 	.md-set {
@@ -555,7 +577,7 @@
 		color: var(--accent);
 	}
 	.md-deck {
-		gap: 12px;
+		gap: 10px;
 		padding: 4px 0;
 		align-items: center;
 	}
@@ -581,8 +603,8 @@
 	.md-move-opt {
 		display: flex;
 		align-items: center;
-		justify-content: flex-start; /* icônes (chevron, +) à gauche, devant le nom */
-		gap: 4px;
+		justify-content: space-between;
+		gap: 6px;
 		padding: 3px 6px;
 		border-radius: 6px;
 	}
