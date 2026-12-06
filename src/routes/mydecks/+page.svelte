@@ -53,6 +53,8 @@
 	let newCmd = $state(''); // commandant (formats commander)
 	let newCmd2 = $state(''); // second commandant si Partner
 	let newFolderSel = $state(''); // emplacement choisi dans la modale ('' = sans dossier)
+	let destOpen = $state(false); // popover du browser d'emplacement ouvert
+	let newClosed = new SvelteSet(); // dossiers pliés dans le popover d'emplacement
 	let partner = $state(false); // le commandant saisi a la capacité Partner
 
 	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
@@ -99,18 +101,17 @@
 		const ids = new Set(subFolderIds(id));
 		return $myDecks.filter((d) => d.folderId && ids.has(d.folderId)).length;
 	};
-	/* arborescence aplatie (pour le <select> d'emplacement de la modale) */
-	const folderFlat = $derived.by(() => {
-		const out = [];
-		const walk = (parentId, depth) => {
-			for (const f of childrenOf(parentId)) {
-				out.push({ id: f.id, name: f.name, depth });
-				walk(f.id, depth + 1);
-			}
-		};
-		walk(null, 0);
-		return out;
-	});
+	/* chemin complet d'un dossier « Modern › SQF » (pour la ligne fermée du dropdown) */
+	const folderPath = (id) => {
+		if (!id) return 'Sans dossier';
+		const parts = [];
+		let f = folderById(id);
+		while (f) {
+			parts.unshift(f.name);
+			f = f.parentId ? folderById(f.parentId) : null;
+		}
+		return parts.join(' › ');
+	};
 
 	/* ---- recherche : un dossier matche par son nom, un descendant, ou un deck de son sous-arbre ---- */
 	const ql = $derived(q.trim().toLowerCase());
@@ -224,6 +225,8 @@
 		newCmd = '';
 		newCmd2 = '';
 		newFolderSel = '';
+		destOpen = false;
+		newClosed.clear();
 		partner = false;
 		showNew = true;
 	}
@@ -337,6 +340,22 @@
 	{#if isOpen}
 		{#each childrenOf(f.id) as k (k.id)}
 			{@render moveNode(k, depth + 1)}
+		{/each}
+	{/if}
+{/snippet}
+
+{#snippet newDestNode(f, depth)}
+	{@const isOpen = !newClosed.has(f.id)}
+	<div class="md-move-opt" style:padding-left="{depth * 16}px">
+		<button type="button" class="md-mchev" title="Plier/déplier" onclick={() => { if (newClosed.has(f.id)) newClosed.delete(f.id); else newClosed.add(f.id); }}>{isOpen ? '▾' : '▸'}</button>
+		<label class="row md-move-lab">
+			<input type="radio" name="newdest" bind:group={newFolderSel} value={f.id} onclick={() => (destOpen = false)} />
+			<span class="ficon" aria-hidden="true"></span> {f.name}
+		</label>
+	</div>
+	{#if isOpen}
+		{#each childrenOf(f.id) as k (k.id)}
+			{@render newDestNode(k, depth + 1)}
 		{/each}
 	{/if}
 {/snippet}
@@ -459,7 +478,7 @@
 {/if}
 
 {#if showNew}
-	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) showNew = false; }} onkeydown={(e) => { if (e.key === 'Escape') showNew = false; }}>
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target !== e.currentTarget) return; if (destOpen) destOpen = false; else showNew = false; }} onkeydown={(e) => { if (e.key === 'Escape') { if (destOpen) destOpen = false; else showNew = false; } }}>
 		<div class="modal" style="max-width:460px" role="dialog" aria-label="Nouveau deck">
 			<button type="button" class="close" onclick={() => (showNew = false)}>✕</button>
 			<h3 style="margin-top:0">Nouveau deck</h3>
@@ -484,14 +503,25 @@
 						</label>
 					{/if}
 				{/if}
-				<label class="col" style="gap:4px">Emplacement
-					<select bind:value={newFolderSel}>
-						<option value="">Sans dossier</option>
-						{#each folderFlat as f (f.id)}
-							<option value={f.id}>{'\u00A0'.repeat(f.depth * 3)}{f.name}</option>
-						{/each}
-					</select>
-				</label>
+				<div class="col" style="gap:4px">
+					<span class="hint">Emplacement</span>
+					<div class="md-dest">
+						<button type="button" class="md-dest-field" onclick={() => (destOpen = !destOpen)}>
+							<span class="ficon" aria-hidden="true"></span> {folderPath(newFolderSel)}
+							<span class="chev">{destOpen ? '▴' : '▾'}</span>
+						</button>
+						{#if destOpen}
+							<div class="md-move-list md-dest-pop">
+								<label class="md-move-opt md-move-lab row">
+									<input type="radio" name="newdest" bind:group={newFolderSel} value="" onclick={() => (destOpen = false)} /> Sans dossier
+								</label>
+								{#each childrenOf(null) as f (f.id)}
+									{@render newDestNode(f, 0)}
+								{/each}
+							</div>
+						{/if}
+					</div>
+				</div>
 				<div class="row" style="justify-content:flex-end;gap:8px">
 					<button type="button" class="btn ghost" onclick={() => (showNew = false)}>Annuler</button>
 					<button type="button" class="btn" onclick={confirmNewDeck}>OK</button>
@@ -705,6 +735,36 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* dropdown d'emplacement de la modale « Nouveau deck » : ligne fermée + popover */
+	.md-dest {
+		position: relative;
+	}
+	.md-dest-field {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		background: var(--panel2);
+		border: 1px solid var(--border);
+		color: var(--text);
+		padding: 9px 12px;
+		border-radius: 8px;
+		font-size: 14px;
+		cursor: pointer;
+		text-align: left;
+	}
+	.md-dest-field .chev {
+		margin-left: auto;
+	}
+	.md-dest-pop {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		right: 0;
+		z-index: 6;
+		background: var(--panel);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 	}
 	/* modale de déplacement : arborescence à radios */
 	.md-move-list {
