@@ -244,10 +244,10 @@
 	<div class="md-folder" style:padding-left="{depth * 18}px">
 		<div class="row md-fhead">
 			<button type="button" class="md-ftoggle" title="Plier/déplier ce dossier" onclick={() => toggleFolder(f.id)}>
-				<span class="chev">{isOpen ? '▾' : '▸'}</span> 📁 {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
+				<span class="chev">{isOpen ? '▾' : '▸'}</span> <span class="ficon" aria-hidden="true"></span> {f.name} <span class="cnt">({subDeckCount(f.id)})</span>
 			</button>
 			<span class="row md-factions">
-				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}>+</button>
+				<button type="button" class="md-add" title="Nouveau sous-dossier" onclick={() => newFolder(f.id)}></button>
 				<button type="button" class="editic" title="Renommer le dossier" onclick={() => renameFolder(f)}></button>
 				<button type="button" class="trash" title="Supprimer le dossier et tout son contenu" onclick={() => delFolder(f)}></button>
 			</span>
@@ -395,17 +395,28 @@
 		width: 18px;
 		height: 18px;
 	}
+	/* icônes en masque CSS (currentColor du SVG ne passerait pas en <img>) */
+	.ficon {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		background-color: currentColor;
+		-webkit-mask: url('/assets/icons/folder.svg') center/contain no-repeat;
+		mask: url('/assets/icons/folder.svg') center/contain no-repeat;
+	}
 	.md-add {
 		all: unset;
 		cursor: pointer;
-		padding: 2px 8px;
+		width: 18px;
+		height: 18px;
 		border-radius: 6px;
 		opacity: 0.75;
-		font-weight: 700;
+		background-color: currentColor;
+		-webkit-mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
+		mask: url('/assets/icons/folder-add.svg') center/contain no-repeat;
 	}
 	.md-add:hover {
 		opacity: 1;
-		background: var(--panel2);
 		color: var(--accent);
 	}
 	.md-deck {
