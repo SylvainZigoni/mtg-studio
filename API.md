@@ -148,6 +148,14 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | `GET /api/scrape/status` | — | `{ok, running, pid, phase, …}` lu dans `scrape_status.json` | fichier de statut |
 | `GET /api/scrape/grid` | — | `{ok, grid:{FORMAT:{année:{total, fetched}}}}` — nb de decks scrapés par format × année | `mtgtop8.sqlite` |
 
+### Moxfield — proxy lecture seule
+
+| Route | Params | Réponse | Source |
+|---|---|---|---|
+| `GET /api/moxfield/deck` | `url` (requis) = lien `https://moxfield.com/decks/<slug>` | `{ok, deck}` (JSON brut du deck Moxfield v3 : name, format, `boards.mainboard/sideboard/maybeboard/commanders.cards` avec `scryfall_id`) ; 400 si url invalide ou hors moxfield.com (anti-SSRF), 404 si deck introuvable/privé, 502 si Moxfield en échec | `https://api2.moxfield.com/v3/decks/all/<slug>` via **curl.exe** (Cloudflare 403 le fetch Node/undici par empreinte TLS ; repli fetch si curl absent), timeout 20 s |
+
+> Utilisé par l'import de decks perso (bouton Importer → lien Moxfield). Lecture seule, aucune donnée écrite, aucun prix.
+
 ### Cardmarket (MKM) — proxy signé OAuth 1.0a
 
 | Route | Params | Réponse | Source |
@@ -171,6 +179,7 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Decks metagame | `/api/decks/search` (params `q`, `card`, `fmt`, `dateFrom`/`dateTo`, `players`, `sort`…) \| `/api/decks/names?kind=card\|player` (autocomplétion) \| `/api/decks/deck` \| `/api/decks/meta` \| `/api/decks/stats` \| `/api/decks/playable` \| `/api/decks/arch` \| `/api/decks/topcards` | ne pas relire `decks.json.gz` (abandonné) ; plus de dataset complet servi |
 | Collection (liste paginée, stats, quantités, mutations) | `/api/collection`, `/api/collection/stats`, `/api/collection/qty`, `/api/collection/entries`, `/api/collection/ownedterms`, `/api/collection/export`, `POST /api/collection/entry\|patch\|remove\|bulk\|import` → helpers `coll*` dans `#lib/api/collection.js` | ne plus charger `mtg_collection` en bloc au boot : `GET /api/state?keys=` sans la collection, plus de POST global de 12 Mo |
 | Decks perso / dossiers de decks / matchs / tags | `/api/state` (petites SYNC_KEYS) → `#lib/stores/state.js` | — |
+| Import deck perso par lien Moxfield | `/api/moxfield/deck?url=` (proxy serveur, lecture seule) → `fetchMoxfield` (`#lib/model/importDeck.js`) ; la modale d'import propose aussi un dropdown de format | ne pas appeler api2.moxfield.com depuis le client (CORS) ; le proxy passe par `/v3/decks/all/<publicId>` via curl.exe |
 | Métadonnées carte, recherche avancée, autocomplete | API Scryfall **avec `game:paper`** (`#lib/scryfall/index.js`) — exclure les impressions `memorabilia`/Art Series et prendre la face avant des MDFC | ne pas s'en servir pour les prix |
 | Images de cartes (vignettes recherche avancée/collection/marché/cartes similaires, popup carte, aperçu deck) | d'abord le cache local `/assets/cards/<size>/<c1>/<c2>/<sfid>.jpg` (gitignoré), repli CDN `cards.scryfall.io` + persistance `POST /api/cards/image` (`CardThumb.svelte`) partout ; le zoom au survol reste sur le CDN `large` | — |
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`ManaCost.svelte`) | idem — visuel uniquement, aucun prix |

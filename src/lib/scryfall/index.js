@@ -129,14 +129,13 @@ function subFromDbRow(r) {
 	let cid = null;
 	try {
 		const ci = JSON.parse(r.color_identity || 'null');
-		if (Array.isArray(ci) && ci.length) cid = new Set(ci);
+		// tableau présent (même vide) = identité connue : une carte incolore a une identité
+		// VIDE (ex. Command Tower produit WUBRG mais reste incolore : produced_mana ne compte pas)
+		if (Array.isArray(ci)) cid = new Set(ci);
 	} catch {
 		/* ignore */
 	}
-	if (!cid) {
-		cid = new Set(colors);
-		for (const p of produced || []) if ('WUBRG'.includes(p)) cid.add(p);
-	}
+	if (!cid) cid = new Set(colors); // repli : couleurs seules, jamais produced_mana
 	return {
 		name: r.name,
 		set: r.set,
@@ -240,9 +239,21 @@ async function sfAutocomplete(q) {
 			if (j.data && j.data.length) {
 				const names = [...new Set(j.data.map((c) => c.name))];
 				if (names.length) {
-					alias[norm(q)] = names[0];
+					// nom anglais de la même carte (via oracle_id) en 1ʳᵉ position : « foudre » -> « Lightning Bolt »
+					let en = null;
+					const oid = j.data[0].oracle_id;
+					if (oid) {
+						try {
+							const j2 = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('oracle_id:' + oid + ' lang:en'))}&unique=prints&order=released&dir=asc`);
+							if (j2.data && j2.data.length) en = j2.data[0].name;
+						} catch {
+							/* on garde le nom étranger */
+						}
+					}
+					const out = [...new Set([en, ...names].filter(Boolean))];
+					alias[norm(q)] = out[0];
 					lsSet('mtg_name_alias', alias);
-					return names;
+					return out;
 				}
 			}
 		} catch {
@@ -301,6 +312,25 @@ async function sfPrints(name) {
 		lsSet(PRINT_CACHE_KEY, cache);
 	}
 	return prints;
+}
+
+/** résolution d'un indice d'édition (import) : print exact d'une carte dans un set donné.
+ *  Requête ciblée `set:` d'abord (fiable même pour les basiques qui ont + de 175 prints,
+ *  donc absents de la 1ʳᵉ page de sfPrints), repli sur le scan de sfPrints sinon.
+ *  -> { id, set, cn } ou null */
+async function sfPrintHint(name, set, cn) {
+	const wantSet = String(set || '').toUpperCase();
+	try {
+		const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper(`!"${name}" set:${wantSet.toLowerCase()}`))}&unique=prints&include_extras=true`);
+		const data = j.data || [];
+		const hit = (cn && data.find((c) => c.collector_number === cn)) || data.find((c) => c.image_status !== 'missing') || data[0];
+		if (hit) return { id: hit.id, set: hit.set.toUpperCase(), cn: hit.collector_number };
+	} catch {
+		/* set inconnu de Scryfall -> repli ci-dessous */
+	}
+	const prints = await sfPrints(name);
+	const p = prints.find((x) => x.set.toUpperCase() === wantSet && (!cn || x.cn === cn)) || prints.find((x) => x.set.toUpperCase() === wantSet);
+	return p ? { id: p.id, set: p.set, cn: p.cn } : null;
 }
 
 /* printings d'une carte DANS une édition précise, toutes langues (requête par langue explicite) */
@@ -400,4 +430,4 @@ async function sfArtists() {
 
 const setIcon = (code) => SET_ICONS[code] || null;
 
-export { sfFetch, sfPost, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
+export { sfFetch, sfPost, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfPrintHint, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };

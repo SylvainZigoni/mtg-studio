@@ -1755,9 +1755,11 @@ td.c-deck {
     text-align: right;
 }
 .cardline.dv .nm {
+    all: unset; /* dans la classe, pas en inline : un style inline all:unset écrasait flex/ellipsis */
     color: var(--accent);
     cursor: pointer;
     flex: 1;
+    min-width: 0; /* sinon min-width:auto empêche le rétrécissement : les noms longs débordaient de la ligne */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -58,9 +58,10 @@ async function gatherMeta(names) {
 		if (!c || c.mana_cost == null || c.set_type == null || c.color_identity == null || isMemorabiliaPrint(c)) return true;
 		return c.mana_cost === '' && !/land/i.test(c.type_line || '');
 	};
-	if (getLocal('mtg_sf_cache_v', 0) < 4) {
+	if (getLocal('mtg_sf_cache_v', 0) < 5) {
+		// v5 : color_identity ne contient plus jamais produced_mana (terrains incolores type Command Tower)
 		for (const k of Object.keys(sfCache)) delete sfCache[k];
-		setLocal('mtg_sf_cache_v', 4);
+		setLocal('mtg_sf_cache_v', 5);
 		saveCache();
 	}
 	const missing = [...new Set(names)].filter(stale);
@@ -224,13 +225,15 @@ function isBasicLand(n, m) {
 	return BASIC_LANDS.has(norm(n)) || (!!m && /basic/i.test(m.type_line || ''));
 }
 
-/** identité de couleur : champ Scryfall color_identity (autoritaire), sinon repli
- *  couleurs + symboles de mana de l'oracle + produced_mana (jamais l'oracle brut seul). */
+/** identité de couleur d'une carte : JAMAIS de 'C' et JAMAIS produced_mana — une carte
+ *  incolore n'a aucune identité (elle peut être dans tous les decks ; ex. Command Tower
+ *  produit WUBRG mais reste incolore), contrairement au filtre de recherche « incolore »
+ *  (c:C sur les coûts). Source : tableau Scryfall color_identity (autoritaire, même vide) ;
+ *  repli : couleurs + symboles de mana de l'oracle, en ne gardant que WUBRG. */
 function colorIdentity(m) {
-	if (m && m.color_identity) return new Set(m.color_identity);
-	const s = new Set(m?.colors || []);
+	if (m && Array.isArray(m.color_identity)) return new Set(m.color_identity.filter((c) => 'WUBRG'.includes(c)));
+	const s = new Set((m?.colors || []).filter((c) => 'WUBRG'.includes(c)));
 	for (const t of (m?.oracle || '').match(/\{[^}]+\}/g) || []) for (const ch of t) if ('WUBRG'.includes(ch)) s.add(ch);
-	for (const p of m?.produced_mana || []) if ('WUBRG'.includes(p)) s.add(p);
 	return s;
 }
 
@@ -299,18 +302,25 @@ function deckLegalities(main, side) {
 					reasons.push(`${q}x ${n} (singleton)`);
 				}
 			}
-			const cmds = list.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
+			// commandants = créatures légendaires de la section side (zone commandant) ;
+			// repli sur le main si aucune. Partner : l'identité du deck est l'UNION
+			// des identités des commandants (Ludevic UR + Yoshimaru W -> WUR).
+			let cmds = side.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
+			if (!cmds.length) cmds = main.filter(([n]) => canBeCommander(metaOf(n))).map(([n]) => n);
 			if (!cmds.length) {
 				construct = false;
 				reasons.push('aucun commandant détecté (créature légendaire)');
 			} else {
-				const okId = cmds.some((cn) => {
-					const id = colorIdentity(metaOf(cn));
-					return list.every(([n]) => [...colorIdentity(metaOf(n))].every((c) => id.has(c)));
+				const id = new Set();
+				for (const cn of cmds) for (const c of colorIdentity(metaOf(cn))) id.add(c);
+				const bad = list.filter(([n]) => {
+					const ci = colorIdentity(metaOf(n));
+					return ci.size > 0 && ![...ci].every((c) => id.has(c)); // incolore = toujours OK
 				});
-				if (!okId) {
+				if (bad.length) {
 					construct = false;
-					reasons.push(`hors identité de couleur du commandant (${cmds.join(', ')})`);
+					const names = bad.map(([n]) => n);
+					reasons.push(`hors identité de couleur des commandants (${cmds.join(' + ')}) : ${names.slice(0, 8).join(', ')}${names.length > 8 ? `… (${names.length})` : ''}`);
 				}
 			}
 		}

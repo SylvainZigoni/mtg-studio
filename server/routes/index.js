@@ -8,6 +8,7 @@ import { registerDecksRoutes } from './decks.js';
 import { registerManaRoutes } from './mana.js';
 import { registerCardsRoutes } from './cards.js';
 import { registerCollectionRoutes } from './collection.js';
+import { registerMoxfieldRoutes } from './moxfield.js';
 
 export function registerRoutes(app) {
   registerHealthRoutes(app);
@@ -19,4 +20,5 @@ export function registerRoutes(app) {
   registerManaRoutes(app);
   registerCardsRoutes(app);
   registerCollectionRoutes(app);
+  registerMoxfieldRoutes(app);
 }

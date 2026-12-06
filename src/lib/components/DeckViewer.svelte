@@ -13,6 +13,8 @@
 	} from '#lib/model/decks.js';
 	import { chartBars, chartDonut } from '#lib/model/charts.js';
 	import { showCardInfo, setModalBack } from '#lib/stores/cardinfo.js';
+	import { getLocal, setLocal } from '#lib/stores/state.js';
+	import { sfPrints } from '#lib/scryfall/index.js';
 	import { reopenLastDeck } from '#lib/stores/deckviewer.js';
 	import CardThumb from './CardThumb.svelte';
 	import ManaCost from './ManaCost.svelte';
@@ -21,6 +23,7 @@
 		d = null,
 		main,
 		side = [],
+		maybe = [],
 		a,
 		sideLabel = null,
 		isModal = false,
@@ -29,12 +32,36 @@
 		right = null,
 		cardStats = null,
 		sideInList = false,
-		sideFirst = false
+		sideFirst = false,
+		editable = false, // decks perso : boutons +/-/SB/MD sur chaque ligne
+		onEdit = null // ({main, side, maybe, label}) -> applique la modif côté parent
 	} = $props();
 
 	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
 
 	let hovered = $state(null); // nom de la carte survolée
+	let menuFor = $state(null); // carte dont le menu ⋮ est ouvert (édition uniquement)
+	/* préférence d'illustration au survol (decks perso) : norm(nom) -> scryfall_id du print choisi */
+	let arts = $state(getLocal('mtg_deck_art', {}));
+	let artFor = $state(null); // carte dont on choisit l'illustration
+	let printsList = $state([]);
+
+	async function chooseArt(n) {
+		menuFor = null;
+		artFor = n;
+		printsList = [];
+		try {
+			printsList = await sfPrints(n);
+		} catch {
+			printsList = [];
+		}
+	}
+	function pickArt(p) {
+		if (!artFor) return;
+		arts = { ...arts, [norm(artFor)]: p.id };
+		setLocal('mtg_deck_art', arts);
+		artFor = null;
+	}
 	let hoveredQ = $state(0); // quantité affichée de la carte survolée
 	let collapsed = new SvelteSet(); // groupes de type pliés
 	let hyp = $state({ n: 60, k: 4, d: 7, x: 1 });
@@ -129,10 +156,45 @@
 	}
 
 	function onNameClick(n) {
-		showCardInfo(n);
+		const sfid = arts[norm(n)]; // si l'utilisateur a choisi une autre édition, la fiche s'ouvre dessus
+		showCardInfo(n, sfid ? { sfid } : undefined);
 		if (isModal) setModalBack(() => {
 			// la fermeture de la fiche rouvre le deck
 			reopenLastDeck();
+		});
+	}
+
+	/* ---- édition (decks perso) : +1/-1 sur la ligne, ou déplacement main<->side ---- */
+	const boardLabel = (b) => (b === 'side' ? sideKey : b === 'maybe' ? 'Maybeboard' : 'Main deck');
+	function editLine(n, board, delta) {
+		if (!editable || !onEdit) return;
+		const src = board === 'side' ? side : board === 'maybe' ? maybe : main;
+		const i = src.findIndex(([nn]) => norm(nn) === norm(n));
+		if (i < 0) return;
+		const q2 = src[i][1] + delta;
+		const newSrc = q2 <= 0 ? src.filter((_, j) => j !== i) : src.map((x, j) => (j === i ? [x[0], q2] : x));
+		onEdit({
+			main: board === 'main' ? newSrc : main,
+			side: board === 'side' ? newSrc : side,
+			maybe: board === 'maybe' ? newSrc : maybe,
+			label: `${delta > 0 ? '+1' : '−1'} ${n} (${boardLabel(board)})`
+		});
+	}
+	function moveLine(n, board, dest) {
+		if (!editable || !onEdit) return;
+		const src = board === 'side' ? side : board === 'maybe' ? maybe : main;
+		const i = src.findIndex(([nn]) => norm(nn) === norm(n));
+		if (i < 0) return;
+		const q = src[i][1];
+		const newSrc = src.filter((_, j) => j !== i);
+		const dst = dest === 'side' ? side : dest === 'maybe' ? maybe : main;
+		const j = dst.findIndex(([nn]) => norm(nn) === norm(n));
+		const newDst = j >= 0 ? dst.map((x, k) => (k === j ? [x[0], x[1] + q] : x)) : [...dst, [n, q]];
+		onEdit({
+			main: dest === 'main' ? newDst : board === 'main' ? newSrc : main,
+			side: dest === 'side' ? newDst : board === 'side' ? newSrc : side,
+			maybe: dest === 'maybe' ? newDst : board === 'maybe' ? newSrc : maybe,
+			label: `${q}× ${n} → ${boardLabel(dest)}`
 		});
 	}
 </script>
@@ -146,15 +208,36 @@
 	<div class="cardline dv" role="presentation" onmouseenter={() => { hovered = n; hoveredQ = q; }}>
 		{#if s}
 			<span class="qty" title="Nb carte = taux de présence × nombre moyen ({bl})">{fmtQty(s.nb)}×</span>
-			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+			<button type="button" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
 			<span class="st" title="Taux de présence ({bl}) = nb de decks listant la carte / échantillon">{Math.round(s.taux * 100)}%</span>
 			<span class="st" title="Nombre moyen ({bl}) = qté totale / nb de decks listant la carte, quand listée">{fmtQty(s.moy)}</span>
 		{:else}
 			<span class="qty">{fmtQty(q)}×</span>
-			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+			<button type="button" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
 		{/if}
 		<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
+		{#if editable}
+			<span class="dv-editbtns">
+				<button type="button" class="dv-eb dv-ic-plus" title="+1 dans {boardLabel(board)}" onclick={() => editLine(n, board, 1)}></button>
+				<button type="button" class="dv-eb dv-ic-minus" title="−1 (supprime la ligne à 0)" onclick={() => editLine(n, board, -1)}></button>
+				{#if board === 'side'}
+					<button type="button" class="dv-eb" title="Tout renvoyer en main deck" onclick={() => moveLine(n, board, 'main')}>MD</button>
+				{:else}
+					<button type="button" class="dv-eb" title="Tout envoyer en {sideKey}" onclick={() => moveLine(n, board, 'side')}>SB</button>
+				{/if}
+			</span>
+		{/if}
 		<span class="own {st.cls}" title={st.title}>{st.lab}</span>
+		{#if editable}
+			<span class="dv-kebab-wrap">
+				<button type="button" class="dv-eb" title="Options de la carte" onclick={() => (menuFor = menuFor === n ? null : n)}>⋮</button>
+				{#if menuFor === n}
+					<div class="dv-menu">
+						<button type="button" onclick={() => chooseArt(n)}>Changer l'illustration…</button>
+					</div>
+				{/if}
+			</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -183,12 +266,15 @@
 
 <div class="dv-body">
 	<aside class="dv-hover">
-		{#if hoverMeta && hoverMeta.id}
-			<div class="cardart"><CardThumb sfid={hoverMeta.id} size="large" alt={hovered} loading="eager" /></div>
-		{:else if hoverMeta && (hoverMeta.image_lg || hoverMeta.image)}
+		{#if hoverMeta}
+			{@const artId = hovered ? arts[norm(hovered)] || hoverMeta.id : null}
+			{#if artId}
+				<div class="cardart"><CardThumb sfid={artId} size="large" alt={hovered} loading="eager" /></div>
+			{:else if hoverMeta.image_lg || hoverMeta.image}
 			<div class="cardart"><img src={hoverMeta.image_lg || hoverMeta.image} alt={hovered} /></div>
 		{:else}
 			<div class="cardart empty">{hovered || 'Survolez une carte…'}</div>
+		{/if}
 		{/if}
 		<div style="display:{hovered ? '' : 'none'}">
 			<div class="cname">{hovered || ''}</div>
@@ -275,3 +361,158 @@
 		</div>
 	</div>
 </div>
+
+{#if maybe.length}
+	<div class="dvh-group" style="margin-top:16px">
+		<h4>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+		<div class="dvh-items">
+			{#each maybe as [n, q] (n)}
+				{@render line(n, q, 'maybe')}
+			{/each}
+		</div>
+	</div>
+{/if}
+
+{#if menuFor}
+	<div class="dv-menu-overlay" role="presentation" onclick={() => (menuFor = null)} onkeydown={(e) => { if (e.key === 'Escape') menuFor = null; }}></div>
+{/if}
+
+{#if artFor}
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) artFor = null; }} onkeydown={(e) => { if (e.key === 'Escape') artFor = null; }}>
+		<div class="modal" style="max-width:460px" role="dialog" aria-label="Choisir l'illustration">
+			<button type="button" class="close" onclick={() => (artFor = null)}>✕</button>
+			<h3 style="margin-top:0">Illustration de « {artFor} »</h3>
+			<p class="hint">Par défaut : 1ʳᵉ édition. Le choix est mémorisé pour les decks perso.</p>
+			<div class="dv-prints">
+				{#each printsList as p (p.id)}
+					<button type="button" class="dv-print{arts[norm(artFor)] === p.id ? ' sel' : ''}" onclick={() => pickArt(p)}>
+						{#if p.image}<img src={p.image} alt="" loading="lazy" />{/if}
+						<span>{p.set_name || p.set} · {p.set.toUpperCase()} {p.cn}{p.released_at ? ` · ${p.released_at.slice(0, 4)}` : ''}</span>
+					</button>
+				{:else}
+					<p class="hint">Chargement des éditions…</p>
+				{/each}
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.dv-kebab-wrap {
+		position: relative;
+		display: inline-flex;
+	}
+	.dv-menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 2px);
+		z-index: 95;
+		display: flex;
+		flex-direction: column;
+		min-width: 140px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+		overflow: hidden;
+	}
+	.dv-menu button {
+		all: unset;
+		cursor: pointer;
+		padding: 6px 10px;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+		white-space: nowrap;
+	}
+	.dv-menu button:hover {
+		background: var(--panel2);
+		color: var(--accent);
+	}
+	.dv-menu-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 94;
+	}
+	.dv-kebab-wrap .dv-eb {
+		width: 5px;
+		min-width: 5px;
+		padding: 0;
+		border: none; /* pas de cadre autour du ⋮ */
+		background: none;
+	}
+	.dv-prints {
+		max-height: 340px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		margin-top: 8px;
+	}
+	.dv-print {
+		all: unset;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 6px;
+		border-radius: 6px;
+		color: var(--text);
+		font-size: 13px;
+	}
+	.dv-print:hover {
+		background: var(--panel2);
+	}
+	.dv-print.sel {
+		outline: 1px solid var(--accent);
+	}
+	.dv-print img {
+		width: 28px;
+		height: 39px;
+		border-radius: 3px;
+	}
+	.dv-editbtns {
+		display: inline-flex;
+		align-items: center; /* icônes +/− (10px) centrées verticalement avec SB/MD (18px) */
+		gap: 2px;
+		margin: 0 4px;
+	}
+	.dv-eb {
+		all: unset;
+		cursor: pointer;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 3px;
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		font-size: 11px;
+		line-height: 1;
+		text-align: center;
+		color: var(--muted);
+		opacity: 0.8;
+	}
+	.dv-eb:hover {
+		opacity: 1;
+		color: var(--accent);
+		border-color: var(--accent);
+	}
+	/* + et − en icônes SVG (masque CSS, moins de place que du texte) */
+	.dv-ic-plus,
+	.dv-ic-minus {
+		padding: 0;
+		width: 10px;
+		height: 10px;
+		min-width: 10px;
+		background-color: currentColor;
+		-webkit-mask: center/contain no-repeat;
+		mask: center/contain no-repeat;
+	}
+	.dv-ic-plus {
+		-webkit-mask-image: url('/assets/icons/plus.svg');
+		mask-image: url('/assets/icons/plus.svg');
+	}
+	.dv-ic-minus {
+		-webkit-mask-image: url('/assets/icons/minus.svg');
+		mask-image: url('/assets/icons/minus.svg');
+	}
+</style>
