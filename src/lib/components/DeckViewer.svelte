@@ -348,7 +348,7 @@
 {/if}
 
 {#if menuFor}
-	<div class="dv-menu-overlay" onclick={() => (menuFor = null)}></div>
+	<div class="dv-menu-overlay" role="presentation" onclick={() => (menuFor = null)} onkeydown={(e) => { if (e.key === 'Escape') menuFor = null; }}></div>
 {/if}
 
 <style>
