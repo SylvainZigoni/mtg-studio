@@ -156,7 +156,8 @@
 	}
 
 	function onNameClick(n) {
-		showCardInfo(n);
+		const sfid = arts[norm(n)]; // si l'utilisateur a choisi une autre édition, la fiche s'ouvre dessus
+		showCardInfo(n, sfid ? { sfid } : undefined);
 		if (isModal) setModalBack(() => {
 			// la fermeture de la fiche rouvre le deck
 			reopenLastDeck();
