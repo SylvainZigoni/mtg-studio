@@ -183,18 +183,18 @@
 	<div class="cardline dv" role="presentation" onmouseenter={() => { hovered = n; hoveredQ = q; }}>
 		{#if s}
 			<span class="qty" title="Nb carte = taux de présence × nombre moyen ({bl})">{fmtQty(s.nb)}×</span>
-			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+			<button type="button" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
 			<span class="st" title="Taux de présence ({bl}) = nb de decks listant la carte / échantillon">{Math.round(s.taux * 100)}%</span>
 			<span class="st" title="Nombre moyen ({bl}) = qté totale / nb de decks listant la carte, quand listée">{fmtQty(s.moy)}</span>
 		{:else}
 			<span class="qty">{fmtQty(q)}×</span>
-			<button type="button" style="all:unset;cursor:pointer" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
+			<button type="button" class="nm" title="Fiche carte (popup)" onclick={() => onNameClick(n)}>{n}</button>
 		{/if}
 		<span class="mc">{#if m}<ManaCost cost={m.mana_cost} />{/if}</span>
 		{#if editable}
 			<span class="dv-editbtns">
-				<button type="button" class="dv-eb" title="+1 dans {boardLabel(board)}" onclick={() => editLine(n, board, 1)}>+</button>
-				<button type="button" class="dv-eb" title="−1 (supprime la ligne à 0)" onclick={() => editLine(n, board, -1)}>−</button>
+				<button type="button" class="dv-eb dv-ic-plus" title="+1 dans {boardLabel(board)}" onclick={() => editLine(n, board, 1)}></button>
+				<button type="button" class="dv-eb dv-ic-minus" title="−1 (supprime la ligne à 0)" onclick={() => editLine(n, board, -1)}></button>
 				{#if board === 'side'}
 					<button type="button" class="dv-eb" title="Tout renvoyer en main deck" onclick={() => moveLine(n, board, 'main')}>MD</button>
 				{:else}
@@ -359,5 +359,21 @@
 		opacity: 1;
 		color: var(--accent);
 		border-color: var(--accent);
+	}
+	/* + et − en icônes SVG (masque CSS, moins de place que du texte) */
+	.dv-ic-plus,
+	.dv-ic-minus {
+		padding: 0;
+		background-color: currentColor;
+		-webkit-mask: center/contain no-repeat;
+		mask: center/contain no-repeat;
+	}
+	.dv-ic-plus {
+		-webkit-mask-image: url('/assets/icons/plus.svg');
+		mask-image: url('/assets/icons/plus.svg');
+	}
+	.dv-ic-minus {
+		-webkit-mask-image: url('/assets/icons/minus.svg');
+		mask-image: url('/assets/icons/minus.svg');
 	}
 </style>
