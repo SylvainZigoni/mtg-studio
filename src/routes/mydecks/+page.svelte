@@ -835,16 +835,14 @@
 		margin-right: 6px;
 		vertical-align: -0.12em;
 		background-color: currentColor;
-		-webkit-mask: center/contain no-repeat;
-		mask: center/contain no-repeat;
 	}
 	.bexp {
-		-webkit-mask-image: url('/assets/icons/export.svg');
-		mask-image: url('/assets/icons/export.svg');
+		-webkit-mask: url('/assets/icons/export.svg') center/contain no-repeat;
+		mask: url('/assets/icons/export.svg') center/contain no-repeat;
 	}
 	.bimp {
-		-webkit-mask-image: url('/assets/icons/import.svg');
-		mask-image: url('/assets/icons/import.svg');
+		-webkit-mask: url('/assets/icons/import.svg') center/contain no-repeat;
+		mask: url('/assets/icons/import.svg') center/contain no-repeat;
 	}
 	.md-add {
 		all: unset;
