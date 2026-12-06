@@ -23,7 +23,8 @@
 	let open = new SvelteSet(); // ids des dossiers dépliés (SvelteSet est déjà réactif)
 	let page = $state(1); // page courante (pagination des decks)
 	let pageSize = $state(50); // decks par page
-	let moveId = $state(null); // deck dont on choisit le dossier (select affiché à la place des icônes)
+	let moveDeck = $state(null); // deck en cours de déplacement (modale de choix de dossier)
+	let moveSel = $state(''); // destination choisie dans la modale ('' = sans dossier)
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
 	let newFormat = $state('Modern');
@@ -133,6 +134,16 @@
 		if (curId === d.id) back();
 	}
 
+	function openMove(d) {
+		moveDeck = d;
+		moveSel = d.folderId || '';
+	}
+
+	function applyMove() {
+		if (moveDeck) setFolder(moveDeck, moveSel || null);
+		moveDeck = null;
+	}
+
 	function setFolder(d, folderId) {
 		saveDecks(
 			$myDecks.map((x) => {
@@ -218,13 +229,6 @@
 	{/if}
 {/snippet}
 
-{#snippet folderOptions(parentId, depth)}
-	{#each childrenOf(parentId) as f (f.id)}
-		<option value={f.id}>{'\u00A0'.repeat(depth * 3)}{f.name}</option>
-		{@render folderOptions(f.id, depth + 1)}
-	{/each}
-{/snippet}
-
 {#snippet deckRow(d, depth = 0)}
 	{@const indented = depth > 0}
 	<div class="row md-deck{indented ? ' indented' : ''}" style:--d={depth} style:padding-left="calc(var(--d) * var(--md-indent))">
@@ -238,19 +242,25 @@
 		<span class="hint">{d.format || '—'}</span>
 		<span class="hint">{frDate(d.createdAt)}</span>
 		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
-		{#if moveId === d.id}
-			<select class="md-fsel" title="Dossier" value={d.folderId || ''} onchange={(e) => { setFolder(d, e.currentTarget.value); moveId = null; }}>
-				<option value="">Sans dossier</option>
-				{@render folderOptions(null, 0)}
-			</select>
-		{:else}
-			<span class="row md-dactions">
-				<button type="button" class="md-set" title="Changer de dossier" onclick={() => (moveId = d.id)}></button>
-				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
-				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
-			</span>
-		{/if}
+		<span class="row md-dactions">
+			<button type="button" class="md-set" title="Changer de dossier" onclick={() => openMove(d)}></button>
+			<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+			<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+		</span>
 	</div>
+{/snippet}
+
+{#snippet moveNode(f, depth)}
+	<div class="md-move-opt" style:padding-left="{depth * 16}px">
+		<label class="row">
+			<input type="radio" name="movedest" bind:group={moveSel} value={f.id} />
+			<span class="ficon" aria-hidden="true"></span> {f.name}
+		</label>
+		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => newFolder(f.id)}></button>
+	</div>
+	{#each childrenOf(f.id) as k (k.id)}
+		{@render moveNode(k, depth + 1)}
+	{/each}
 {/snippet}
 
 {#snippet folderNode(f, depth)}
@@ -336,6 +346,28 @@
 		{:else}
 			<p class="hint">Aucun deck perso. Créez-en un pour suivre vos listes, commentaires et modifications.</p>
 		{/if}
+	</div>
+{/if}
+
+{#if moveDeck}
+	<div class="modal-bg open" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) moveDeck = null; }} onkeydown={(e) => { if (e.key === 'Escape') moveDeck = null; }}>
+		<div class="modal" style="max-width:440px" role="dialog" aria-label="Changer de dossier">
+			<button type="button" class="close" onclick={() => (moveDeck = null)}>✕</button>
+			<h3 style="margin-top:0">Dossier de « {moveDeck.name} »</h3>
+			<div class="md-move-list">
+				<label class="md-move-opt row">
+					<input type="radio" name="movedest" bind:group={moveSel} value="" /> Sans dossier
+				</label>
+				{#each childrenOf(null) as f (f.id)}
+					{@render moveNode(f, 0)}
+				{/each}
+			</div>
+			<button type="button" class="btn ghost" onclick={() => newFolder()}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
+			<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
+				<button type="button" class="btn ghost" onclick={() => (moveDeck = null)}>Annuler</button>
+				<button type="button" class="btn" onclick={applyMove}>OK</button>
+			</div>
+		</div>
 	</div>
 {/if}
 
@@ -528,9 +560,33 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.md-fsel {
-		max-width: 160px;
-		height: 25px;
-		padding: 0 6px;
+	/* modale de déplacement : arborescence à radios */
+	.md-move-list {
+		max-height: 300px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		margin: 8px 0 10px;
+		padding: 4px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+	}
+	.md-move-opt {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		padding: 3px 6px;
+		border-radius: 6px;
+	}
+	.md-move-opt:hover {
+		background: var(--panel2);
+	}
+	.md-move-opt label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		cursor: pointer;
 	}
 </style>
