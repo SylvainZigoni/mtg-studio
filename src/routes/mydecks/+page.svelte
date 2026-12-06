@@ -493,5 +493,7 @@
 	}
 	.md-fsel {
 		max-width: 160px;
+		height: 25px;
+		padding: 0 6px;
 	}
 </style>
