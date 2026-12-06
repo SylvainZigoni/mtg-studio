@@ -620,8 +620,8 @@
 		height: 16px;
 	}
 	.md-name {
-		flex: 0 1 auto; /* ne prend plus toute la largeur : les infos se répartissent (space-between) */
-		max-width: 45%;
+		flex: 0 1 auto;
+		max-width: 320px; /* garde-fou pour les très longs noms (45% se résolvait mal contre .md-left) */
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
