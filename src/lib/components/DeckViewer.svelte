@@ -267,13 +267,15 @@
 
 <div class="dv-body">
 	<aside class="dv-hover">
-		{@const artId = hovered ? arts[norm(hovered)] || hoverMeta?.id : null}
-		{#if hoverMeta && artId}
-			<div class="cardart"><CardThumb sfid={artId} size="large" alt={hovered} loading="eager" /></div>
-		{:else if hoverMeta && (hoverMeta.image_lg || hoverMeta.image)}
+		{#if hoverMeta}
+			{@const artId = hovered ? arts[norm(hovered)] || hoverMeta.id : null}
+			{#if artId}
+				<div class="cardart"><CardThumb sfid={artId} size="large" alt={hovered} loading="eager" /></div>
+			{:else if hoverMeta.image_lg || hoverMeta.image}
 			<div class="cardart"><img src={hoverMeta.image_lg || hoverMeta.image} alt={hovered} /></div>
 		{:else}
 			<div class="cardart empty">{hovered || 'Survolez une carte…'}</div>
+		{/if}
 		{/if}
 		<div style="display:{hovered ? '' : 'none'}">
 			<div class="cname">{hovered || ''}</div>
