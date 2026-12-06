@@ -56,6 +56,9 @@
 	let destOpen = $state(false); // popover du browser d'emplacement ouvert
 	let newClosed = new SvelteSet(); // dossiers pliés dans le popover d'emplacement
 	let partner = $state(false); // le commandant saisi a la capacité Partner
+	let addName = $state(''); // champ « Recherche carte » du builder (page détail)
+	let addWhere = $state('main'); // main | side | cmd | maybe
+	const ADD_LABELS = { main: 'maindeck', side: 'sideboard', cmd: 'commandant', maybe: 'maybeboard' };
 
 	/* détecte Partner sur le commandant saisi : POST /cards/collection renvoie la carte
 	   complète (oracle_text) — la résolution locale prices.db ne remplit pas oracle, et
@@ -81,6 +84,7 @@
 	});
 
 	const cur = $derived($myDecks.find((d) => d.id === curId) || null);
+	const isCmdFmt = $derived(cur ? CMD_FORMATS.has(cur.format) : false);
 	const mainOf = (d) => (d.list || []).filter((c) => !c.side).reduce((a, c) => a + c.qty, 0);
 	const sideOf = (d) => (d.list || []).filter((c) => c.side).reduce((a, c) => a + c.qty, 0);
 	const mainCount = $derived(cur ? mainOf(cur) : 0);
@@ -262,23 +266,49 @@
 		openDeck(deck.id); // ouvre l'écran du deck (création de la liste)
 	}
 
+	/* ajoute la carte saisie dans le board choisi (doublon -> qty+1), changelog, refresh */
+	function addCard() {
+		const name = addName.trim();
+		if (!cur || !name) return;
+		const entry = { name, qty: 1 };
+		if (addWhere === 'side' || addWhere === 'cmd') entry.side = true; // « Commandant » = section side
+		if (addWhere === 'maybe') entry.maybe = true;
+		const list = [...(cur.list || [])];
+		const same = list.find((c) => norm(c.name) === norm(name) && !!c.side === !!entry.side && !!c.maybe === !!entry.maybe);
+		if (same) same.qty += 1;
+		else list.push(entry);
+		const now = new Date().toISOString();
+		saveDecks(
+			$myDecks.map((x) =>
+				x.id !== cur.id
+					? x
+					: { ...x, list, changelog: [...(x.changelog || []), { date: now, text: `+1 ${name} (${ADD_LABELS[addWhere]})` }] }
+			)
+		);
+		addName = '';
+		openDeck(cur.id);
+	}
+
 	/* ouverture d'un deck : métadonnées des noms (local puis Scryfall batch) puis
 	   quantités collection (pastilles possédé/manquant du visualiseur) */
 	async function openDeck(id) {
 		curId = id;
 		view = null;
 		loading = true;
+		addWhere = 'main';
 		const d = $myDecks.find((x) => x.id === id);
 		if (!d) {
 			loading = false;
 			return;
 		}
-		const main = (d.list || []).filter((c) => !c.side).map((c) => [c.name, c.qty]);
-		const side = (d.list || []).filter((c) => c.side).map((c) => [c.name, c.qty]);
-		const names = [...new Set([...main, ...side].map(([n]) => n))];
+		if (CMD_FORMATS.has(d.format)) addWhere = 'cmd'; // défaut « Commandant » pour les formats commander
+		const main = (d.list || []).filter((c) => !c.side && !c.maybe).map((c) => [c.name, c.qty]);
+		const side = (d.list || []).filter((c) => c.side && !c.maybe).map((c) => [c.name, c.qty]);
+		const maybe = (d.list || []).filter((c) => c.maybe).map((c) => [c.name, c.qty]);
+		const names = [...new Set([...main, ...side, ...maybe].map(([n]) => n))];
 		await gatherMeta(names);
 		const qtyMap = await collQtyNames(names);
-		view = { main, side, a: analyzeLists(main, side, false, qtyMap) };
+		view = { main, side, maybe, a: analyzeLists(main, side, false, qtyMap) };
 		loading = false;
 	}
 
@@ -294,6 +324,16 @@
 		<p class="hint" style="margin:4px 0 0">
 			Créé le {frDate(cur?.createdAt)} · {mainCount} main + {sideCount} side
 		</p>
+	</div>
+	<div class="row md-addbar">
+		<CardAutocomplete bind:value={addName} placeholder="Recherche carte…" />
+		<select bind:value={addWhere} title="Où ajouter la carte">
+			<option value="main">Main deck</option>
+			<option value="side" disabled={isCmdFmt}>Sideboard</option>
+			<option value="cmd" disabled={!isCmdFmt}>Commandant</option>
+			<option value="maybe">Maybeboard</option>
+		</select>
+		<button type="button" class="btn" onclick={addCard}>Ajouter</button>
 	</div>
 	{#if view}
 		<div class="dv-kpi">
@@ -406,7 +446,7 @@
 		{#if loading || !view}
 			<p class="hint">Chargement…</p>
 		{:else}
-			<DeckViewer d={null} main={view.main} side={view.side} a={view.a} head={deckHead} sideLabel={cur && CMD_FORMATS.has(cur.format) ? 'Commander' : null} />
+			<DeckViewer d={null} main={view.main} side={view.side} maybe={view.maybe} a={view.a} head={deckHead} sideLabel={cur && CMD_FORMATS.has(cur.format) ? 'Commander' : null} />
 		{/if}
 	</div>
 	<div class="panel" style="margin-top:12px">
@@ -541,6 +581,15 @@
 	.col {
 		display: flex;
 		flex-direction: column;
+	}
+	/* barre d'ajout de carte dans l'en-tête du visualiseur (page détail) */
+	.md-addbar {
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.md-addbar :global(.ac-wrap) {
+		width: 260px;
+		max-width: 100%;
 	}
 	.md-toolbar {
 		justify-content: space-between;

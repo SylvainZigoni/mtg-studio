@@ -21,6 +21,7 @@
 		d = null,
 		main,
 		side = [],
+		maybe = [],
 		a,
 		sideLabel = null,
 		isModal = false,
@@ -275,3 +276,14 @@
 		</div>
 	</div>
 </div>
+
+{#if maybe.length}
+	<div class="dvh-group" style="margin-top:16px">
+		<h4>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+		<div class="dvh-items">
+			{#each maybe as [n, q] (n)}
+				{@render line(n, q, 'main')}
+			{/each}
+		</div>
+	</div>
+{/if}

@@ -240,9 +240,21 @@ async function sfAutocomplete(q) {
 			if (j.data && j.data.length) {
 				const names = [...new Set(j.data.map((c) => c.name))];
 				if (names.length) {
-					alias[norm(q)] = names[0];
+					// nom anglais de la même carte (via oracle_id) en 1ʳᵉ position : « foudre » -> « Lightning Bolt »
+					let en = null;
+					const oid = j.data[0].oracle_id;
+					if (oid) {
+						try {
+							const j2 = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper('oracle_id:' + oid + ' lang:en'))}&unique=prints&order=released&dir=asc`);
+							if (j2.data && j2.data.length) en = j2.data[0].name;
+						} catch {
+							/* on garde le nom étranger */
+						}
+					}
+					const out = [...new Set([en, ...names].filter(Boolean))];
+					alias[norm(q)] = out[0];
 					lsSet('mtg_name_alias', alias);
-					return names;
+					return out;
 				}
 			}
 		} catch {
