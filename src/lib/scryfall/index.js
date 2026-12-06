@@ -129,14 +129,13 @@ function subFromDbRow(r) {
 	let cid = null;
 	try {
 		const ci = JSON.parse(r.color_identity || 'null');
-		if (Array.isArray(ci) && ci.length) cid = new Set(ci);
+		// tableau présent (même vide) = identité connue : une carte incolore a une identité
+		// VIDE (ex. Command Tower produit WUBRG mais reste incolore : produced_mana ne compte pas)
+		if (Array.isArray(ci)) cid = new Set(ci);
 	} catch {
 		/* ignore */
 	}
-	if (!cid) {
-		cid = new Set(colors);
-		for (const p of produced || []) if ('WUBRG'.includes(p)) cid.add(p);
-	}
+	if (!cid) cid = new Set(colors); // repli : couleurs seules, jamais produced_mana
 	return {
 		name: r.name,
 		set: r.set,

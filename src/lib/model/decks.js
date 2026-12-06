@@ -58,9 +58,10 @@ async function gatherMeta(names) {
 		if (!c || c.mana_cost == null || c.set_type == null || c.color_identity == null || isMemorabiliaPrint(c)) return true;
 		return c.mana_cost === '' && !/land/i.test(c.type_line || '');
 	};
-	if (getLocal('mtg_sf_cache_v', 0) < 4) {
+	if (getLocal('mtg_sf_cache_v', 0) < 5) {
+		// v5 : color_identity ne contient plus jamais produced_mana (terrains incolores type Command Tower)
 		for (const k of Object.keys(sfCache)) delete sfCache[k];
-		setLocal('mtg_sf_cache_v', 4);
+		setLocal('mtg_sf_cache_v', 5);
 		saveCache();
 	}
 	const missing = [...new Set(names)].filter(stale);
