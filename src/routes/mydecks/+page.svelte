@@ -101,7 +101,8 @@
 	function newFolder(parentId = null) {
 		const name = prompt(parentId ? 'Nom du sous-dossier ?' : 'Nom du dossier ?');
 		if (!name || !name.trim()) return;
-		if ($deckFolders.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())) return;
+		// unicité du nom parmi les dossiers de même parent (pas globale : « Test » dans Modern et dans Legacy est OK)
+		if ($deckFolders.some((f) => (f.parentId || null) === (parentId || null) && f.name.toLowerCase() === name.trim().toLowerCase())) return;
 		const f = { id: 'f' + Math.random().toString(36).slice(2, 10), name: name.trim() };
 		if (parentId) f.parentId = parentId;
 		saveDeckFolders([...$deckFolders, f]);
@@ -111,7 +112,7 @@
 	function renameFolder(f) {
 		const name = prompt('Renommer le dossier ?', f.name);
 		if (!name || !name.trim() || name.trim() === f.name) return;
-		if ($deckFolders.some((x) => x.id !== f.id && x.name.toLowerCase() === name.trim().toLowerCase())) return;
+		if ($deckFolders.some((x) => x.id !== f.id && (x.parentId || null) === (f.parentId || null) && x.name.toLowerCase() === name.trim().toLowerCase())) return;
 		saveDeckFolders($deckFolders.map((x) => (x.id === f.id ? { ...x, name: name.trim() } : x)));
 	}
 
