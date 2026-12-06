@@ -82,6 +82,9 @@ export function staticFiles(req, res) {
   } catch {
     return sendJson(res, 400, { ok: false, error: 'bad request' });
   }
+  // une route /api/* inconnue est une erreur API, jamais le fallback SPA (sinon le client
+  // reçoit du HTML 200 et plante sur JSON.parse)
+  if (p.startsWith('/api/')) return sendJson(res, 404, { ok: false, error: 'unknown endpoint' });
   // /assets/* reste servi depuis la racine (cache local des images de cartes, icônes)
   if (p.startsWith('/assets/')) {
     const file = path.normalize(path.join(ROOT, p));

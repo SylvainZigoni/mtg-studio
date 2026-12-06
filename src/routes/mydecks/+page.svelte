@@ -15,7 +15,7 @@
 	import { frDate, norm } from '#lib/model/util.js';
 	import DeckViewer from '#lib/components/DeckViewer.svelte';
 	import CardAutocomplete from '#lib/components/CardAutocomplete.svelte';
-	import { sfNamesBatch, sfPrints } from '#lib/scryfall/index.js';
+	import { sfNamesBatch, sfPrintHint } from '#lib/scryfall/index.js';
 
 	const NEW_FORMATS = ['Standard', 'Pioneer', 'Modern', 'Legacy', 'Vintage', 'Pauper', 'Peasant', 'Premodern', 'Duel Commander', 'Commander multi', 'Aucun'].sort((a, b) => a.localeCompare(b, 'fr'));
 	const CMD_FORMATS = new Set(['Duel Commander', 'Commander multi']);
@@ -72,14 +72,15 @@
 		showImport = true;
 	}
 
-	/* pose les illustrations des éditions précisées dans le texte importé (cache sfPrints) */
+	/* pose les illustrations des éditions précisées dans le texte importé :
+	   résolution ciblée set: + n° collecteur (fiable même pour les cartes à très nombreux
+	   prints, ex. les basiques, absentes de la 1ʳᵉ page de sfPrints) */
 	async function applyImportArts(hints) {
 		if (!hints.length) return;
 		let arts = getLocal('mtg_deck_art', {});
 		for (const h of hints) {
 			try {
-				const prints = await sfPrints(h.name);
-				const p = prints.find((x) => x.set.toUpperCase() === h.set && (!h.cn || x.cn === h.cn)) || prints.find((x) => x.set.toUpperCase() === h.set);
+				const p = await sfPrintHint(h.name, h.set, h.cn);
 				if (p) arts = { ...arts, [norm(h.name)]: p.id };
 			} catch {
 				/* carte inconnue de Scryfall : on ignore */

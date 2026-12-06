@@ -28,8 +28,9 @@ function parseDeckText(text) {
 		if (pm) {
 			rest = pm[1].trim();
 			set = pm[2].toUpperCase();
-			// nettoie les marqueurs Moxfield (*F* foil, *E* etched, ★) du n° collecteur
-			cn = pm[3].replace(/\*[^*]*\*/g, '').replace(/★/g, '').trim() || null;
+			// nettoie les marqueurs Moxfield du n° collecteur : *F* (foil), *E* (etched),
+			// étoiles (★ ☆ ⭐ …) — on ne garde que le n° lui-même (ex. « 347★ *F* » -> « 347 »)
+			cn = pm[3].replace(/\*[^*]*\*/g, '').replace(/[★☆⭐✦✧✶✷✸✹]/g, '').trim() || null;
 		}
 		if (!rest) continue;
 		const target = board === 'side' ? out.side : board === 'maybe' ? out.maybe : board === 'cmd' ? out.commanders : out.main;
@@ -45,8 +46,19 @@ async function fetchMoxfield(url) {
 	const raw = String(url || '').trim();
 	if (!raw) throw new Error('lien Moxfield invalide');
 	const r = await fetch('/api/moxfield/deck?url=' + encodeURIComponent(raw));
-	const j = await r.json();
-	if (!j.ok) throw new Error(j.error || `Moxfield répond ${r.status}`);
+	// le proxy renvoie toujours du JSON, mais on ne parse que si c'en est (protection
+	// contre un fallback HTML d'un vieux serveur : « JSON.parse: unexpected character »)
+	const text = await r.text();
+	let j = null;
+	if ((r.headers.get('content-type') || '').includes('application/json')) {
+		try {
+			j = JSON.parse(text);
+		} catch {
+			j = null;
+		}
+	}
+	if (!j) throw new Error(`réponse non JSON du serveur (HTTP ${r.status}) — serveur à redémarrer ?`);
+	if (!r.ok || !j.ok) throw new Error(j.error || `Moxfield répond ${r.status}`);
 	const d = j.deck || {};
 	const out = {
 		name: d.name || null,

@@ -315,6 +315,25 @@ async function sfPrints(name) {
 	return prints;
 }
 
+/** résolution d'un indice d'édition (import) : print exact d'une carte dans un set donné.
+ *  Requête ciblée `set:` d'abord (fiable même pour les basiques qui ont + de 175 prints,
+ *  donc absents de la 1ʳᵉ page de sfPrints), repli sur le scan de sfPrints sinon.
+ *  -> { id, set, cn } ou null */
+async function sfPrintHint(name, set, cn) {
+	const wantSet = String(set || '').toUpperCase();
+	try {
+		const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(paper(`!"${name}" set:${wantSet.toLowerCase()}`))}&unique=prints&include_extras=true`);
+		const data = j.data || [];
+		const hit = (cn && data.find((c) => c.collector_number === cn)) || data.find((c) => c.image_status !== 'missing') || data[0];
+		if (hit) return { id: hit.id, set: hit.set.toUpperCase(), cn: hit.collector_number };
+	} catch {
+		/* set inconnu de Scryfall -> repli ci-dessous */
+	}
+	const prints = await sfPrints(name);
+	const p = prints.find((x) => x.set.toUpperCase() === wantSet && (!cn || x.cn === cn)) || prints.find((x) => x.set.toUpperCase() === wantSet);
+	return p ? { id: p.id, set: p.set, cn: p.cn } : null;
+}
+
 /* printings d'une carte DANS une édition précise, toutes langues (requête par langue explicite) */
 const ALL_LANGS_Q = Object.keys(LANGS).map((l) => `lang:${l}`).join(' or ');
 async function sfSetPrints(name, setCode) {
@@ -412,4 +431,4 @@ async function sfArtists() {
 
 const setIcon = (code) => SET_ICONS[code] || null;
 
-export { sfFetch, sfPost, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
+export { sfFetch, sfPost, sfCardByName, subFromCard, subFromDbRow, sfNamesBatch, isMemorabiliaPrint, splitAlt, sfAutocomplete, getPrintCache, sfPrints, sfPrintHint, sfSetPrints, printFor, entryPrice, sfSearchUrl, sfSearch, sfSets, sfArtists, setIcon, sfCache, saveCache, ALL_LANGS_Q };
