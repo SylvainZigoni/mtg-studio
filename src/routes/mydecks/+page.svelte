@@ -23,6 +23,7 @@
 	let open = new SvelteSet(); // ids des dossiers dépliés (SvelteSet est déjà réactif)
 	let page = $state(1); // page courante (pagination des decks)
 	let pageSize = $state(50); // decks par page
+	let moveId = $state(null); // deck dont on choisit le dossier (select affiché à la place des icônes)
 	let showNew = $state(false); // modale « Nouveau deck »
 	let newName = $state('');
 	let newFormat = $state('Modern');
@@ -124,6 +125,12 @@
 		saveDeckFolders($deckFolders.filter((x) => !ids.has(x.id)));
 		saveDecks($myDecks.filter((d) => !d.folderId || !ids.has(d.folderId)));
 		open.delete(f.id);
+	}
+
+	function delDeck(d) {
+		if (!confirm(`Supprimer le deck « ${d.name} » ? Action définitive.`)) return;
+		saveDecks($myDecks.filter((x) => x.id !== d.id));
+		if (curId === d.id) back();
 	}
 
 	function setFolder(d, folderId) {
@@ -231,10 +238,18 @@
 		<span class="hint">{d.format || '—'}</span>
 		<span class="hint">{frDate(d.createdAt)}</span>
 		<span class="hint">{mainOf(d)} main + {sideOf(d)} side</span>
-		<select class="md-fsel" title="Dossier" value={d.folderId || ''} onchange={(e) => setFolder(d, e.currentTarget.value)}>
-			<option value="">Sans dossier</option>
-			{@render folderOptions(null, 0)}
-		</select>
+		{#if moveId === d.id}
+			<select class="md-fsel" title="Dossier" value={d.folderId || ''} onchange={(e) => { setFolder(d, e.currentTarget.value); moveId = null; }}>
+				<option value="">Sans dossier</option>
+				{@render folderOptions(null, 0)}
+			</select>
+		{:else}
+			<span class="row md-dactions">
+				<button type="button" class="md-set" title="Changer de dossier" onclick={() => (moveId = d.id)}></button>
+				<button type="button" class="editic" title="Modifier le deck" onclick={() => openDeck(d.id)}></button>
+				<button type="button" class="trash" title="Supprimer le deck" onclick={() => delDeck(d)}></button>
+			</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -440,9 +455,31 @@
 	}
 	/* mêmes icônes que la collection (classes globales .editic/.trash d'app.css), un peu plus compactes */
 	.md-factions :global(.editic),
-	.md-factions :global(.trash) {
+	.md-factions :global(.trash),
+	.md-dactions :global(.editic),
+	.md-dactions :global(.trash) {
 		width: 18px;
 		height: 18px;
+	}
+	.md-dactions {
+		gap: 4px;
+	}
+	/* icône « settings » pour changer de dossier (masque CSS comme .ficon) */
+	.md-set {
+		all: unset;
+		cursor: pointer;
+		display: inline-block;
+		width: 18px;
+		height: 18px;
+		border-radius: 6px;
+		opacity: 0.75;
+		background-color: currentColor;
+		-webkit-mask: url('/assets/icons/settings.svg') center/contain no-repeat;
+		mask: url('/assets/icons/settings.svg') center/contain no-repeat;
+	}
+	.md-set:hover {
+		opacity: 1;
+		color: var(--accent);
 	}
 	/* icônes en masque CSS (currentColor du SVG ne passerait pas en <img>) */
 	.ficon {
