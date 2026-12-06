@@ -352,6 +352,7 @@
 			<input type="radio" name="newdest" bind:group={newFolderSel} value={f.id} onchange={() => (destOpen = false)} />
 			<span class="ficon" aria-hidden="true"></span> {f.name}
 		</label>
+		<button type="button" class="md-add" title="Nouveau sous-dossier ici" onclick={() => { const id = newFolder(f.id); if (id) { newFolderSel = id; newClosed.delete(f.id); } }}></button>
 	</div>
 	{#if isOpen}
 		{#each childrenOf(f.id) as k (k.id)}
@@ -518,6 +519,7 @@
 								{#each childrenOf(null) as f (f.id)}
 									{@render newDestNode(f, 0)}
 								{/each}
+								<button type="button" class="btn ghost md-dest-new" onclick={() => { const parent = newFolderSel || null; const id = newFolder(parent); if (id) { newFolderSel = id; if (parent) newClosed.delete(parent); } }}><span class="bficon" aria-hidden="true"></span>Nouveau dossier</button>
 							</div>
 						{/if}
 					</div>
@@ -765,6 +767,10 @@
 		z-index: 6;
 		background: var(--panel);
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+	}
+	.md-dest-new {
+		align-self: flex-start;
+		margin: 4px 6px 6px;
 	}
 	/* modale de déplacement : arborescence à radios */
 	.md-move-list {
