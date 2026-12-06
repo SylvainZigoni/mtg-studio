@@ -364,6 +364,9 @@
 	.dv-ic-plus,
 	.dv-ic-minus {
 		padding: 0;
+		width: 10px;
+		height: 10px;
+		min-width: 10px;
 		background-color: currentColor;
 		-webkit-mask: center/contain no-repeat;
 		mask: center/contain no-repeat;
