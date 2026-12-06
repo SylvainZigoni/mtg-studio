@@ -28,7 +28,8 @@ function parseDeckText(text) {
 		if (pm) {
 			rest = pm[1].trim();
 			set = pm[2].toUpperCase();
-			cn = pm[3].trim() || null;
+			// nettoie les marqueurs Moxfield (*F* foil, *E* etched, ★) du n° collecteur
+			cn = pm[3].replace(/\*[^*]*\*/g, '').replace(/★/g, '').trim() || null;
 		}
 		if (!rest) continue;
 		const target = board === 'side' ? out.side : board === 'maybe' ? out.maybe : board === 'cmd' ? out.commanders : out.main;
