@@ -194,7 +194,9 @@
 				const ja = await sfFetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(raw)}`);
 				if (!(ja.data && ja.data.length)) {
 					let names = [];
-					const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent('!"' + raw + '"')}&unique=prints&include_extras=true`);
+					// !"nom" ne matche les noms imprimés étrangers (printed_name) qu'avec un filtre
+					// de langue explicite, d'où le (lang:en or lang:fr or …) = ALL_LANGS_Q
+					const j = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent('!"' + raw + '" (' + ALL_LANGS_Q + ')')}&unique=prints&include_extras=true`);
 					if (j.data && j.data.length) names = [...new Set(j.data.map((c) => c.name))];
 					if (!names.length) names = await sfAutocomplete(raw);
 					if (names.length) {
@@ -222,33 +224,21 @@
 			if (ot.total > ot.terms.length) ownedLocal = true; // repli : filtre local par page (URL trop longue)
 			else q = q === '*' ? `(${ot.terms.join(' or ')})` : `(${q}) (${ot.terms.join(' or ')})`;
 		}
-		try {
-			// une page (175 résultats) par requête ; tri Scryfall délégué = correct sur toutes les pages.
-			// Tri LOCAL (prix/val/type via dbPrice/collection, jamais Scryfall) : on récupère toutes les
-			// pages (plafonné à LOCAL_SORT_MAX) pour trier GLOBALEMENT côté client — sinon le tri ne
-			// porterait que sur la page courante et l'ordre casserait entre les pages.
+		/* exécute la requête Scryfall : page courante, ou TOUTES les pages en mode masse / tri local.
+		   Tri Scryfall délégué = correct sur toutes les pages ; tri LOCAL (prix/val/type via
+		   dbPrice/collection, jamais Scryfall) : toutes les pages (plafonné) pour trier GLOBALEMENT
+		   côté client — sinon l'ordre casserait entre les pages. */
+		async function runQuery(q) {
 			const j = await sfSearch(q, bulkMode ? 1 : pageN, advSortOrder());
 			const total = j.total_cards || 0;
 			let data = j.data || [];
 			let all = false;
 			let truncated = false;
-			if (bulkMode) {
-				// mode ajout en masse : TOUTES les pages (plafonné à BULK_MAX) pour tout afficher en lignes
+			if (bulkMode || (advSort && !advSortOrder())) {
 				all = true;
-				const pages = Math.min(Math.ceil(total / 175), Math.ceil(BULK_MAX / 175));
-				truncated = total > BULK_MAX;
-				const rest = await Promise.all(
-					Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
-						sfSearch(q, p, null)
-							.then((r) => r.data || [])
-							.catch(() => [])
-					)
-				);
-				data = [...data, ...rest.flat()];
-			} else if (advSort && !advSortOrder()) {
-				all = true;
-				const pages = Math.min(Math.ceil(total / 175), Math.ceil(LOCAL_SORT_MAX / 175));
-				truncated = total > LOCAL_SORT_MAX;
+				const cap = bulkMode ? BULK_MAX : LOCAL_SORT_MAX;
+				const pages = Math.min(Math.ceil(total / 175), Math.ceil(cap / 175));
+				truncated = total > cap;
 				const rest = await Promise.all(
 					Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
 						sfSearch(q, p, null)
@@ -258,7 +248,47 @@
 				);
 				data = [...data, ...rest.flat()];
 			}
-			last = { data, total, q, all, truncated };
+			return { data, total, all, truncated };
+		}
+		let res = null;
+		let err = null;
+		try {
+			res = await runQuery(q);
+		} catch (e) {
+			err = e;
+			// repli nom localisé : la recherche libre 404 (ex. « ombre nantuko » sans valider
+			// l'autocomplétion — la recherche libre Scryfall ne matche pas les noms imprimés
+			// étrangers) -> on résout !"nom" (qui matche aussi les printed_name) et on réessaie
+			if (String(e && e.message) === '404' && raw && !/[:()"<>=\-]/.test(raw)) {
+				try {
+					// !"nom" + filtre de langues : matche aussi les noms imprimés étrangers (ex. « ombre nantuko »)
+					const j2 = await sfFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent('!"' + raw + '" (' + ALL_LANGS_Q + ')')}&unique=prints&include_extras=true`);
+					let names = [];
+					if (j2.data && j2.data.length) names = [...new Set(j2.data.map((c) => c.name))];
+					if (!names.length) names = await sfAutocomplete(raw);
+					if (names.length) {
+						const exact = names.find((n) => norm(n) === norm(raw)) || names.find((n) => !n.includes('//')) || names[0];
+						const alias = getLocal('mtg_name_alias', {});
+						alias[norm(raw)] = exact;
+						setLocal('mtg_name_alias', alias);
+						q = buildAdvQuery(exact);
+						res = await runQuery(q);
+						err = null;
+					}
+				} catch (e2) {
+					err = e2;
+				}
+			}
+		}
+		if (!res) {
+			// ApiError porte le path appelé : utile pour repérer un serveur non redémarré (vieille route)
+			const detail = err && err.message ? (err.path ? `${err.message} (${err.path})` : err.message) : String(err);
+			searchMsg = `Aucun résultat ou erreur (${detail} — vérifiez la requête : "${q}")`;
+			searching = false;
+			return;
+		}
+		try {
+			last = { ...res, q };
 			// resserre la jauge de prix sur les résultats (prix prices.db, jamais Scryfall)
 			const ps = last.data.map((c) => dbPrice(c.id, false)).filter((v) => v != null && v > 0);
 			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
@@ -274,9 +304,8 @@
 				bulkEntries = m;
 			} else bulkEntries = new Map();
 		} catch (e) {
-			// ApiError porte le path appelé : utile pour repérer un serveur non redémarré (vieille route)
 			const detail = e && e.message ? (e.path ? `${e.message} (${e.path})` : e.message) : String(e);
-			searchMsg = `Aucun résultat ou erreur (${detail} — vérifiez la requête : "${q}")`;
+			searchMsg = `Aucun résultat ou erreur (${detail} — requête : "${q}")`;
 		}
 		searching = false;
 	}
