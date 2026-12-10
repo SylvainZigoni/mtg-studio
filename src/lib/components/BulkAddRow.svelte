@@ -60,11 +60,11 @@
 			<button
 				type="button"
 				class="btn ghost langdd-btn"
-				title="État"
+				title="État : {row.cond} — {COND_LABEL[row.cond] || ''}"
 				onclick={() => (condOpen = !condOpen)}
 				onblur={() => setTimeout(() => (condOpen = false), 150)}
 			>
-				<span class="pill infopill cond-{row.cond}">{row.cond}</span><span>{COND_LABEL[row.cond] || ''}</span>
+				<span class="pill infopill cond-{row.cond}">{row.cond}</span>
 			</button>
 			{#if condOpen}
 				<div class="langdd-list">
@@ -183,5 +183,11 @@
 	}
 	.condpick {
 		justify-content: center; /* que la pill dans le dropdown d'état */
+	}
+	/* pill d'état à la même taille que dans la collection (hauteur 20px, pas étirée par le flex de .langdd-item) */
+	.condpick :global(.pill) {
+		flex: none;
+		height: 20px;
+		font-size: 12px;
 	}
 </style>
