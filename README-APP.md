@@ -67,14 +67,15 @@ matchs, decks perso et tags restent en localStorage).
   1× français).
 - **Cartes similaires** : basées sur ce que fait la carte (texte d'oracle),
   pas seulement type/coût/couleur.
-- **Navigation latérale sans header** : bande d'icônes permanente à gauche de
-  l'écran (clic = onglet ; icône d'un groupe Decks/Matchs = flyout avec ses
-  sous-entrées) ; le bouton ☰ en haut à gauche déplie le menu complet : titre
-  MTG Studio, champ de recherche globale (autocomplétion **cartes** toutes langues
-  + **artistes** ; le choix ouvre la **recherche avancée** pré-remplie :
-  `/browse?mode=search&card=…` pour une carte — nom exact, toutes impressions —
-  `&artist=…` pour un artiste, `&q=…` en texte libre), onglets, et le switch
-  dark/light en bas, sous « Paramètres ».
+- **Navigation latérale sans header** : un seul panneau à gauche de l'écran, qui
+  pousse le contenu (pas de modale). Replié = bande de 56 px avec une icône par
+  onglet ; le bouton ☰ (dans le panneau, à gauche du titre **MTG Studio** visible
+  seulement déplié) déplie le menu à 250 px : titre, champ de recherche globale
+  (autocomplétion **cartes** toutes langues + **artistes** ; le choix ouvre la
+  **recherche avancée** pré-remplie : `/browse?mode=search&card=…` pour une carte —
+  nom exact, toutes impressions — `&artist=…` pour un artiste, `&q=…` en texte
+  libre), onglets à plat (pas de sous-menus), et le switch dark/light en bas, sous
+  « Paramètres ».
 - **Decks perso** : création (nom + format demandé à la création), dossiers
   imbriqués à volonté (sous-dossier via le bouton « + », suppression en cascade
   avec avertissement), liste paginée (25/50/100/200 decks par page, tient dans

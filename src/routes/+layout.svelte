@@ -15,38 +15,24 @@
 
 	let { children } = $props();
 
+	/* navigation plate (plus de groupes imbriqués) : chaque entrée a son icône dans le
+	   menu replié (bande de 56 px) et son libellé dans le menu déplié (250 px) */
 	/** @type {any[]} */
 	const NAV = [
 		{ route: '/collection', label: 'Collection', icon: '🃏' },
-		{
-			label: 'Decks',
-			icon: '🏆',
-			group: 'decks',
-			children: [
-				{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
-				{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
-				{ route: '/mydecks', label: 'Deck perso', icon: '📝' }
-			]
-		},
+		{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
+		{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
+		{ route: '/mydecks', label: 'Deck perso', icon: '📝' },
 		{ route: '/market', label: 'Marché', icon: '💶' },
 		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
-		{
-			label: 'Matchs',
-			icon: '⚔️',
-			group: 'matches',
-			children: [
-				{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
-				{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' }
-			]
-		},
+		{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
+		{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' },
 		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
 		{ route: '/browse', label: 'Extensions', icon: '📦' },
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
 
-	let menuopen = $state(false); // menu burger déplié (la bande d'icônes #rail reste visible dessous)
-	let flyout = $state(/** @type {string | null} */ (null)); // groupe dont le flyout est ouvert depuis la bande
-	let openGroups = $state(/** @type {Record<string, boolean>} */ ({ decks: true, matches: true }));
+	let menuopen = $state(false); // menu déplié (replié = bande d'icônes)
 	let currentTheme = $state('darkmode');
 
 	const unsubscribe = theme.subscribe((/** @type {string} */ t) => (currentTheme = t));
@@ -74,15 +60,9 @@
 
 	function onBurger() {
 		menuopen = !menuopen;
-		if (menuopen) flyout = null;
 	}
 
-	function onNavClick() {
-		menuopen = false;
-		flyout = null;
-	}
-
-	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
+	const ALL_ROUTES = NAV.map((i) => i.route);
 
 	/* tous les paramètres d'une query d'entrée de NAV sont présents dans l'URL courante
 	   (ex. mode=search matche /browse?mode=search&card=… : l'entrée reste active avec des
@@ -106,80 +86,24 @@
 </script>
 
 <div class="shell" class:menuopen>
-	<button id="burger" type="button" title={menuopen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-label="Ouvrir ou fermer le menu" onclick={onBurger}>☰</button>
-
-	<div
-		id="scrim"
-		role="button"
-		tabindex="-1"
-		aria-label="Fermer le menu"
-		onclick={() => (menuopen = false)}
-		onkeydown={(e) => e.key === 'Escape' && (menuopen = false)}
-	></div>
-
-	<!-- bande rétractée : une icône cliquable par onglet, flyout pour les groupes -->
-	<aside id="rail" aria-label="Navigation rapide">
-		{#each NAV as item (item.label)}
-			<div class="rail-item">
-				{#if item.children}
-					<button
-						class="rail-ic"
-						type="button"
-						class:active={item.children.some((c) => isActive(c.route))}
-						title={item.label}
-						aria-label={item.label}
-						onclick={() => (flyout = flyout === item.group ? null : item.group)}
-					>
-						{item.icon}
-					</button>
-					{#if flyout === item.group}
-						<div class="flyout">
-							{#each item.children as child (child.route)}
-								<a class="flyout-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={() => (flyout = null)} data-sveltekit-preload-code="hover">
-									{child.icon}
-									{child.label}
-								</a>
-							{/each}
-						</div>
-					{/if}
-				{:else}
-					<a class="rail-ic" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} aria-label={item.label} data-sveltekit-preload-code="hover">
-						{item.icon}
-					</a>
-				{/if}
-			</div>
-		{/each}
-	</aside>
-
-	<!-- menu déplié : titre, recherche globale, onglets, switch thème en bas -->
-	<aside id="sidebar" class:open={menuopen}>
-		<h1 class="side-title">
-			<img class="logo" src="/assets/logo.svg" alt="" />
-			MTG&nbsp;<span>Studio</span>
-		</h1>
-		<GlobalSearch onnavigate={onNavClick} />
-		{#each NAV as item (item.label)}
-			{#if item.children}
-				<div class="side-group" class:open={openGroups[item.group]}>
-					<button class="side-link grp" type="button" onclick={() => (openGroups[item.group] = !openGroups[item.group])}>
-						{item.icon}
-						{item.label} <span class="arr">▾</span>
-					</button>
-					<div class="side-sub">
-						{#each item.children as child (child.route)}
-							<a class="side-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
-								{child.icon}
-								{child.label}
-							</a>
-						{/each}
-					</div>
-				</div>
-			{:else}
-				<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
-					{item.icon}
-					{item.label}
-				</a>
-			{/if}
+	<!-- menu latéral permanent, sans header : replié = bande d'icônes (56 px), déplié = menu
+	     complet (250 px). Le bouton ☰ fait partie du menu, à gauche du titre ; le menu pousse
+	     le contenu (main.view est décalé), ce n'est pas une modale. Navigation plate : plus de
+	     sous-menus imbriqués. -->
+	<aside id="sidebar">
+		<div class="menu-head">
+			<button id="burger" type="button" title={menuopen ? 'Replier le menu' : 'Déplier le menu'} aria-label="Déplier ou replier le menu" onclick={onBurger}>☰</button>
+			<h1 class="side-title">
+				<img class="logo" src="/assets/logo.svg" alt="" />
+				MTG&nbsp;<span>Studio</span>
+			</h1>
+		</div>
+		<GlobalSearch />
+		{#each NAV as item (item.route)}
+			<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} data-sveltekit-preload-code="hover">
+				{item.icon}
+				{item.label}
+			</a>
 		{/each}
 		<button
 			id="theme-toggle"
