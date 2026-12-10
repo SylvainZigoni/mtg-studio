@@ -274,7 +274,9 @@
 				bulkEntries = m;
 			} else bulkEntries = new Map();
 		} catch (e) {
-			searchMsg = `Aucun résultat ou erreur (${e && e.message ? e.message : e} — vérifiez la requête : "${q}")`;
+			// ApiError porte le path appelé : utile pour repérer un serveur non redémarré (vieille route)
+			const detail = e && e.message ? (e.path ? `${e.message} (${e.path})` : e.message) : String(e);
+			searchMsg = `Aucun résultat ou erreur (${detail} — vérifiez la requête : "${q}")`;
 		}
 		searching = false;
 	}
