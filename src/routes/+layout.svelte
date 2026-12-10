@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { theme } from '#lib/stores/theme.js';
-	import { pullState, syncStatus, getLocal } from '#lib/stores/state.js';
+	import { pullState, getLocal } from '#lib/stores/state.js';
 	import { priceToday } from '#lib/api/prices.js';
 	import { scrapeStart } from '#lib/api/decks.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
@@ -44,10 +44,9 @@
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
 
-	let sideoff = $state(false); // desktop : sidebar masquée
-	let sideopen = $state(false); // mobile : sidebar en tiroir
+	let menuopen = $state(false); // menu burger déplié (la bande d'icônes #rail reste visible dessous)
+	let flyout = $state(/** @type {string | null} */ (null)); // groupe dont le flyout est ouvert depuis la bande
 	let openGroups = $state(/** @type {Record<string, boolean>} */ ({ decks: true, matches: true }));
-	let isMobile = $state(false);
 	let currentTheme = $state('darkmode');
 
 	const unsubscribe = theme.subscribe((/** @type {string} */ t) => (currentTheme = t));
@@ -67,37 +66,20 @@
 		const boot = getLocal('mtg_boot_tasks', { price: true, scrape: true });
 		if (boot.price !== false) priceToday().catch(() => {});
 		if (boot.scrape !== false) scrapeStart(BOOT_SCRAPE_SECS).catch(() => {});
-		const mq = window.matchMedia('(max-width:900px)');
-		isMobile = mq.matches;
-		const onMq = () => (isMobile = mq.matches);
-		mq.addEventListener('change', onMq);
-
-		// la sidebar fixed démarre sous la topbar : on mesure sa hauteur réelle
-		// (elle wrap sur les fenêtres étroites) pour éviter tout chevauchement
-		const tb = document.getElementById('topbar');
-		const syncTopbarH = () => {
-			if (tb) document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px');
-		};
-		syncTopbarH();
-		const ro = new ResizeObserver(syncTopbarH);
-		if (tb) ro.observe(tb);
-		window.addEventListener('resize', syncTopbarH);
 
 		return () => {
 			unsubscribe();
-			mq.removeEventListener('change', onMq);
-			ro.disconnect();
-			window.removeEventListener('resize', syncTopbarH);
 		};
 	});
 
 	function onBurger() {
-		if (isMobile) sideopen = !sideopen;
-		else sideoff = !sideoff;
+		menuopen = !menuopen;
+		if (menuopen) flyout = null;
 	}
 
 	function onNavClick() {
-		if (isMobile) sideopen = false;
+		menuopen = false;
+		flyout = null;
 	}
 
 	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
@@ -123,45 +105,58 @@
 	}
 </script>
 
-<div class="shell" class:sideoff class:sideopen>
-	<div id="topbar">
-		<button id="burger" type="button" title="Menu" onclick={onBurger}>☰</button>
-		<h1>
-			<img class="logo" src="/assets/logo.svg" alt="" />
-			MTG&nbsp;<span>Studio</span>
-		</h1>
-		<span class="tagline">Collection · Decks MTGTop8 2026 · Matchs &amp; Stats · Données en BDD SQLite</span>
-		<span
-			id="syncdot"
-			class="syncdot {$syncStatus === true ? 'ok' : $syncStatus === false ? 'off' : ''}"
-			title={$syncStatus === true
-				? 'Synchronisé avec la BDD'
-				: $syncStatus === false
-					? 'Hors serveur — saisies seulement dans le navigateur'
-					: 'Synchronisation…'}
-		></span>
-		<button
-			id="theme-toggle"
-			type="button"
-			title={currentTheme === 'darkmode' ? 'Passer en light mode' : 'Passer en dark mode'}
-			aria-label="Basculer entre dark mode et light mode"
-			onclick={() => theme.toggle()}
-		>
-			<span class="tcell" data-ticon="lightmode"><span class="ticon t-sun" role="img" aria-label="Light mode"></span></span>
-			<span class="tcell" data-ticon="darkmode"><span class="ticon t-moon" role="img" aria-label="Dark mode"></span></span>
-		</button>
-	</div>
+<div class="shell" class:menuopen>
+	<button id="burger" type="button" title={menuopen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-label="Ouvrir ou fermer le menu" onclick={onBurger}>☰</button>
 
 	<div
 		id="scrim"
 		role="button"
 		tabindex="-1"
 		aria-label="Fermer le menu"
-		onclick={() => (sideopen = false)}
-		onkeydown={(e) => e.key === 'Escape' && (sideopen = false)}
+		onclick={() => (menuopen = false)}
+		onkeydown={(e) => e.key === 'Escape' && (menuopen = false)}
 	></div>
 
-	<aside id="sidebar">
+	<!-- bande rétractée : une icône cliquable par onglet, flyout pour les groupes -->
+	<aside id="rail" aria-label="Navigation rapide">
+		{#each NAV as item (item.label)}
+			<div class="rail-item">
+				{#if item.children}
+					<button
+						class="rail-ic"
+						type="button"
+						class:active={item.children.some((c) => isActive(c.route))}
+						title={item.label}
+						aria-label={item.label}
+						onclick={() => (flyout = flyout === item.group ? null : item.group)}
+					>
+						{item.icon}
+					</button>
+					{#if flyout === item.group}
+						<div class="flyout">
+							{#each item.children as child (child.route)}
+								<a class="flyout-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={() => (flyout = null)} data-sveltekit-preload-code="hover">
+									{child.icon}
+									{child.label}
+								</a>
+							{/each}
+						</div>
+					{/if}
+				{:else}
+					<a class="rail-ic" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} aria-label={item.label} data-sveltekit-preload-code="hover">
+						{item.icon}
+					</a>
+				{/if}
+			</div>
+		{/each}
+	</aside>
+
+	<!-- menu déplié : titre, recherche globale, onglets, switch thème en bas -->
+	<aside id="sidebar" class:open={menuopen}>
+		<h1 class="side-title">
+			<img class="logo" src="/assets/logo.svg" alt="" />
+			MTG&nbsp;<span>Studio</span>
+		</h1>
 		<GlobalSearch onnavigate={onNavClick} />
 		{#each NAV as item (item.label)}
 			{#if item.children}
@@ -186,6 +181,16 @@
 				</a>
 			{/if}
 		{/each}
+		<button
+			id="theme-toggle"
+			type="button"
+			title={currentTheme === 'darkmode' ? 'Passer en light mode' : 'Passer en dark mode'}
+			aria-label="Basculer entre dark mode et light mode"
+			onclick={() => theme.toggle()}
+		>
+			<span class="tcell" data-ticon="lightmode"><span class="ticon t-sun" role="img" aria-label="Light mode"></span></span>
+			<span class="tcell" data-ticon="darkmode"><span class="ticon t-moon" role="img" aria-label="Dark mode"></span></span>
+		</button>
 	</aside>
 
 	<main class="view">
