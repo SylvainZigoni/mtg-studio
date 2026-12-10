@@ -151,7 +151,8 @@
 		height: 26px;
 	}
 	.bulkic.on {
+		background: var(--accent); /* pill pleine quand sélectionnée */
 		border-color: var(--accent);
-		color: var(--accent); /* l'icône .ic est en currentColor via masque */
+		color: var(--on-accent); /* l'icône .ic est en currentColor via masque */
 	}
 </style>
