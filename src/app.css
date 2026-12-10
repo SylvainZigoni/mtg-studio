@@ -429,8 +429,8 @@ button.btn.danger {
     position: absolute;
     top: 6px;
     left: 6px;
-    background: var(--chip-bg);
-    color: var(--chip-text);
+    background: var(--accent);
+    color: var(--on-accent);
     border-radius: 6px;
     padding: 1px 7px;
     font-size: 12px;
@@ -585,6 +585,12 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/signature.svg") center/contain no-repeat;
     mask: url("/assets/icons/signature.svg") center/contain no-repeat;
 }
+.ic-couche {
+    margin-right: 3px;
+    vertical-align: -1px;
+    -webkit-mask: url("/assets/icons/couche.svg") center/contain no-repeat;
+    mask: url("/assets/icons/couche.svg") center/contain no-repeat;
+}
 .pillrow {
     display: flex;
     gap: 4px;
@@ -679,8 +685,8 @@ button.btn.danger {
     position: absolute;
     left: 6px;
     right: auto;
-    background: var(--chip-bg);
-    color: var(--chip-text);
+    background: var(--accent);
+    color: var(--on-accent);
     border-radius: 6px;
     padding: 1px 7px;
     font-size: 12px;
@@ -1113,12 +1119,16 @@ td {
     position: absolute;
     top: 6px;
     left: 6px;
-    background: var(--chip-bg);
-    color: var(--chip-text);
+    background: var(--accent);
+    color: var(--on-accent);
     border-radius: 6px;
     padding: 1px 7px;
     font-size: 12px;
     font-weight: 700;
+}
+/* badge « total toutes impressions » sous le badge de l'entrée (même rendu que cp-qall de la modale) */
+.colltile .qtyb.cp-qall {
+    top: 28px;
 }
 .colltile .chkb {
     position: absolute;

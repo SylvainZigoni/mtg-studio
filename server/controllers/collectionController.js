@@ -4,9 +4,11 @@
    - GET  /api/collection            ?page&limit&sort&dir&q&tags&set&foil&signed&reserved&colors&types&cmc&artist&pmin&pmax&noset
                                      -> {ok,total,page,limit,pages,stats,rows:[entrée + sfid/rarity/type_line/mv/colors/released_at/artist/reserved/price]}
    - GET  /api/collection/stats      -> mêmes agrégats sans lignes (qty, distinct, value, tagCounts, perSet, topCards, years, noSet)
-   - GET  /api/collection/qty        ?names=A|B (max 500 -> {norm:qty})  ou  ?pairs=name|set|name|set (max 500 -> [qty] aligné)
-   - GET  /api/collection/entries    ?name=X[&set=Y]  ou  ?noset=1      -> entrées brutes correspondantes
-   - GET  /api/collection/ownedterms ?limit=200      -> {total, terms:[!"nom" set:CODE…]} pour « dans ma collection » (recherche avancée)
+   - GET  /api/collection/qty        ?names=A|B (max 500 -> {norm:qty})  ou  ?pairs=name|set|cn|name|set|cn (max 500 -> [qty] aligné)
+                                     la paire inclut le n° collecteur : deux impressions d'une même édition
+                                     (ex. SOS 80 et SOS 324 « Emeritus of Woe // Demonic Tutor ») ont des qty distinctes
+   - GET  /api/collection/entries    ?name=X[&set=Y][&cn=Z]  ou  ?noset=1 -> entrées brutes correspondantes
+   - GET  /api/collection/ownedterms ?limit=200      -> {total, terms:[!"nom" set:CODE cn:"N°"…]} pour « dans ma collection » (recherche avancée)
    - GET  /api/collection/export     -> {v:2, entries, tags, matches, exported}
    - POST /api/collection/entry      {name,set,cn,foil,signed,cond,lang,qty,tags}  (fusion même clé, comme addEntry client)
    - POST /api/collection/patch      {id, patch:{qty,cond,lang,foil,signed,set,cn,tags}}  (fusion si collision)
@@ -216,21 +218,23 @@ export function apiCollQty(req, res) {
       return sendJson(res, 200, { ok: true, qty });
     }
     if (q.pairs != null) {
-      const parts = String(q.pairs).split('|').slice(0, 1000);
+      // triplets nom|set|cn : le n° collecteur distingue les impressions d'une même édition
+      // (ex. « Emeritus of Woe // Demonic Tutor » existe en SOS 80 ET SOS 324)
+      const parts = String(q.pairs).split('|').slice(0, 1500);
       const want = new Map(); const out = [];
-      for (let i = 0; i + 1 < parts.length; i += 2) {
-        const k = normName(parts[i]) + '|' + String(parts[i + 1] || '').toUpperCase();
+      for (let i = 0; i + 2 < parts.length; i += 3) {
+        const k = normName(parts[i]) + '|' + String(parts[i + 1] || '').toUpperCase() + '|' + String(parts[i + 2] || '').toUpperCase();
         if (!want.has(k)) { want.set(k, []); }
         want.get(k).push(out.length); out.push(0);
       }
       for (const e of entries) {
-        const k = (e.norm || normName(e.name)) + '|' + String(e.set || '').toUpperCase();
+        const k = (e.norm || normName(e.name)) + '|' + String(e.set || '').toUpperCase() + '|' + String(e.cn ?? '').toUpperCase();
         const idxs = want.get(k);
         if (idxs) for (const i of idxs) out[i] += (+e.qty || 0);
       }
       return sendJson(res, 200, { ok: true, qty: out });
     }
-    sendJson(res, 400, { ok: false, error: 'param names= (A|B) ou pairs= (nom|set|nom|set) requis' });
+    sendJson(res, 400, { ok: false, error: 'param names= (A|B) ou pairs= (nom|set|cn|nom|set|cn) requis' });
   } catch (e) { sendJson(res, 500, { ok: false, error: String(e.message || e) }); }
 }
 
@@ -245,6 +249,7 @@ export function apiCollEntries(req, res) {
       if (!k) return sendJson(res, 400, { ok: false, error: 'param name requis (ou noset=1)' });
       list = entries.filter(e => (e.norm || normName(e.name)) === k);
       if (q.set) list = list.filter(e => String(e.set || '').toUpperCase() === String(q.set).toUpperCase());
+      if (q.cn) list = list.filter(e => String(e.cn ?? '').toUpperCase() === String(q.cn).toUpperCase());
     }
     sendJson(res, 200, { ok: true, n: list.length, entries: list });
   } catch (e) { sendJson(res, 500, { ok: false, error: String(e.message || e) }); }
@@ -256,12 +261,16 @@ export function apiCollOwnedTerms(req, res) {
     const seen = new Set(); const terms = []; let total = 0;
     for (const e of collEntries()) {
       if ((+e.qty || 0) <= 0) continue;
-      const key = (e.norm || normName(e.name)) + '|' + (e.set || '');
+      // clé par impression (nom|set|cn) : deux n° d'une même édition ne sont pas la même carte possédée
+      const key = (e.norm || normName(e.name)) + '|' + (e.set || '') + '|' + (e.cn ?? '');
       if (seen.has(key)) continue;
       seen.add(key); total++;
       if (terms.length < limit) {
         const n = `!"${String(e.name).replace(/"/g, '')}"`;
-        terms.push(e.set ? `${n} set:${e.set}` : n);
+        let t = n;
+        if (e.set) t += ` set:${e.set}`;
+        if (e.set && e.cn != null && e.cn !== '') t += ` cn:"${String(e.cn).replace(/"/g, '')}"`;
+        terms.push(t);
       }
     }
     sendJson(res, 200, { ok: true, total, terms });

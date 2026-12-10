@@ -135,10 +135,13 @@
 	}
 
 	const advCardPrice = (c) => dbPrice(c && c.id, false);
+	/* clé de quantité possédée = nom|set|n° : deux impressions d'une même édition
+	   (ex. SOS 80 et SOS 324) ne partagent pas leur badge ×N */
+	const ownKey = (c) => norm(c.name) + '|' + (c.set || '') + '|' + (c.collector_number || '');
 	const advCardVal = (c) => {
 		const p = advCardPrice(c);
 		if (p == null) return null;
-		return p * (ownMap.get(norm(c.name) + '|' + (c.set || '')) || 0);
+		return p * (ownMap.get(ownKey(c)) || 0);
 	};
 
 	function sortCards(cards, m) {
@@ -236,8 +239,8 @@
 			// resserre la jauge de prix sur les résultats (prix prices.db, jamais Scryfall)
 			const ps = last.data.map((c) => dbPrice(c.id, false)).filter((v) => v != null && v > 0);
 			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
-			const qs = await collQtyPairs(last.data.map((c) => ({ name: c.name, set: c.set })));
-			ownMap = new Map(last.data.map((c, i) => [norm(c.name) + '|' + (c.set || ''), qs[i] || 0]));
+			const qs = await collQtyPairs(last.data.map((c) => ({ name: c.name, set: c.set, cn: c.collector_number })));
+			ownMap = new Map(last.data.map((c, i) => [ownKey(c), qs[i] || 0]));
 		} catch {
 			searchMsg = `Aucun résultat ou erreur (vérifiez la requête : "${q}")`;
 		}
@@ -249,7 +252,7 @@
 	const filtered = $derived.by(() => {
 		if (!last) return [];
 		let cards = last.data.slice();
-		if (advF.owned && ownedLocal) cards = cards.filter((c) => (ownMap.get(norm(c.name) + '|' + (c.set || '')) || 0) > 0);
+		if (advF.owned && ownedLocal) cards = cards.filter((c) => (ownMap.get(ownKey(c)) || 0) > 0);
 		if (advF.pmin !== '') cards = cards.filter((c) => (dbPrice(c.id, false) ?? Infinity) >= +advF.pmin);
 		if (advF.pmax !== '') cards = cards.filter((c) => (dbPrice(c.id, false) ?? 0) <= +advF.pmax);
 		if (advSort && !advSortOrder()) cards = sortCards(cards, advSort);
@@ -583,7 +586,7 @@
 				<div class="cardgrid">
 					{#each viewCards as c (c.id)}
 						{@const k = norm(c.name)}
-						{@const q = ownMap.get(k + '|' + (c.set || '')) || 0}
+						{@const q = ownMap.get(ownKey(c)) || 0}
 						{@const price = dbPrice(c.id, false)}
 						{@const langs = [...(cardLangs[c.set + '|' + k] || [c.lang])].map((l) => (l || 'en').toUpperCase()).join('/')}
 						<div
