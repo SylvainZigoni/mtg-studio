@@ -28,21 +28,51 @@ export async function collQtyNames(names) {
  * Quantités par triplet {name, set, cn} -> tableau aligné (badges ×N).
  * Le n° collecteur est indispensable : une même édition peut imprimer la même carte
  * sous plusieurs n° (ex. SOS 80 et SOS 324 « Emeritus of Woe // Demonic Tutor »).
+ * Paquets de 500 (plafond serveur) : en mode « ajout en masse » toutes les pages sont
+ * chargées, il faut pouvoir dépasser 500 paires.
  * @param {{name: string, set?: string, cn?: string}[]} pairs
  * @returns {Promise<number[]>}
  */
 export async function collQtyPairs(pairs) {
-	const p = (pairs || []).slice(0, 500);
+	const p = (pairs || []).filter(Boolean);
 	if (!p.length) return [];
-	const j = await apiGet(
-		'/api/collection/qty?pairs=' + encodeURIComponent(p.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
-	);
-	return j.qty;
+	const out = [];
+	// paquets de 64 (pas 500) : l'URL en GET est limitée à ~16 Ko (HTTP 431 côté serveur Node) —
+	// avec des noms longs (ex. Star Trek TRK) 500 paires dépassent la request line
+	for (let i = 0; i < p.length; i += 64) {
+		const chunk = p.slice(i, i + 64);
+		const j = await apiGet(
+			'/api/collection/qty?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
+		);
+		out.push(...(j.qty || []));
+	}
+	return out;
 }
 
 /** Entrées brutes d'une carte (toutes éditions, ou une seule si set/cn donnés). */
 export const collEntriesOf = (name, set, cn) =>
 	apiGet('/api/collection/entries' + qs({ name, set, cn }));
+
+/**
+ * Entrées brutes par triplet {name, set, cn} -> tableau aligné de tableaux d'entrées
+ * (entries[i] = entrées de la paire i). Paquets de 500 (plafond serveur).
+ * @param {{name: string, set?: string, cn?: string}[]} pairs
+ * @returns {Promise<object[][]>}
+ */
+export async function collEntriesPairs(pairs) {
+	const p = (pairs || []).filter(Boolean);
+	if (!p.length) return [];
+	const out = [];
+	// paquets de 64 : idem collQtyPairs (limite ~16 Ko de la request line -> HTTP 431 au-delà)
+	for (let i = 0; i < p.length; i += 64) {
+		const chunk = p.slice(i, i + 64);
+		const j = await apiGet(
+			'/api/collection/entries?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
+		);
+		out.push(...(j.entries || []));
+	}
+	return out;
+}
 
 export const collNoSetEntries = () => apiGet('/api/collection/entries?noset=1');
 

@@ -616,6 +616,15 @@ button.btn.danger {
     vertical-align: -1px;
     border: 1px solid var(--border);
 }
+.rarity-token {
+    background: #2b2728; /* rond sombre, T blanc — lisible en dark et light */
+    border-color: #2b2728;
+    color: #fff;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 10px;
+    text-align: center;
+}
 .cond-MT {
     color: #fff;
     border-color: #117a8b;
@@ -766,20 +775,43 @@ button.btn.danger {
     border: 1px solid var(--border);
     border-radius: 8px;
     min-width: 190px;
-    max-height: 230px;
-    overflow: auto;
+    max-height: 260px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.langdd-list::-webkit-scrollbar {
+    width: 8px;
+}
+.langdd-list::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+.langdd-list::-webkit-scrollbar-track {
+    background: transparent;
 }
 .langdd-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 14px;
+    width: 100%;
     padding: 6px 10px;
     cursor: pointer;
+    background: none; /* pas de fond natif gris du <button> */
+    border: none;
+    border-radius: 6px;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+}
+.langdd-item span {
+    flex: 1; /* libellé de langue à gauche, drapeau poussé à droite */
 }
 .langdd-item:hover {
-    background: var(--panel2);
+    color: var(--accent); /* pas de fond au survol */
 }
 
 /* ---- vue collection (portage css/app.css : filtres, tuiles, liste, pager, jauge de prix) — branche dev-svelte-collection ---- */
