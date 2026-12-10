@@ -67,8 +67,10 @@ matchs, decks perso et tags restent en localStorage).
   1× français).
 - **Cartes similaires** : basées sur ce que fait la carte (texte d'oracle),
   pas seulement type/coût/couleur.
-- **Menu burger latéral** avec recherche globale : cartes (toutes langues),
-  decks MTGTop8 (nom/archétype/joueur/carte contenue), decks perso.
+- **Menu burger latéral** : champ de recherche globale en haut du menu, avec
+  autocomplétion **cartes** (toutes langues) et **artistes** ; le choix ouvre la
+  **recherche avancée** pré-remplie (`/browse?mode=search&card=…` pour une carte —
+  nom exact, toutes impressions — `&artist=…` pour un artiste, `&q=…` en texte libre).
 - **Decks perso** : création (nom + format demandé à la création), dossiers
   imbriqués à volonté (sous-dossier via le bouton « + », suppression en cascade
   avec avertissement), liste paginée (25/50/100/200 decks par page, tient dans
