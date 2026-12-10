@@ -9,7 +9,7 @@
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
 	import { CONDS, LANGS } from '#lib/model/util.js';
 
-	let { row, langs, onDelta, onCopy } = $props();
+	let { row, langs, owned = 0, onDelta, onCopy } = $props();
 
 	let langOpen = $state(false);
 	const c = $derived(row.c);
@@ -61,11 +61,14 @@
 		</select>
 		<label class="row" style="gap:4px" title="Foil"><input type="checkbox" bind:checked={row.foil} /> Foil</label>
 		<label class="row" style="gap:4px" title="Signée"><input type="checkbox" bind:checked={row.signed} /> Signée</label>
-		<div class="row" style="gap:4px" title="Quantité ajoutée / retirée">
+		<div class="row" style="gap:4px" title="Quantité ajoutée / retirée dans cette session">
 			<button type="button" class="btn ghost bulkqty" title="Retirer 1 exemplaire" onclick={() => onDelta(row, -1)}>−</button>
 			<span class="bulkq">{row.qty}</span>
 			<button type="button" class="btn ghost bulkqty" title="Ajouter 1 exemplaire" onclick={() => onDelta(row, 1)}>+</button>
 		</div>
+		{#if owned > 0}
+			<span class="bulkowned" title="Quantité déjà présente dans ma collection pour cette impression (lecture seule)">×{owned} en collection</span>
+		{/if}
 		<button type="button" class="btn ghost" title="Copier cette ligne juste en dessous (ex. même carte en une autre langue)" onclick={() => onCopy(row)}>Copier</button>
 	</div>
 </div>
@@ -126,5 +129,13 @@
 		min-width: 22px;
 		text-align: center;
 		font-weight: 700;
+	}
+	.bulkowned {
+		font-size: 11.5px;
+		color: var(--muted);
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		padding: 2px 8px;
+		white-space: nowrap;
 	}
 </style>

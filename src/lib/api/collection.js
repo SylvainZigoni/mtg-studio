@@ -28,16 +28,23 @@ export async function collQtyNames(names) {
  * Quantités par triplet {name, set, cn} -> tableau aligné (badges ×N).
  * Le n° collecteur est indispensable : une même édition peut imprimer la même carte
  * sous plusieurs n° (ex. SOS 80 et SOS 324 « Emeritus of Woe // Demonic Tutor »).
+ * Paquets de 500 (plafond serveur) : en mode « ajout en masse » toutes les pages sont
+ * chargées, il faut pouvoir dépasser 500 paires.
  * @param {{name: string, set?: string, cn?: string}[]} pairs
  * @returns {Promise<number[]>}
  */
 export async function collQtyPairs(pairs) {
-	const p = (pairs || []).slice(0, 500);
+	const p = (pairs || []).filter(Boolean);
 	if (!p.length) return [];
-	const j = await apiGet(
-		'/api/collection/qty?pairs=' + encodeURIComponent(p.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
-	);
-	return j.qty;
+	const out = [];
+	for (let i = 0; i < p.length; i += 500) {
+		const chunk = p.slice(i, i + 500);
+		const j = await apiGet(
+			'/api/collection/qty?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
+		);
+		out.push(...(j.qty || []));
+	}
+	return out;
 }
 
 /** Entrées brutes d'une carte (toutes éditions, ou une seule si set/cn donnés). */

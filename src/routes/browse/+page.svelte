@@ -376,6 +376,10 @@
 				);
 				if (e && (+e.qty || 0) > 0) await collPatch(e.id, { qty: +e.qty - 1 });
 			}
+			// met à jour le badge « possédée » localement (évite un rechargement ownMap par delta)
+			const k = ownKey(c);
+			ownMap.set(k, Math.max(0, (ownMap.get(k) || 0) + d));
+			ownMap = new Map(ownMap);
 		} catch {
 			/* échec réseau : la saisie locale reste affichée telle quelle */
 		}
@@ -717,7 +721,13 @@
 				{#if bulkMode}
 					<div class="bulklist">
 						{#each bulkRows as r (r.uid)}
-							<BulkAddRow row={r} langs={bulkLangs.get(r.c.set + '|' + norm(r.c.name)) || [...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]} onDelta={bulkDelta} onCopy={bulkCopy} />
+							<BulkAddRow
+								row={r}
+								langs={bulkLangs.get(r.c.set + '|' + norm(r.c.name)) || [...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]}
+								owned={ownMap.get(ownKey(r.c)) || 0}
+								onDelta={bulkDelta}
+								onCopy={bulkCopy}
+							/>
 						{:else}
 							<p class="hint">Aucun résultat.</p>
 						{/each}
