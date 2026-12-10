@@ -549,7 +549,9 @@ export function apiMarketSets(req, res) {
 }
 
 /* Valeur totale de CHAQUE extension en une seule requête SQL depuis prices.db (cache 12h).
-   Équivalent à la somme des prix Scryfall par set, mais instantané : pas d'appel API externe. */
+   Même règle que l'onglet Marché (computeMarketSets) : une ligne par (LOWER(name), set, cn)
+   avec l'impression anglaise préférée (CTE picked), valorisée en normal ET en foil au
+   dernier prix connu — les deux finitions sont comptées si les deux historiques existent. */
 const setValsCache = { ts: 0, mtime: -1, result: null };
 export function apiSetvalues(req, res) {
   if (!pricesAvailable()) {
@@ -559,8 +561,13 @@ export function apiSetvalues(req, res) {
   const pm = pricesMtimeMs();
   if (setValsCache.result && now - setValsCache.ts < MARKET_TTL && setValsCache.mtime === pm) return sendJson(res, 200, setValsCache.result);
   const rows = getPricesDb().prepare(
-    'SELECT c."set" AS code, SUM(COALESCE(s.last_norm, s.last_foil, 0)) AS v ' +
-    'FROM cards c JOIN series s ON s.uuid = c.uuid GROUP BY c."set"'
+    'WITH picked AS (' +
+    '  SELECT LOWER(name) AS lname, "set" AS st, cn, ' +
+    '         COALESCE(MIN(CASE WHEN lang=\'English\' THEN scryfall_id END), MIN(scryfall_id)) AS sfid ' +
+    '  FROM cards GROUP BY LOWER(name), "set", cn)' +
+    'SELECT p.st AS code, SUM(CASE WHEN s.normal IS NOT NULL THEN COALESCE(s.last_norm, 0) ELSE 0 END ' +
+    '                         + CASE WHEN s.foil IS NOT NULL THEN COALESCE(s.last_foil, 0) ELSE 0 END) AS v ' +
+    'FROM picked p JOIN cards c ON c.scryfall_id = p.sfid JOIN series s ON s.uuid = c.uuid GROUP BY p.st'
   ).all();
   const values = {};
   for (const r of rows) if (r.code) values[r.code] = round2(r.v);
