@@ -19,16 +19,16 @@
 	   menu replié (bande de 56 px) et son libellé dans le menu déplié (250 px) */
 	/** @type {any[]} */
 	const NAV = [
+		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
 		{ route: '/collection', label: 'Collection', icon: '🃏' },
+		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
+		{ route: '/browse', label: 'Extensions', icon: '📦' },
 		{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
 		{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
 		{ route: '/mydecks', label: 'Deck perso', icon: '📝' },
 		{ route: '/market', label: 'Marché', icon: '💶' },
-		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
 		{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
 		{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' },
-		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
-		{ route: '/browse', label: 'Extensions', icon: '📦' },
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
 
