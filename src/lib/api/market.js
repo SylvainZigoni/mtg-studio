@@ -15,8 +15,5 @@ export const marketSets = (params) => apiGet('/api/market/sets' + qs(params));
 /** Valeur de la collection maintenant + fenêtres passées. */
 export const collValue = () => apiGet('/api/collvalue');
 
-/** Valeur totale par extension. */
-export const setValues = () => apiGet('/api/setvalues');
-
 /** Bornes des prix (jauge de filtre). */
 export const priceRange = () => apiGet('/api/pricerange');

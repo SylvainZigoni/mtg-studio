@@ -10,7 +10,6 @@
 	import { goto } from '$app/navigation';
 	import { sfFetch, sfAutocomplete, sfSearch, sfSets } from '#lib/scryfall/index.js';
 	import { collStats, collQtyPairs, collOwnedTerms } from '#lib/api/collection.js';
-	import { setValues } from '#lib/api/market.js';
 	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
 	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
@@ -76,8 +75,9 @@
 	let setFilter = $state('');
 	let setSortKey = $state('date');
 	let setSortDir = $state(-1);
-	let setValsAll = $state(null); // code -> valeur totale du set (via /api/setvalues, dernier prix connu)
-	let setValsAt = $state(null); // date du dernier /api/setvalues
+	let setValsAll = $state(null); // code -> valeur totale du set (stream /api/setvalues, maj au fur et à mesure)
+	let setValsAt = $state(null); // date de fin du dernier /api/setvalues
+	let setValsLoading = $state(false);
 	let loadingSets = $state(true);
 
 	let prRef = $state(null); // PriceRange (setPriceBounds)
@@ -305,13 +305,37 @@
 
 	/* ---------- onglet extensions ---------- */
 
-	/* valeur totale de chaque extension via /api/setvalues (prices.db : dernier prix connu de chaque carte) */
+	/* valeur totale de chaque extension, streamée en NDJSON par /api/setvalues (1 ligne par set) :
+	   la colonne « Valeur totale du set » se remplit au fur et à mesure, sans bloquer la page */
 	async function fetchAllSetValues() {
 		if (setValsAll) return setValsAll;
-		const j = await setValues();
-		setValsAll = j.values || {};
+		setValsLoading = true;
+		setValsAll = {};
+		const res = await fetch('/api/setvalues');
+		const reader = res.body.getReader();
+		const dec = new TextDecoder();
+		let buf = '';
+		const values = {};
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			buf += dec.decode(value, { stream: true });
+			let i;
+			while ((i = buf.indexOf('\n')) >= 0) {
+				const line = buf.slice(0, i).trim();
+				buf = buf.slice(i + 1);
+				if (!line) continue;
+				const o = JSON.parse(line);
+				if (o.ok === false) throw new Error(o.error || 'setvalues en erreur');
+				if (o.set) {
+					values[o.set] = o.v;
+					setValsAll = { ...values };
+				}
+			}
+		}
 		setValsAt = new Date();
-		return setValsAll;
+		setValsLoading = false;
+		return values;
 	}
 
 	/* liste des extensions seule (cache localStorage mtg_sf_sets) — alimente le filtre « Extension » */
@@ -327,20 +351,17 @@
 	async function loadSets() {
 		loadingSets = true;
 		await loadSetList();
+		loadingSets = false; // tableau affiché dès la liste des extensions, sans attendre stats ni valorisations
 		try {
-			const st = await collStats();
+			const st = await collStats(); // « Possédées » / « Valeur possédée » arrivent ensuite
 			owned = {};
 			for (const [code, ps] of Object.entries(st.perSet)) owned[code] = { distinct: ps.distinct, qty: ps.qty, value: ps.value };
-			// à l'arrivée sur l'onglet : valeur de chaque extension + valorisation collection (1 requête /api/setvalues)
-			try {
-				await fetchAllSetValues();
-			} catch {
-				/* prices.db absent : colonne « Valeur totale du set » vide */
-			}
 		} catch {
-			sets = [];
+			/* stats indisponibles : colonnes possédées vides */
 		}
-		loadingSets = false;
+		fetchAllSetValues().catch(() => {
+			setValsLoading = false; // prices.db absent : colonne « Valeur totale du set » vide
+		});
 	}
 
 	const setRows = $derived.by(() => {
@@ -475,6 +496,7 @@
 							<td class="hint">
 								{#if r.vc}
 									{eur(r.vc.v)} <span class="pill">({new Date(r.vc.date).toLocaleDateString('fr-FR')})</span>
+								{:else if setValsLoading}…
 								{:else}—{/if}
 							</td>
 						</tr>

@@ -548,35 +548,55 @@ export function apiMarketSets(req, res) {
   }).catch(e => sendJson(res, 502, { ok: false, error: String((e && e.message) || e) }));
 }
 
-/* Valeur totale de CHAQUE extension en une seule requête SQL depuis prices.db (cache 12h).
-   Même règle que l'onglet Marché (computeMarketSets) : une ligne par (LOWER(name), set, cn)
-   avec l'impression anglaise préférée (CTE picked), valorisée en normal ET en foil au
-   dernier prix connu — les deux finitions sont comptées si les deux historiques existent. */
+/* Valeur totale de CHAQUE extension, streamée en NDJSON (1 ligne {"set","v"} par extension dès
+   calculée) depuis prices.db — cache 12h : au 2e appel les lignes sont renvoyées d'un coup.
+   Même règle que l'onglet Marché (computeMarketSets) : dédup (LOWER(name), set, cn) avec
+   l'impression anglaise préférée, valorisée en normal ET en foil au dernier prix connu. */
 const setValsCache = { ts: 0, mtime: -1, result: null };
-export function apiSetvalues(req, res) {
+export async function apiSetvalues(req, res) {
   if (!pricesAvailable()) {
     return sendJson(res, 503, { ok: false, error: 'prices.db absent : lancez scripts/price_seed.py (voir README).' });
   }
   const now = Date.now() / 1000;
   const pm = pricesMtimeMs();
-  if (setValsCache.result && now - setValsCache.ts < MARKET_TTL && setValsCache.mtime === pm) return sendJson(res, 200, setValsCache.result);
-  // ROW_NUMBER() plutôt qu'un CTE + double jointure : ~2,3 s au lieu de ~5,2 s (mesuré), mêmes valeurs
-  const rows = getPricesDb().prepare(
-    'SELECT st AS code, SUM(v) AS v FROM (' +
-    '  SELECT c."set" AS st, ' +
-    '         ROW_NUMBER() OVER (PARTITION BY c."set", LOWER(c.name), c.cn ORDER BY CASE WHEN c.lang=\'English\' THEN 0 ELSE 1 END) AS rn, ' +
-    '         CASE WHEN s.normal IS NOT NULL THEN COALESCE(s.last_norm, 0) ELSE 0 END ' +
-    '       + CASE WHEN s.foil IS NOT NULL THEN COALESCE(s.last_foil, 0) ELSE 0 END AS v ' +
-    '  FROM cards c JOIN series s ON s.uuid = c.uuid' +
-    ') WHERE rn = 1 GROUP BY st'
-  ).all();
+  const headers = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' };
+  if (setValsCache.result && now - setValsCache.ts < MARKET_TTL && setValsCache.mtime === pm) {
+    res.writeHead(200, headers);
+    res.write(JSON.stringify({ ok: true, n: setValsCache.result.n }) + '\n');
+    for (const [code, v] of Object.entries(setValsCache.result.values)) res.write(JSON.stringify({ set: code, v }) + '\n');
+    res.end();
+    return;
+  }
+  const db = getPricesDb();
+  const sets = db.prepare('SELECT DISTINCT c."set" AS code FROM cards c JOIN series s ON s.uuid = c.uuid WHERE c."set" IS NOT NULL ORDER BY c."set"').all().map((r) => r.code);
+  res.writeHead(200, headers);
+  res.write(JSON.stringify({ ok: true, n: sets.length }) + '\n');
+  // calcul par paquets de 25 sets (index cards_setcn) : ~2,2 s au total, streamé paquet par paquet
+  // dédup (LOWER(name), cn) par COALESCE(MAX(...anglais...), MAX(...)) — valeurs identiques à la requête globale
   const values = {};
-  for (const r of rows) if (r.code) values[r.code] = round2(r.v);
-  const out = { ok: true, n: Object.keys(values).length, values };
+  const B = 25;
+  for (let i = 0; i < sets.length; i += B) {
+    const chunk = sets.slice(i, i + B);
+    const rows = db.prepare(
+      'SELECT "set" AS st, SUM(pv) AS v FROM (' +
+      '  SELECT "set", COALESCE(MAX(CASE WHEN lang=\'English\' THEN v END), MAX(v)) AS pv FROM (' +
+      '    SELECT c."set", c.lang, LOWER(c.name) AS ln, c.cn, ' +
+      '           CASE WHEN s.normal IS NOT NULL THEN COALESCE(s.last_norm, 0) ELSE 0 END ' +
+      '         + CASE WHEN s.foil IS NOT NULL THEN COALESCE(s.last_foil, 0) ELSE 0 END AS v ' +
+      '    FROM cards c JOIN series s ON s.uuid = c.uuid WHERE c."set" IN (' + chunk.map(() => '?').join(',') + ')' +
+      '  ) GROUP BY "set", ln, cn' +
+      ') GROUP BY st'
+    ).all(...chunk);
+    for (const r of rows) {
+      values[r.st] = round2(r.v || 0);
+      res.write(JSON.stringify({ set: r.st, v: values[r.st] }) + '\n');
+    }
+    await new Promise((r) => setImmediate(r)); // laisse le socket vider le paquet avant le suivant
+  }
+  res.end();
   setValsCache.ts = now;
   setValsCache.mtime = pm;
-  setValsCache.result = out;
-  sendJson(res, 200, out);
+  setValsCache.result = { ok: true, n: sets.length, values };
 }
 
 /* bornes de prix (min/max) des cartes ayant une série dans prices.db — pour la jauge de filtre prix (cache 12h) */
