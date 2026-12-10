@@ -190,6 +190,10 @@
 		height: 20px;
 		font-size: 12px;
 	}
+	/* boutons des dropdowns langue/état de la ligne : sans bordure (comme des pills) */
+	.bulkctrl :global(.langdd-btn) {
+		border: none;
+	}
 	/* dropdown d'état : largeur fixe compacte (juste la pill), pas le min-width 190px du dropdown de langue */
 	.condd :global(.langdd-list) {
 		min-width: 0;
