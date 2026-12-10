@@ -10,6 +10,7 @@
 	import { scrapeStart } from '#lib/api/decks.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
 	import DeckViewerModal from '#lib/components/DeckViewerModal.svelte';
+	import GlobalSearch from '#lib/components/GlobalSearch.svelte';
 	import Zoomer from '#lib/components/Zoomer.svelte';
 
 	let { children } = $props();
@@ -147,6 +148,7 @@
 	></div>
 
 	<aside id="sidebar">
+		<GlobalSearch onnavigate={onNavClick} />
 		{#each NAV as item (item.label)}
 			{#if item.children}
 				<div class="side-group" class:open={openGroups[item.group]}>

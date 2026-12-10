@@ -60,6 +60,32 @@
 		}
 	});
 
+	/* recherche lancée depuis le champ du menu burger : l'URL porte card (nom exact de carte),
+	   artist (artiste) ou q (requête libre) — la recherche avancée se peuple et s'exécute */
+	let lastNavKey = null;
+	$effect(() => {
+		if (mode !== 'search' || curSet) return;
+		const card = page.url.searchParams.get('card');
+		const artist = page.url.searchParams.get('artist');
+		const q = page.url.searchParams.get('q');
+		const key = `${card}\u0001${artist}\u0001${q}`;
+		if (key === lastNavKey) return;
+		lastNavKey = key;
+		if (card) {
+			query = `!"${card}"`; // nom exact retenu par l'autocomplétion : toutes ses impressions
+			pageN = 1;
+			doSearch();
+		} else if (artist) {
+			advF.artist = artist;
+			pageN = 1;
+			doSearch();
+		} else if (q) {
+			query = q;
+			pageN = 1;
+			doSearch();
+		}
+	});
+
 	let pageN = $state(1);
 	let query = $state('');
 	let advF = $state({ colors: [], types: [], cmc: '', pmin: '', pmax: '', set: '', artist: '', reserved: false, owned: false });
@@ -636,8 +662,10 @@
 	/* prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) — l'onglet
 	   « Par extension » n'en a pas besoin (valeurs via /api/setvalues), la recherche si (doSearch) */
 	onMount(async () => {
+		// prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) ;
+		// l'arrivée directe avec une requête (?card=/&artist=/&q= depuis le menu burger)
+		// est gérée par l'effet URL ci-dessus
 		if (mode === 'search') await loadLastPrices();
-		if (mode === 'search' && !curSet && (query || advSort)) doSearch(); // arrivée directe via /browse?mode=search avec une requête
 	});
 </script>
 
