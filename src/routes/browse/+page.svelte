@@ -73,14 +73,17 @@
 		lastNavKey = key;
 		if (card) {
 			query = `!"${card}"`; // nom exact retenu par l'autocomplétion : toutes ses impressions
+			advF.artist = ''; // nouvelle recherche depuis le menu burger : on efface la précédente
 			pageN = 1;
 			doSearch();
 		} else if (artist) {
+			query = '';
 			advF.artist = artist;
 			pageN = 1;
 			doSearch();
 		} else if (q) {
 			query = q;
+			advF.artist = '';
 			pageN = 1;
 			doSearch();
 		}

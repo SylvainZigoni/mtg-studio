@@ -99,13 +99,24 @@
 
 	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
 
+	/* tous les paramètres d'une query d'entrée de NAV sont présents dans l'URL courante
+	   (ex. mode=search matche /browse?mode=search&card=… : l'entrée reste active avec des
+	   paramètres supplémentaires issus du menu burger) */
+	const hasAllParams = (qs) =>
+		qs.split('&').every((kv) => {
+			const [k, v] = kv.split('=');
+			return page.url.searchParams.get(k) === v;
+		});
+
 	/** @param {string} route */
 	function isActive(route) {
-		if (route.includes('?')) return page.url.pathname + page.url.search === route; // entrée avec query (ex. /browse?mode=search)
-		if (!(page.url.pathname === route || page.url.pathname.startsWith(route + '/'))) return false;
+		const [p, qs] = route.split('?');
+		const pathOk = qs ? page.url.pathname === p : page.url.pathname === p || page.url.pathname.startsWith(p + '/');
+		if (!pathOk) return false;
+		if (qs) return hasAllParams(qs); // entrée avec query (ex. /browse?mode=search)
 		// entrée sans query : inactive si une entrée plus spécifique (même path + query) matche
 		// -> évite que /browse et /browse?mode=search soient surlignés en même temps
-		return !ALL_ROUTES.some((r) => r.includes('?') && r.split('?')[0] === route && page.url.pathname + page.url.search === r);
+		return !ALL_ROUTES.some((r) => r.includes('?') && r.split('?')[0] === p && hasAllParams(r.split('?')[1]));
 	}
 </script>
 
