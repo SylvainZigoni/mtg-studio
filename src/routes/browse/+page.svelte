@@ -171,6 +171,7 @@
 		searching = true;
 		searchMsg = '';
 		last = null;
+		await loadLastPrices(); // filtre/tri prix via dbPrice (noop si déjà chargé) — atteinte aussi depuis l'onglet extensions
 		let q = buildAdvQuery();
 		// requête libre sans opérateur : si l'autocomplétion anglaise ne trouve rien, on résout
 		// un éventuel nom localisé (Foudre -> Lightning Bolt) et on recherche toutes ses impressions
@@ -419,9 +420,10 @@
 	const setJumpList = $derived(sets.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')));
 	const setFilterOpts = $derived(setJumpList);
 
-	/* prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) */
+	/* prix chargés à la demande avant tout affichage/filtre de prix (jamais au boot) — l'onglet
+	   « Par extension » n'en a pas besoin (valeurs via /api/setvalues), la recherche si (doSearch) */
 	onMount(async () => {
-		await loadLastPrices();
+		if (mode === 'search') await loadLastPrices();
 		if (mode === 'search' && !curSet && (query || advSort)) doSearch(); // arrivée directe via /browse?mode=search avec une requête
 	});
 </script>
