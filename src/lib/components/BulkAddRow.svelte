@@ -71,7 +71,8 @@
 					{#each CONDS as [v, l] (v)}
 						<button
 							type="button"
-							class="langdd-item"
+							class="langdd-item condpick"
+							title="{v} — {l}"
 							onmousedown={(e) => {
 								e.preventDefault();
 								row.cond = v;
@@ -79,7 +80,7 @@
 								onFields?.(row);
 							}}
 						>
-							<span>{l}</span><span class="pill infopill cond-{v}">{v}</span>
+							<span class="pill infopill cond-{v}">{v}</span>
 						</button>
 					{/each}
 				</div>
@@ -179,5 +180,8 @@
 		background: var(--accent); /* pill pleine quand sélectionnée */
 		border-color: var(--accent);
 		color: var(--on-accent); /* l'icône .ic est en currentColor via masque */
+	}
+	.condpick {
+		justify-content: center; /* que la pill dans le dropdown d'état */
 	}
 </style>
