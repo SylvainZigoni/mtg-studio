@@ -55,14 +55,7 @@
 				</div>
 			{/if}
 		</div>
-		<select
-			value={row.cond}
-			onchange={(e) => {
-				row.cond = e.currentTarget.value;
-				onFields?.(row);
-			}}
-			title="État"
-		>
+		<select bind:value={row.cond} onchange={() => onFields?.(row)} title="État">
 			{#each CONDS as [v, l] (v)}
 				<option value={v}>{v} — {l}</option>
 			{/each}
