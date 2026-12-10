@@ -251,6 +251,11 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	text-decoration: none;
 	white-space: nowrap; /* replié : seul l'icône reste visible */
 }
+/* replié : uniquement les icônes des rubriques (libellés et titre masqués) */
+.shell:not(.menuopen) .side-label,
+.shell:not(.menuopen) .side-title {
+	display: none;
+}
 /* replié : l'icône de l'onglet est centrée dans la bande */
 .shell:not(.menuopen) .side-link {
 	padding: 9px 0;

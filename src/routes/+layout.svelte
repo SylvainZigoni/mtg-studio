@@ -102,7 +102,7 @@
 		{#each NAV as item (item.route)}
 			<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} data-sveltekit-preload-code="hover">
 				{item.icon}
-				{item.label}
+				<span class="side-label">{item.label}</span>
 			</a>
 		{/each}
 		<button
