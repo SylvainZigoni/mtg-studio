@@ -49,13 +49,23 @@ async function sfPump() {
 	while (sfQueue.length) {
 		const { url, body, res, rej } = sfQueue.shift();
 		try {
-			const r = await fetch(
-				url,
-				body
-					? { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-					: { headers: { Accept: 'application/json' } }
-			);
-			if (!r.ok) throw new Error(String(r.status));
+			let r = null;
+			for (let tries = 0; ; tries++) {
+				r = await fetch(
+					url,
+					body
+						? { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+						: { headers: { Accept: 'application/json' } }
+				);
+				if (r.ok) break;
+				// rate limit Scryfall (429) : on attend (Retry-After, sinon backoff 1s/2s/3s) puis on réessaie
+				if (r.status === 429 && tries < 3) {
+					const ra = +(r.headers.get('Retry-After') || 0);
+					await new Promise((t) => setTimeout(t, (ra > 0 ? ra : tries + 1) * 1000 + 250));
+					continue;
+				}
+				throw new Error(String(r.status));
+			}
 			res(await r.json());
 		} catch (e) {
 			rej(e);

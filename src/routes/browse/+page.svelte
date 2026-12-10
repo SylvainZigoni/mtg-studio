@@ -273,8 +273,8 @@
 				});
 				bulkEntries = m;
 			} else bulkEntries = new Map();
-		} catch {
-			searchMsg = `Aucun résultat ou erreur (vérifiez la requête : "${q}")`;
+		} catch (e) {
+			searchMsg = `Aucun résultat ou erreur (${e && e.message ? e.message : e} — vérifiez la requête : "${q}")`;
 		}
 		searching = false;
 	}
