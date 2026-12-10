@@ -784,7 +784,15 @@
 		border: 1px solid var(--border);
 		border-radius: 8px;
 		background: var(--panel2);
-		overflow: hidden;
+		/* PAS de overflow:hidden : le dropdown de langue (.langdd-list, position:absolute)
+		   doit pouvoir déborder de la ligne */
+	}
+	.bulklist :global(.bulkrow:first-child) {
+		border-radius: 8px 8px 0 0;
+	}
+	.bulklist :global(.bulkrow:last-child) {
+		border-radius: 0 0 8px 8px;
+		border-bottom: none;
 	}
 	.pct {
 		font-size: 11.5px;
