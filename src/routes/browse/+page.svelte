@@ -9,7 +9,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { sfFetch, sfAutocomplete, sfSearch, sfSets, ALL_LANGS_Q } from '#lib/scryfall/index.js';
-	import { collStats, collQtyPairs, collOwnedTerms, collAdd, collPatch, collEntriesOf } from '#lib/api/collection.js';
+	import { collStats, collQtyPairs, collOwnedTerms, collAdd, collPatch, collEntriesOf, collEntriesPairs } from '#lib/api/collection.js';
 	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
 	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
@@ -75,6 +75,7 @@
 	let bulkMode = $state(false);
 	let bulkRows = $state([]);
 	let bulkLangs = $state(new Map()); // set|norm(name) -> [langs] : toutes les langues imprimées de l'édition
+	let bulkEntries = $state(new Map()); // ownKey(name|set|cn) -> entrées collection de cette impression
 	let uidSeq = 0;
 	const BULK_MAX = 10000; // plafond de sécurité : toutes les pages, mais pas au-delà
 
@@ -263,6 +264,15 @@
 			if (ps.length && prRef) prRef.setPriceBounds(Math.min(...ps), Math.max(...ps));
 			const qs = await collQtyPairs(last.data.map((c) => ({ name: c.name, set: c.set, cn: c.collector_number })));
 			ownMap = new Map(last.data.map((c, i) => [ownKey(c), qs[i] || 0]));
+			if (bulkMode) {
+				// entrées existantes par impression : une ligne par itération réelle de la collection
+				const es = await collEntriesPairs(last.data.map((c) => ({ name: c.name, set: c.set, cn: c.collector_number })));
+				const m = new Map();
+				last.data.forEach((c, i) => {
+					if (es[i] && es[i].length) m.set(ownKey(c), es[i]);
+				});
+				bulkEntries = m;
+			} else bulkEntries = new Map();
 		} catch {
 			searchMsg = `Aucun résultat ou erreur (vérifiez la requête : "${q}")`;
 		}
@@ -297,9 +307,19 @@
 	}
 	/* rebuild des lignes quand les résultats changent (recherche/filtres/mode) — les saisies
 	   de l'utilisateur (qty, foil, langue…) vivent dans les objets row et ne sont pas touchées */
+	/* une ligne par itération RÉELLE de la collection (entrée pré-remplie : langue/état/foil/signée/qty),
+	   et pour les impressions non possédées une ligne par défaut par (édition, n°) */
 	$effect(() => {
 		if (!bulkMode) return;
-		bulkRows = filtered.map((c) => newBulkRow(c));
+		const rows = [];
+		for (const c of filtered) {
+			const es = bulkEntries.get(ownKey(c));
+			if (es && es.length) {
+				for (const e of es)
+					rows.push({ uid: ++uidSeq, c, lang: e.lang || c.lang || 'en', cond: e.cond || 'NM', foil: !!e.foil, signed: !!e.signed, qty: +e.qty || 0, entryId: e.id });
+			} else rows.push(newBulkRow(c));
+		}
+		bulkRows = rows;
 	});
 	/* Langues de chaque édition présente dans les résultats : Scryfall `unique=prints` ne renvoie
 	   qu'UNE langue par impression (l'anglais quand plusieurs langues partagent le n° collector,
@@ -724,7 +744,6 @@
 							<BulkAddRow
 								row={r}
 								langs={bulkLangs.get(r.c.set + '|' + norm(r.c.name)) || [...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]}
-								owned={ownMap.get(ownKey(r.c)) || 0}
 								onDelta={bulkDelta}
 								onCopy={bulkCopy}
 							/>

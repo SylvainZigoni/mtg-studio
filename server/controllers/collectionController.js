@@ -242,6 +242,28 @@ export function apiCollEntries(req, res) {
   try {
     const q = req.query || {};
     const entries = collEntries();
+    // pairs=name|set|cn|name|set|cn|… (≤500 triplets, même convention que qty?pairs=) :
+    // réponse ALIGNÉE -> entries[i] = entrées de la paire i (mode « ajout en masse » de browse)
+    if (q.pairs) {
+      const parts = String(q.pairs).split('|');
+      const trips = [];
+      for (let i = 0; i + 2 < parts.length; i += 3) trips.push({ name: parts[i], set: parts[i + 1], cn: parts[i + 2] });
+      const byNorm = new Map();
+      for (const e of entries) {
+        const k = e.norm || normName(e.name);
+        if (!byNorm.has(k)) byNorm.set(k, []);
+        byNorm.get(k).push(e);
+      }
+      const out = trips.slice(0, 500).map((t) => {
+        const cand = byNorm.get(normName(t.name)) || [];
+        return cand.filter(
+          (e) =>
+            (!t.set || String(e.set || '').toUpperCase() === t.set.toUpperCase()) &&
+            (t.cn === '' || String(e.cn ?? '').toUpperCase() === t.cn.toUpperCase())
+        );
+      });
+      return sendJson(res, 200, { ok: true, n: out.length, entries: out });
+    }
     let list;
     if (String(q.noset) === '1') list = entries.filter(e => !e.set).slice(0, 500);
     else {

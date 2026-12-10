@@ -51,6 +51,26 @@ export async function collQtyPairs(pairs) {
 export const collEntriesOf = (name, set, cn) =>
 	apiGet('/api/collection/entries' + qs({ name, set, cn }));
 
+/**
+ * Entrées brutes par triplet {name, set, cn} -> tableau aligné de tableaux d'entrées
+ * (entries[i] = entrées de la paire i). Paquets de 500 (plafond serveur).
+ * @param {{name: string, set?: string, cn?: string}[]} pairs
+ * @returns {Promise<object[][]>}
+ */
+export async function collEntriesPairs(pairs) {
+	const p = (pairs || []).filter(Boolean);
+	if (!p.length) return [];
+	const out = [];
+	for (let i = 0; i < p.length; i += 500) {
+		const chunk = p.slice(i, i + 500);
+		const j = await apiGet(
+			'/api/collection/entries?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
+		);
+		out.push(...(j.entries || []));
+	}
+	return out;
+}
+
 export const collNoSetEntries = () => apiGet('/api/collection/entries?noset=1');
 
 /** Termes Scryfall « dans ma collection » (recherche avancée). */
