@@ -37,8 +37,10 @@ export async function collQtyPairs(pairs) {
 	const p = (pairs || []).filter(Boolean);
 	if (!p.length) return [];
 	const out = [];
-	for (let i = 0; i < p.length; i += 500) {
-		const chunk = p.slice(i, i + 500);
+	// paquets de 64 (pas 500) : l'URL en GET est limitée à ~16 Ko (HTTP 431 côté serveur Node) —
+	// avec des noms longs (ex. Star Trek TRK) 500 paires dépassent la request line
+	for (let i = 0; i < p.length; i += 64) {
+		const chunk = p.slice(i, i + 64);
 		const j = await apiGet(
 			'/api/collection/qty?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
 		);
@@ -61,8 +63,9 @@ export async function collEntriesPairs(pairs) {
 	const p = (pairs || []).filter(Boolean);
 	if (!p.length) return [];
 	const out = [];
-	for (let i = 0; i < p.length; i += 500) {
-		const chunk = p.slice(i, i + 500);
+	// paquets de 64 : idem collQtyPairs (limite ~16 Ko de la request line -> HTTP 431 au-delà)
+	for (let i = 0; i < p.length; i += 64) {
+		const chunk = p.slice(i, i + 64);
 		const j = await apiGet(
 			'/api/collection/entries?pairs=' + encodeURIComponent(chunk.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
 		);
