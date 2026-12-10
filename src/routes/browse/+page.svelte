@@ -9,7 +9,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { sfFetch, sfAutocomplete, sfSearch, sfSets } from '#lib/scryfall/index.js';
-	import { collStats, collQtyPairs, collOwnedTerms } from '#lib/api/collection.js';
+	import { collStats, collQtyPairs, collOwnedTerms, collAdd, collPatch, collEntriesOf } from '#lib/api/collection.js';
 	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
 	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
@@ -20,6 +20,7 @@
 	import CmcFilter from '#lib/components/CmcFilter.svelte';
 	import ArtistInput from '#lib/components/ArtistInput.svelte';
 	import CardThumb from '#lib/components/CardThumb.svelte';
+	import BulkAddRow from '#lib/components/BulkAddRow.svelte';
 
 	// mode et extension courante sont lus DANS l'URL : la sidebar a deux entrées
 	// (/browse et /browse?mode=search) et le détail d'une extension ajoute &set=code.
@@ -68,6 +69,13 @@
 	let ownedLocal = $state(false); // repli filtre « collection » local si > 200 termes
 	let searching = $state(false);
 	let searchMsg = $state('');
+
+	/* mode « Ajout en masse » : toutes les pages de résultats sont chargées et chaque
+	   impression est affichée en ligne éditable (composant BulkAddRow) */
+	let bulkMode = $state(false);
+	let bulkRows = $state([]);
+	let uidSeq = 0;
+	const BULK_MAX = 10000; // plafond de sécurité : toutes les pages, mais pas au-delà
 
 	/* onglet extensions */
 	let sets = $state([]);
@@ -217,12 +225,25 @@
 			// Tri LOCAL (prix/val/type via dbPrice/collection, jamais Scryfall) : on récupère toutes les
 			// pages (plafonné à LOCAL_SORT_MAX) pour trier GLOBALEMENT côté client — sinon le tri ne
 			// porterait que sur la page courante et l'ordre casserait entre les pages.
-			const j = await sfSearch(q, pageN, advSortOrder());
+			const j = await sfSearch(q, bulkMode ? 1 : pageN, advSortOrder());
 			const total = j.total_cards || 0;
 			let data = j.data || [];
 			let all = false;
 			let truncated = false;
-			if (advSort && !advSortOrder()) {
+			if (bulkMode) {
+				// mode ajout en masse : TOUTES les pages (plafonné à BULK_MAX) pour tout afficher en lignes
+				all = true;
+				const pages = Math.min(Math.ceil(total / 175), Math.ceil(BULK_MAX / 175));
+				truncated = total > BULK_MAX;
+				const rest = await Promise.all(
+					Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
+						sfSearch(q, p, null)
+							.then((r) => r.data || [])
+							.catch(() => [])
+					)
+				);
+				data = [...data, ...rest.flat()];
+			} else if (advSort && !advSortOrder()) {
 				all = true;
 				const pages = Math.min(Math.ceil(total / 175), Math.ceil(LOCAL_SORT_MAX / 175));
 				truncated = total > LOCAL_SORT_MAX;
@@ -259,13 +280,59 @@
 		return cards;
 	});
 	/* si tri local global (last.all) : la page courante est un simple slice, pas de re-requête */
-	const viewCards = $derived(last?.all ? filtered.slice((pageN - 1) * 175, pageN * 175) : filtered);
-	const totalPages = $derived(!last ? 1 : last.all ? Math.max(1, Math.ceil(filtered.length / 175)) : Math.max(1, Math.ceil(last.total / 175)));
+	const viewCards = $derived(bulkMode ? filtered : last?.all ? filtered.slice((pageN - 1) * 175, pageN * 175) : filtered);
+	const totalPages = $derived(!last || bulkMode ? 1 : last.all ? Math.max(1, Math.ceil(filtered.length / 175)) : Math.max(1, Math.ceil(last.total / 175)));
 
 	function gotoPage(p) {
 		pageN = p;
 		if (last?.all) return;
 		doSearch();
+	}
+
+	/* ---------- mode « Ajout en masse » ---------- */
+
+	function newBulkRow(c) {
+		return { uid: ++uidSeq, c, lang: c.lang || 'en', cond: 'NM', foil: false, signed: false, qty: 0, busy: false };
+	}
+	/* rebuild des lignes quand les résultats changent (recherche/filtres/mode) — les saisies
+	   de l'utilisateur (qty, foil, langue…) vivent dans les objets row et ne sont pas touchées */
+	$effect(() => {
+		if (!bulkMode) return;
+		bulkRows = filtered.map((c) => newBulkRow(c));
+	});
+	function toggleBulk() {
+		bulkMode = !bulkMode;
+		pageN = 1;
+		doSearch();
+	}
+	/* + : ajout immédiat (POST /api/collection/entry, fusion qty += côté serveur) ;
+	   − : retire 1 exemplaire de la collection (patch de l'entrée de même clé, même préexistante) */
+	async function bulkDelta(row, d) {
+		if (row.busy) return;
+		row.busy = true;
+		try {
+			const c = row.c;
+			if (d > 0) {
+				await collAdd({ name: c.name, set: c.set, cn: c.collector_number, foil: row.foil, signed: row.signed, cond: row.cond, lang: row.lang, qty: 1 });
+				row.qty += 1;
+			} else {
+				if (row.qty > 0) row.qty -= 1;
+				const j = await collEntriesOf(c.name, c.set, c.collector_number);
+				const e = (j.entries || []).find(
+					(x) => !!x.foil === !!row.foil && !!x.signed === !!row.signed && (x.cond || 'NM') === row.cond && (x.lang || 'en') === row.lang
+				);
+				if (e && (+e.qty || 0) > 0) await collPatch(e.id, { qty: +e.qty - 1 });
+			}
+		} catch {
+			/* échec réseau : la ligne reste telle quelle */
+		}
+		row.busy = false;
+	}
+	/* copie fidèle de la ligne (mêmes langue/état/foil/signée/qty), insérée juste en dessous */
+	function bulkCopy(row) {
+		const i = bulkRows.indexOf(row);
+		if (i < 0) return;
+		bulkRows.splice(i + 1, 0, { ...row, uid: ++uidSeq, busy: false });
 	}
 	const cardLangs = $derived.by(() => {
 		const m = {};
@@ -568,6 +635,12 @@
 			</label>
 			<button type="button" class="btn" onclick={goSearch}>Rechercher</button>
 			<button type="button" class="btn ghost" onclick={resetFilters}>Réinitialiser</button>
+			<button
+				type="button"
+				class={bulkMode ? 'btn' : 'btn ghost'}
+				title="Afficher tous les résultats en lignes pour ajouter en masse à la collection"
+				onclick={toggleBulk}>{bulkMode ? 'Retour aux tuiles' : 'Ajout en masse'}</button
+			>
 		</div>
 
 		<div style="margin-top:12px">
@@ -579,10 +652,25 @@
 				{@const localSort = advSort && !advSortOrder()}
 				{@const qShown = last.q.length > 120 ? last.q.slice(0, 120) + '…' : last.q}
 				<p class="hint">
-					{(last.all ? filtered.length : last.total)} résultat{(last.all ? filtered.length : last.total) > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
-					{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
-					· requête : "{qShown}"{localSort && last?.all ? ` · tri local global (prix/type/valeur collection) sur ${last.truncated ? `${filtered.length} premiers résultats (plafond ${LOCAL_SORT_MAX})` : `${last.total} résultats`}` : localSort ? ' · tri local à cette page (prix/type/valeur collection)' : ''}
+					{#if bulkMode}
+						{filtered.length} résultat{filtered.length > 1 ? 's' : ''} — mode ajout en masse{last.truncated ? ` (tronqué au plafond ${BULK_MAX})` : ''}
+						{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
+						· requête : "{qShown}"
+					{:else}
+						{(last.all ? filtered.length : last.total)} résultat{(last.all ? filtered.length : last.total) > 1 ? 's' : ''} au total — page {pageN} / {totalPages}
+						{advF.owned ? (ownedLocal ? ' · dans ma collection (filtre local)' : ' · dans ma collection (filtré dans la requête)') : ''}
+						· requête : "{qShown}"{localSort && last?.all ? ` · tri local global (prix/type/valeur collection) sur ${last.truncated ? `${filtered.length} premiers résultats (plafond ${LOCAL_SORT_MAX})` : `${last.total} résultats`}` : localSort ? ' · tri local à cette page (prix/type/valeur collection)' : ''}
+					{/if}
 				</p>
+				{#if bulkMode}
+					<div class="bulklist">
+						{#each bulkRows as r (r.uid)}
+							<BulkAddRow row={r} langs={[...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]} onDelta={bulkDelta} onCopy={bulkCopy} />
+						{:else}
+							<p class="hint">Aucun résultat.</p>
+						{/each}
+					</div>
+				{:else}
 				<div class="cardgrid">
 					{#each viewCards as c (c.id)}
 						{@const k = norm(c.name)}
@@ -609,13 +697,14 @@
 						<p class="hint">Aucun résultat sur cette page.</p>
 					{/each}
 				</div>
-				<div class="row" style="margin-top:12px">
-					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(1)}>«</button>
-					<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(pageN - 1)}>← Précédent</button>
-					<span class="hint">Page {pageN} / {totalPages} — {last.all ? filtered.length : last.total} résultats</span>
-					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(pageN + 1)}>Suivant →</button>
-					<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(totalPages)}>»</button>
-				</div>
+					<div class="row" style="margin-top:12px">
+						<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(1)}>«</button>
+						<button type="button" class="btn ghost" disabled={pageN <= 1} onclick={() => gotoPage(pageN - 1)}>← Précédent</button>
+						<span class="hint">Page {pageN} / {totalPages} — {last.all ? filtered.length : last.total} résultats</span>
+						<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(pageN + 1)}>Suivant →</button>
+						<button type="button" class="btn ghost" disabled={pageN >= totalPages} onclick={() => gotoPage(totalPages)}>»</button>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -646,6 +735,12 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
 		gap: 12px;
+	}
+	.bulklist {
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--panel2);
+		overflow: hidden;
 	}
 	.pct {
 		font-size: 11.5px;

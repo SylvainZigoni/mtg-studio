@@ -59,7 +59,12 @@ matchs, decks perso et tags restent en localStorage).
 - **Suivi des extensions** : complétion (possédées/total), taux, valeur
   possédée et valeur totale calculable à la demande (cache 30 jours).
 - **Recherche avancée** : filtres identiques à la collection + recherche par
-  artiste + requête Scryfall libre.
+  artiste + requête Scryfall libre. Bouton **« Ajout en masse »** (aussi depuis le
+  détail d'une extension) : tous les résultats passent en lignes (visuel, rareté,
+  nom, édition + n°) avec langue (drapeaux des langues de l'édition), état, foil,
+  signée et quantités +/- — chaque clic ajoute/retire immédiatement 1 exemplaire
+  dans la collection ; « Copier » duplique la ligne en dessous (ex. 1× anglais +
+  1× français).
 - **Cartes similaires** : basées sur ce que fait la carte (texte d'oracle),
   pas seulement type/coût/couleur.
 - **Menu burger latéral** avec recherche globale : cartes (toutes langues),
