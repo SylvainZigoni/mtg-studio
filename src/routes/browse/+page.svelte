@@ -293,7 +293,7 @@
 	/* ---------- mode « Ajout en masse » ---------- */
 
 	function newBulkRow(c) {
-		return { uid: ++uidSeq, c, lang: c.lang || 'en', cond: 'NM', foil: false, signed: false, qty: 0, busy: false };
+		return { uid: ++uidSeq, c, lang: c.lang || 'en', cond: 'NM', foil: false, signed: false, qty: 0 };
 	}
 	/* rebuild des lignes quand les résultats changent (recherche/filtres/mode) — les saisies
 	   de l'utilisateur (qty, foil, langue…) vivent dans les objets row et ne sont pas touchées */
@@ -349,18 +349,27 @@
 		pageN = 1;
 		doSearch();
 	}
-	/* + : ajout immédiat (POST /api/collection/entry, fusion qty += côté serveur) ;
-	   − : retire 1 exemplaire de la collection (patch de l'entrée de même clé, même préexistante) */
-	async function bulkDelta(row, d) {
-		if (row.busy) return;
-		row.busy = true;
+	/* +/− optimistes : le compteur change IMMÉDIATEMENT, les requêtes partent en file
+	   sérialisée par ligne en arrière-plan (chaque save serveur fait un snapshot complet
+	   de state ~12 Mo — bloquer l'UI dessus rendait le clic très lent).
+	   + = POST /api/collection/entry (fusion qty += côté serveur) ;
+	   − = patch qty-1 de l'entrée de même clé (peut retirer un exemplaire préexistant) */
+	const bulkQueues = new Map(); // uid -> Promise
+	function bulkDelta(row, d) {
+		if (d > 0) row.qty += 1;
+		else if (row.qty > 0) row.qty -= 1;
+		const prev = bulkQueues.get(row.uid) || Promise.resolve();
+		bulkQueues.set(
+			row.uid,
+			prev.catch(() => {}).then(() => bulkDeltaSend(row, d))
+		);
+	}
+	async function bulkDeltaSend(row, d) {
+		const c = row.c;
 		try {
-			const c = row.c;
 			if (d > 0) {
 				await collAdd({ name: c.name, set: c.set, cn: c.collector_number, foil: row.foil, signed: row.signed, cond: row.cond, lang: row.lang, qty: 1 });
-				row.qty += 1;
 			} else {
-				if (row.qty > 0) row.qty -= 1;
 				const j = await collEntriesOf(c.name, c.set, c.collector_number);
 				const e = (j.entries || []).find(
 					(x) => !!x.foil === !!row.foil && !!x.signed === !!row.signed && (x.cond || 'NM') === row.cond && (x.lang || 'en') === row.lang
@@ -368,15 +377,14 @@
 				if (e && (+e.qty || 0) > 0) await collPatch(e.id, { qty: +e.qty - 1 });
 			}
 		} catch {
-			/* échec réseau : la ligne reste telle quelle */
+			/* échec réseau : la saisie locale reste affichée telle quelle */
 		}
-		row.busy = false;
 	}
 	/* copie fidèle de la ligne (mêmes langue/état/foil/signée/qty), insérée juste en dessous */
 	function bulkCopy(row) {
 		const i = bulkRows.indexOf(row);
 		if (i < 0) return;
-		bulkRows.splice(i + 1, 0, { ...row, uid: ++uidSeq, busy: false });
+		bulkRows.splice(i + 1, 0, { ...row, uid: ++uidSeq });
 	}
 	const cardLangs = $derived.by(() => {
 		const m = {};

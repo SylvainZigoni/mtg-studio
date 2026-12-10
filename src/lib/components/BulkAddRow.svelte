@@ -62,9 +62,9 @@
 		<label class="row" style="gap:4px" title="Foil"><input type="checkbox" bind:checked={row.foil} /> Foil</label>
 		<label class="row" style="gap:4px" title="Signée"><input type="checkbox" bind:checked={row.signed} /> Signée</label>
 		<div class="row" style="gap:4px" title="Quantité ajoutée / retirée">
-			<button type="button" class="btn ghost bulkqty" disabled={row.busy} onclick={() => onDelta(row, -1)}>−</button>
+			<button type="button" class="btn ghost bulkqty" title="Retirer 1 exemplaire" onclick={() => onDelta(row, -1)}>−</button>
 			<span class="bulkq">{row.qty}</span>
-			<button type="button" class="btn ghost bulkqty" disabled={row.busy} onclick={() => onDelta(row, 1)}>+</button>
+			<button type="button" class="btn ghost bulkqty" title="Ajouter 1 exemplaire" onclick={() => onDelta(row, 1)}>+</button>
 		</div>
 		<button type="button" class="btn ghost" title="Copier cette ligne juste en dessous (ex. même carte en une autre langue)" onclick={() => onCopy(row)}>Copier</button>
 	</div>
