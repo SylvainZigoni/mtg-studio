@@ -25,22 +25,24 @@ export async function collQtyNames(names) {
 }
 
 /**
- * Quantités par paire {name, set} -> tableau aligné (badges ×N).
- * @param {{name: string, set?: string}[]} pairs
+ * Quantités par triplet {name, set, cn} -> tableau aligné (badges ×N).
+ * Le n° collecteur est indispensable : une même édition peut imprimer la même carte
+ * sous plusieurs n° (ex. SOS 80 et SOS 324 « Emeritus of Woe // Demonic Tutor »).
+ * @param {{name: string, set?: string, cn?: string}[]} pairs
  * @returns {Promise<number[]>}
  */
 export async function collQtyPairs(pairs) {
 	const p = (pairs || []).slice(0, 500);
 	if (!p.length) return [];
 	const j = await apiGet(
-		'/api/collection/qty?pairs=' + encodeURIComponent(p.map((x) => x.name + '|' + (x.set || '')).join('|'))
+		'/api/collection/qty?pairs=' + encodeURIComponent(p.map((x) => x.name + '|' + (x.set || '') + '|' + (x.cn || '')).join('|'))
 	);
 	return j.qty;
 }
 
-/** Entrées brutes d'une carte (toutes éditions, ou une seule si set donné). */
-export const collEntriesOf = (name, set) =>
-	apiGet('/api/collection/entries' + qs({ name, set }));
+/** Entrées brutes d'une carte (toutes éditions, ou une seule si set/cn donnés). */
+export const collEntriesOf = (name, set, cn) =>
+	apiGet('/api/collection/entries' + qs({ name, set, cn }));
 
 export const collNoSetEntries = () => apiGet('/api/collection/entries?noset=1');
 

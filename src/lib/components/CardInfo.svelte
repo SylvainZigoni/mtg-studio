@@ -179,11 +179,12 @@
 		cpF = cp ? cp[1] : null;
 		foilOk = (c.finishes || []).includes('foil') || (c.id && dbFoil(c.id) != null);
 
-		const qp = await collQtyPairs([{ name, set: c.set }]);
+		// qSet porte sur l'impression courante (set + n°) : SOS 80 et SOS 324 sont deux impressions distinctes
+		const qp = await collQtyPairs([{ name, set: c.set, cn: c.cn }]);
 		if (cur !== c) return;
 		qSet = qp[0] || 0;
 		qAll = (await collQtyNames([name])).get(k) || 0;
-		mine = (await collEntriesOf(name, c.set)).entries;
+		mine = (await collEntriesOf(name, c.set, c.cn)).entries;
 
 		await loadSpark(c);
 		await loadSims(false);
@@ -280,7 +281,7 @@
 				{:else if cur.image}
 					<img src={cur.image} alt={cur.name} />
 				{/if}
-				<span class="qtyb cp-qset" title="{qSet} de cette édition dans la collection">×{qSet}</span>
+				<span class="qtyb cp-qset" title="{qSet} de cette impression (édition + n°) dans la collection">×{qSet}</span>
 				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection">×{qAll}</span>
 			</div>
 			<select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
