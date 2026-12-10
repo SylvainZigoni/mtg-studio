@@ -135,6 +135,9 @@ prix fonctionnent.
   prix du jour (AllPricesToday, ~6 Mo, 1 fois/jour max) — granularité
   quotidienne tant que l'app est ouverte. L'ouverture de l'app lance aussi
   un scraping MTGTop8 en arrière-plan (voir « Mise à jour des decks »).
+  Chaque tâche peut être passée en **manuel** (Paramètres → « Tâches au
+  démarrage ») : elle ne se lance alors plus au démarrage, relancez-la avec
+  le bouton du panneau « Mise à jour des prix ».
 - **Automatique (cron local, recommandé)** : `python3 scripts/price_seed.py weekly`
   fusionne la fenêtre des 3 derniers mois et **comble tout trou** jusqu'à
   3 mois d'absence. Une exécution par semaine suffit à ne rien perdre :
@@ -153,7 +156,8 @@ prix fonctionnent.
 ## Mise à jour des decks
 - **Automatique (app)** : à chaque ouverture de l'app, un scraping des derniers
   tournois MTGTop8 est lancé en arrière-plan (`scripts/scrape_run.py`, crawl plafonné à
-  1800 s ; ignoré si un scraping tourne déjà).
+  1800 s ; ignoré si un scraping tourne déjà) — désactivable (Paramètres →
+  « Tâches au démarrage » → manuel, puis bouton « Lancer le scraping »).
 - La tâche planifiée du lundi 9 h (`0 9 * * 1`) met à jour la base SQLite du scraper
   et fusionne les prix (`scripts/price_seed.py weekly`).
 - Depuis l'app : Paramètres → panneau « Mise à jour MTGTop8 » → « Lancer le scraping »

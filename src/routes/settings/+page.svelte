@@ -12,6 +12,7 @@
 	import { priceStatus, priceSeed, priceDays } from '#lib/api/prices.js';
 	import { scrapeStart, scrapeOne, scrapeStatus, scrapeGrid } from '#lib/api/decks.js';
 	import { reloadLastPrices } from '#lib/stores/prices.js';
+	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { FMT_NAMES, COND_LABEL, LANGS, ordOf } from '#lib/model/util.js';
 	import PriceTimeline from '#lib/components/PriceTimeline.svelte';
 
@@ -20,6 +21,14 @@
 	function onThemeChange() {
 		theme.apply(themeId);
 		mkmStatusMsg = 'Thème appliqué ✔';
+	}
+
+	/* ---------- panneau Tâches au démarrage ---------- */
+	/* mtg_boot_tasks (localStorage, comme le thème) : { price, scrape } — true = auto au
+	   démarrage (défaut), false = manuel (boutons des panneaux prix / scraping ci-dessous) */
+	let bootTasks = $state({ price: true, scrape: true });
+	function saveBootTasks() {
+		setLocal('mtg_boot_tasks', bootTasks);
 	}
 
 	/* ---------- panneau Cardmarket ---------- */
@@ -270,6 +279,7 @@
 	}
 
 	onMount(() => {
+		bootTasks = { price: true, scrape: true, ...getLocal('mtg_boot_tasks', {}) };
 		loadMkmSettings();
 		pollScrape();
 		loadDays();
@@ -308,6 +318,21 @@
 				></button>
 			{/each}
 		</span>
+	</div>
+</div>
+
+<div class="panel">
+	<h3>Tâches au démarrage</h3>
+	<p class="hint">Choisissez quelles tâches se lancent <b>automatiquement à l'ouverture de l'app</b>. En <b>manuel</b>, la tâche ne se lance plus au démarrage : lancez-la depuis les boutons des panneaux « Mise à jour des prix » et « Mise à jour MTGTop8 » ci-dessous.</p>
+	<div class="row" style="margin-top:8px;flex-direction:column;align-items:flex-start;gap:8px">
+		<label class="row" style="gap:6px" title="POST /api/price/today au chargement de l'app (1×/jour max côté serveur)">
+			<input type="checkbox" bind:checked={bootTasks.price} onchange={saveBootTasks} />
+			<span>💶 <b>Prix du jour</b> (<code>price_seed.py today</code>) — automatique au démarrage</span>
+		</label>
+		<label class="row" style="gap:6px" title="POST /api/scrape au chargement de l'app (crawl plafonné à 1800 s, ignoré si un scraping tourne déjà)">
+			<input type="checkbox" bind:checked={bootTasks.scrape} onchange={saveBootTasks} />
+			<span>🕷️ <b>Scraping MTGTop8</b> des derniers tournois — automatique au démarrage</span>
+		</label>
 	</div>
 </div>
 
@@ -384,7 +409,7 @@
 
 <div class="panel">
 	<h3>Mise à jour des prix (prices.db ← MTGJSON)</h3>
-	<p class="hint">Les prix affichés dans l'app viennent <b>uniquement</b> de <code>prices.db</code> (historique Cardmarket lu dans MTGJSON par <code>price_seed.py</code>). Mise à jour auto au chargement de l'app (prix du jour) et hebdo (fusion). Boutons pour forcer : journal dans <code>price_seed.log</code>.</p>
+	<p class="hint">Les prix affichés dans l'app viennent <b>uniquement</b> de <code>prices.db</code> (historique Cardmarket lu dans MTGJSON par <code>price_seed.py</code>). Mise à jour hebdo (fusion) ; le prix du jour se lance au chargement de l'app <b>si « automatique » est coché dans « Tâches au démarrage »</b>, sinon via le bouton ci-dessous. Journal dans <code>price_seed.log</code>.</p>
 	<div class="row" style="margin-top:10px;flex-wrap:wrap">
 		<button class="btn" onclick={() => seedPrices('today')}>💶 Prix du jour (today)</button>
 		<button class="btn ghost" onclick={() => seedPrices('weekly')}>🗓️ Fusion hebdomadaire (weekly)</button>

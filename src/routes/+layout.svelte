@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { theme } from '#lib/stores/theme.js';
-	import { pullState, syncStatus } from '#lib/stores/state.js';
+	import { pullState, syncStatus, getLocal } from '#lib/stores/state.js';
 	import { priceToday } from '#lib/api/prices.js';
 	import { scrapeStart } from '#lib/api/decks.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
@@ -61,9 +61,12 @@
 		pullState(); // boot : petites clés SYNC_KEYS depuis /api/state (jamais la collection en bloc)
 		// tâches de fond au lancement, fire-and-forget (n'attendent pas le 1er paint) :
 		// prix du jour (1×/jour max côté serveur, comme le vanilla js/main.js) +
-		// scraping des derniers tournois MTGTop8 (409 ignoré si un scraping tourne déjà)
-		priceToday().catch(() => {});
-		scrapeStart(BOOT_SCRAPE_SECS).catch(() => {});
+		// scraping des derniers tournois MTGTop8 (409 ignoré si un scraping tourne déjà).
+		// Chacune est « auto » ou « manuel » (Paramètres → Tâches au démarrage, localStorage
+		// mtg_boot_tasks ; auto = défaut tant que le réglage n'existe pas)
+		const boot = getLocal('mtg_boot_tasks', { price: true, scrape: true });
+		if (boot.price !== false) priceToday().catch(() => {});
+		if (boot.scrape !== false) scrapeStart(BOOT_SCRAPE_SECS).catch(() => {});
 		const mq = window.matchMedia('(max-width:900px)');
 		isMobile = mq.matches;
 		const onMq = () => (isMobile = mq.matches);
