@@ -190,12 +190,14 @@
 		height: 20px;
 		font-size: 12px;
 	}
-	/* dropdown d'état : largeur adaptée aux pills (pas le min-width 190px du dropdown de langue) */
+	/* dropdown d'état : largeur fixe compacte (juste la pill), pas le min-width 190px du dropdown de langue */
 	.condd :global(.langdd-list) {
 		min-width: 0;
-		width: max-content;
+		width: 84px;
+		padding: 4px 0;
 	}
 	.condd :global(.langdd-item) {
-		padding: 4px 12px;
+		width: 100%;
+		padding: 4px 0;
 	}
 </style>
