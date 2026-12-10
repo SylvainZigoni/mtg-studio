@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { norm, eur, CONDS, COND_LABEL, LANGS } from '#lib/model/util.js';
-	import { collPage, collPatch, collRemove, collBulk, collImport, collExport } from '#lib/api/collection.js';
+	import { collPage, collQtyNames, collPatch, collRemove, collBulk, collImport, collExport } from '#lib/api/collection.js';
 	import { tags, saveTags, getLocal, setLocal } from '#lib/stores/state.js';
 	import { sfAutocomplete, sfPrints, sfSetPrints, sfSets, getPrintCache } from '#lib/scryfall/index.js';
 	import { loadLastPrices, dbFoil } from '#lib/stores/prices.js';
@@ -47,6 +47,7 @@
 	let checked = new SvelteSet();
 	let setNames = $state({});
 	let bulkOpen = $state(false);
+	let qtyAll = $state(new Map()); // norm -> qté totale de la carte, toutes impressions confondues (badge cp-qall des vignettes)
 
 	// autocomplétion nom de carte (l'autocomplétion artiste est dans ArtistInput)
 	let fqItems = $state([]);
@@ -85,6 +86,7 @@
 				j = await collPage(params);
 			}
 			resp = j;
+			loadQtyAll(j.rows); // badges « total » des vignettes (toutes impressions confondues)
 			setLocal('mtg_coll_last', { params, resp: j }); // cache : retour instantané sur cette page
 			err = null;
 			// noms des extensions possédées (cache sfSets)
@@ -110,6 +112,15 @@
 
 	let prRef = $state(null);
 
+	/* qté totale par carte (toutes éditions) pour le badge cp-qall des vignettes */
+	async function loadQtyAll(rowsList) {
+		try {
+			qtyAll = await collQtyNames((rowsList || []).map((r) => r.name));
+		} catch {
+			qtyAll = new Map();
+		}
+	}
+
 	async function reload() {
 		pageN = 1;
 		await fetchPage();
@@ -121,6 +132,7 @@
 		const cached = getLocal('mtg_coll_last', null);
 		if (cached && cached.resp && JSON.stringify(cached.params) === JSON.stringify(currentParams())) {
 			resp = cached.resp;
+			loadQtyAll(cached.resp.rows);
 			loaded = true;
 		}
 		fetchPage().finally(() => (loaded = true));
@@ -511,6 +523,7 @@
 			{#each rows as e (e.id)}
 				<div class="colltile" data-id={e.id}>
 					<span class="qtyb">×{e.qty}{e.foil ? ' ✦' : ''}</span>
+					<span class="qtyb cp-qall" title="{qtyAll.get(norm(e.name)) || 0} toutes éditions confondues dans la collection"><i class="ic ic-couche" aria-hidden="true"></i>×{qtyAll.get(norm(e.name)) || 0}</span>
 					<label class="chkb"><input type="checkbox" class="rowchk" aria-label="Sélectionner {e.name}" checked={checked.has(e.id)} onchange={(ev) => toggleRow(e.id, ev.currentTarget.checked)} /></label>
 					{#if e.sfid}
 						<button type="button" style="all:unset;cursor:pointer;display:block" onclick={() => showCardInfo(e.name, e.set ? { set: e.set, cn: e.cn, sfid: e.sfid } : undefined)} title={e.name}>
