@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { sfFetch, sfAutocomplete, sfSearch, sfSets } from '#lib/scryfall/index.js';
+	import { sfFetch, sfAutocomplete, sfSearch, sfSets, ALL_LANGS_Q } from '#lib/scryfall/index.js';
 	import { collStats, collQtyPairs, collOwnedTerms, collAdd, collPatch, collEntriesOf } from '#lib/api/collection.js';
 	import { dbPrice, loadLastPrices } from '#lib/stores/prices.js';
 	import { getLocal, setLocal } from '#lib/stores/state.js';
@@ -74,6 +74,7 @@
 	   impression est affichée en ligne éditable (composant BulkAddRow) */
 	let bulkMode = $state(false);
 	let bulkRows = $state([]);
+	let bulkLangs = $state(new Map()); // set|norm(name) -> [langs] : toutes les langues imprimées de l'édition
 	let uidSeq = 0;
 	const BULK_MAX = 10000; // plafond de sécurité : toutes les pages, mais pas au-delà
 
@@ -299,6 +300,49 @@
 	$effect(() => {
 		if (!bulkMode) return;
 		bulkRows = filtered.map((c) => newBulkRow(c));
+	});
+	/* Langues de chaque édition présente dans les résultats : Scryfall `unique=prints` ne renvoie
+	   qu'UNE langue par impression (l'anglais quand plusieurs langues partagent le n° collector,
+	   ex. Odyssey) — il faut le filtre explicite (lang:en or lang:fr or …) pour avoir toutes les
+	   langues imprimées de l'édition (même astuce que sfSetPrints dans la fiche carte). */
+	$effect(() => {
+		if (!bulkMode || !last) {
+			bulkLangs = new Map();
+			return;
+		}
+		const setCodes = [...new Set(last.data.map((c) => c.set).filter(Boolean))].slice(0, 10);
+		let cancelled = false;
+		bulkLangs = new Map();
+		if (!setCodes.length) return;
+		(async () => {
+			const m = new Map();
+			for (const s of setCodes) {
+				const q = `set:${s} (${ALL_LANGS_Q})`;
+				try {
+					const j0 = await sfSearch(q, 1, null);
+					const pages = Math.min(Math.ceil((j0.total_cards || 0) / 175), 60);
+					const rest = await Promise.all(
+						Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).map((p) =>
+							sfSearch(q, p, null)
+								.then((r) => r.data || [])
+								.catch(() => [])
+						)
+					);
+					for (const c of [j0.data || [], ...rest.flat()]) {
+						const k = s + '|' + norm(c.name);
+						if (!m.has(k)) m.set(k, new Set());
+						m.get(k).add(c.lang || 'en');
+					}
+				} catch {
+					/* set illisible : repli sur cardLangs (langue de l'impression) */
+				}
+				if (cancelled) return;
+				bulkLangs = new Map([...m].map(([k, v]) => [k, [...v]]));
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
 	});
 	function toggleBulk() {
 		bulkMode = !bulkMode;
@@ -665,7 +709,7 @@
 				{#if bulkMode}
 					<div class="bulklist">
 						{#each bulkRows as r (r.uid)}
-							<BulkAddRow row={r} langs={[...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]} onDelta={bulkDelta} onCopy={bulkCopy} />
+							<BulkAddRow row={r} langs={bulkLangs.get(r.c.set + '|' + norm(r.c.name)) || [...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]} onDelta={bulkDelta} onCopy={bulkCopy} />
 						{:else}
 							<p class="hint">Aucun résultat.</p>
 						{/each}
