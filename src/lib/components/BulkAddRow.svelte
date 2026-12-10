@@ -7,11 +7,12 @@
 	import RarityDot from '#lib/components/RarityDot.svelte';
 	import LangFlag from '#lib/components/LangFlag.svelte';
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
-	import { CONDS, LANGS } from '#lib/model/util.js';
+	import { CONDS, COND_LABEL, LANGS } from '#lib/model/util.js';
 
 	let { row, langs, onDelta, onCopy, onFields } = $props();
 
 	let langOpen = $state(false);
+	let condOpen = $state(false);
 	const c = $derived(row.c);
 	const openCard = () => showCardInfo(c.name, { set: c.set, cn: c.collector_number || '', sfid: c.id });
 </script>
@@ -55,11 +56,35 @@
 				</div>
 			{/if}
 		</div>
-		<select bind:value={row.cond} onchange={() => onFields?.(row)} title="État">
-			{#each CONDS as [v, l] (v)}
-				<option value={v}>{v} — {l}</option>
-			{/each}
-		</select>
+		<div class="langdd">
+			<button
+				type="button"
+				class="btn ghost langdd-btn"
+				title="État"
+				onclick={() => (condOpen = !condOpen)}
+				onblur={() => setTimeout(() => (condOpen = false), 150)}
+			>
+				<span class="pill infopill cond-{row.cond}">{row.cond}</span><span>{COND_LABEL[row.cond] || ''}</span>
+			</button>
+			{#if condOpen}
+				<div class="langdd-list">
+					{#each CONDS as [v, l] (v)}
+						<button
+							type="button"
+							class="langdd-item"
+							onmousedown={(e) => {
+								e.preventDefault();
+								row.cond = v;
+								condOpen = false;
+								onFields?.(row);
+							}}
+						>
+							<span>{l}</span><span class="pill infopill cond-{v}">{v}</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
 		<button
 			type="button"
 			class="pill infopill pillbtn bulkic"
