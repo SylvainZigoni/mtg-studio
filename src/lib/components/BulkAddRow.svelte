@@ -9,7 +9,7 @@
 	import { showCardInfo } from '#lib/stores/cardinfo.js';
 	import { CONDS, LANGS } from '#lib/model/util.js';
 
-	let { row, langs, onDelta, onCopy } = $props();
+	let { row, langs, onDelta, onCopy, onFields } = $props();
 
 	let langOpen = $state(false);
 	const c = $derived(row.c);
@@ -46,6 +46,7 @@
 								e.preventDefault();
 								row.lang = lg;
 								langOpen = false;
+								onFields?.(row);
 							}}
 						>
 							<span>{LANGS[lg] || lg}</span><LangFlag code={lg} />
@@ -54,13 +55,20 @@
 				</div>
 			{/if}
 		</div>
-		<select value={row.cond} onchange={(e) => (row.cond = e.currentTarget.value)} title="État">
+		<select
+			value={row.cond}
+			onchange={(e) => {
+				row.cond = e.currentTarget.value;
+				onFields?.(row);
+			}}
+			title="État"
+		>
 			{#each CONDS as [v, l] (v)}
 				<option value={v}>{v} — {l}</option>
 			{/each}
 		</select>
-		<label class="row" style="gap:4px" title="Foil"><input type="checkbox" bind:checked={row.foil} /> Foil</label>
-		<label class="row" style="gap:4px" title="Signée"><input type="checkbox" bind:checked={row.signed} /> Signée</label>
+		<label class="row" style="gap:4px" title="Foil"><input type="checkbox" bind:checked={row.foil} onchange={() => onFields?.(row)} /> Foil</label>
+		<label class="row" style="gap:4px" title="Signée"><input type="checkbox" bind:checked={row.signed} onchange={() => onFields?.(row)} /> Signée</label>
 		<div class="row" style="gap:4px" title="Quantité de cette itération (+/− ajoutent/retirent 1 exemplaire immédiatement)">
 			<button type="button" class="btn ghost bulkqty" title="Retirer 1 exemplaire" onclick={() => onDelta(row, -1)}>−</button>
 			<span class="bulkq">{row.qty}</span>

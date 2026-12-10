@@ -435,6 +435,18 @@
 			/* échec réseau : la saisie locale reste affichée telle quelle */
 		}
 	}
+	/* édition des champs d'une ligne reliée à une entrée existante (entryId) : on patch
+	   immédiatement (lang/cond/foil/signed). Sur une ligne par défaut (pas d'entrée), rien
+	   à patcher : le prochain + créera l'entrée avec ces valeurs. */
+	async function bulkPatchFields(row) {
+		if (!row.entryId) return;
+		try {
+			const r = await collPatch(row.entryId, { lang: row.lang, cond: row.cond, foil: !!row.foil, signed: !!row.signed });
+			if (r && r.merged) row.entryId = null; // entrée fusionnée dans une autre (collision de clé)
+		} catch {
+			row.entryId = null; // 404 si l'entrée a disparu entre-temps : la ligne redevient une saisie libre
+		}
+	}
 	/* copie fidèle de la ligne (mêmes langue/état/foil/signée/qty), insérée juste en dessous */
 	function bulkCopy(row) {
 		const i = bulkRows.indexOf(row);
@@ -777,6 +789,7 @@
 								langs={bulkLangs.get(r.c.set + '|' + norm(r.c.name)) || [...(cardLangs[r.c.set + '|' + norm(r.c.name)] || [r.c.lang])]}
 								onDelta={bulkDelta}
 								onCopy={bulkCopy}
+								onFields={bulkPatchFields}
 							/>
 						{:else}
 							<p class="hint">Aucun résultat.</p>
