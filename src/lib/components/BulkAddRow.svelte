@@ -18,7 +18,7 @@
 
 <div class="bulkrow">
 	<button type="button" class="bulkthumb" title="Ouvrir la fiche carte" onclick={openCard}>
-		<CardThumb sfid={c.id} size="small" alt={c.name} loading="lazy" />
+		<CardThumb sfid={c.id} size="small" alt={c.name} loading="lazy" zoom />
 	</button>
 	<RarityDot rarity={c.rarity} type_line={c.type_line} />
 	<div class="bulkinfo">
