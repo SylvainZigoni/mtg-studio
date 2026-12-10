@@ -27,7 +27,13 @@
 	</div>
 	<div class="bulkctrl">
 		<div class="langdd">
-			<button type="button" class="btn ghost langdd-btn" title="Langue de l'exemplaire" onclick={() => (langOpen = !langOpen)}>
+			<button
+				type="button"
+				class="btn ghost langdd-btn"
+				title="Langue de l'exemplaire"
+				onclick={() => (langOpen = !langOpen)}
+				onblur={() => setTimeout(() => (langOpen = false), 150)}
+			>
 				<span>{LANGS[row.lang] || row.lang}</span><LangFlag code={row.lang} />
 			</button>
 			{#if langOpen}
