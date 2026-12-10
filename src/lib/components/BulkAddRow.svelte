@@ -56,7 +56,7 @@
 				</div>
 			{/if}
 		</div>
-		<div class="langdd">
+		<div class="langdd condd">
 			<button
 				type="button"
 				class="btn ghost langdd-btn"
@@ -189,5 +189,13 @@
 		flex: none;
 		height: 20px;
 		font-size: 12px;
+	}
+	/* dropdown d'état : largeur adaptée aux pills (pas le min-width 190px du dropdown de langue) */
+	.condd :global(.langdd-list) {
+		min-width: 0;
+		width: max-content;
+	}
+	.condd :global(.langdd-item) {
+		padding: 4px 12px;
 	}
 </style>
