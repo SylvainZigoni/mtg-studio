@@ -379,7 +379,7 @@
 								.catch(() => [])
 						)
 					);
-					for (const c of [j0.data || [], ...rest.flat()]) {
+					for (const c of [...(j0.data || []), ...rest.flat()]) {
 						const k = s + '|' + norm(c.name);
 						if (!m.has(k)) m.set(k, new Set());
 						m.get(k).add(c.lang || 'en');
