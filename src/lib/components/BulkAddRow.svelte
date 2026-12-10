@@ -60,8 +60,26 @@
 				<option value={v}>{v} — {l}</option>
 			{/each}
 		</select>
-		<label class="row" style="gap:4px" title="Foil"><input type="checkbox" bind:checked={row.foil} onchange={() => onFields?.(row)} /> Foil</label>
-		<label class="row" style="gap:4px" title="Signée"><input type="checkbox" bind:checked={row.signed} onchange={() => onFields?.(row)} /> Signée</label>
+		<button
+			type="button"
+			class="pill infopill pillbtn bulkic"
+			class:on={row.foil}
+			title="Foil (cliquer pour activer/désactiver)"
+			onclick={() => {
+				row.foil = !row.foil;
+				onFields?.(row);
+			}}><i class="ic ic-foil"></i></button
+		>
+		<button
+			type="button"
+			class="pill infopill pillbtn bulkic"
+			class:on={row.signed}
+			title="Signée (cliquer pour activer/désactiver)"
+			onclick={() => {
+				row.signed = !row.signed;
+				onFields?.(row);
+			}}><i class="ic ic-signed"></i></button
+		>
 		<div class="row" style="gap:4px" title="Quantité de cette itération (+/− ajoutent/retirent 1 exemplaire immédiatement)">
 			<button type="button" class="btn ghost bulkqty" title="Retirer 1 exemplaire" onclick={() => onDelta(row, -1)}>−</button>
 			<span class="bulkq">{row.qty}</span>
@@ -127,5 +145,13 @@
 		min-width: 22px;
 		text-align: center;
 		font-weight: 700;
+	}
+	.bulkic {
+		margin-left: 0;
+		height: 26px;
+	}
+	.bulkic.on {
+		border-color: var(--accent);
+		color: var(--accent); /* l'icône .ic est en currentColor via masque */
 	}
 </style>
