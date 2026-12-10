@@ -447,11 +447,14 @@
 			row.entryId = null; // 404 si l'entrée a disparu entre-temps : la ligne redevient une saisie libre
 		}
 	}
-	/* copie fidèle de la ligne (mêmes langue/état/foil/signée/qty), insérée juste en dessous */
+	/* copie de la ligne, insérée juste en dessous : mêmes langue/état/foil/signée, MAIS
+	   entryId null et qty 0 — la copie est une NOUVELLE itération pas encore en collection :
+	   sinon le patch des champs (changer la langue en FR) toucherait l'entrée de la ligne
+	   d'origine. Le prochain + créera l'entrée via collAdd (fusion sur la clé courante). */
 	function bulkCopy(row) {
 		const i = bulkRows.indexOf(row);
 		if (i < 0) return;
-		bulkRows.splice(i + 1, 0, { ...row, uid: ++uidSeq });
+		bulkRows.splice(i + 1, 0, { ...row, uid: ++uidSeq, qty: 0, entryId: null });
 	}
 	const cardLangs = $derived.by(() => {
 		const m = {};
