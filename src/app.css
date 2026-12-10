@@ -585,6 +585,12 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/signature.svg") center/contain no-repeat;
     mask: url("/assets/icons/signature.svg") center/contain no-repeat;
 }
+.ic-couche {
+    margin-right: 3px;
+    vertical-align: -1px;
+    -webkit-mask: url("/assets/icons/couche.svg") center/contain no-repeat;
+    mask: url("/assets/icons/couche.svg") center/contain no-repeat;
+}
 .pillrow {
     display: flex;
     gap: 4px;

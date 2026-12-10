@@ -282,7 +282,7 @@
 					<img src={cur.image} alt={cur.name} />
 				{/if}
 				<span class="qtyb cp-qset" title="{qSet} de cette impression (édition + n°) dans la collection">×{qSet}</span>
-				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection">×{qAll}</span>
+				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection"><i class="ic ic-couche" aria-hidden="true"></i>×{qAll}</span>
 			</div>
 			<select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
 				{#each printOpts as p (p.id)}
