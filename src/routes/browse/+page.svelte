@@ -3,7 +3,7 @@
 	   Deux modes en onglets (la sidebar Svelte n'a qu'une entrée /browse) : « Par extension »
 	   (tableau complétion/valorisation) et « Recherche avancée » (requête Scryfall + filtres),
 	   plus le détail d'une extension (set:<code> fixé). Prix = prices.db uniquement (dbPrice) ;
-	   repli Scryfall pour la valeur d'un set UNIQUEMENT si /api/setvalues échoue (prices.db absent).
+	   valeur des extensions = /api/setvalues (dernier prix connu de prices.db, à l'arrivée sur l'onglet).
 	   Clic carte -> popup fiche via showCardInfo(name, {set, cn}). */
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -76,9 +76,9 @@
 	let setFilter = $state('');
 	let setSortKey = $state('date');
 	let setSortDir = $state(-1);
-	let setValsAll = $state(null);
+	let setValsAll = $state(null); // code -> valeur totale du set (via /api/setvalues, dernier prix connu)
+	let setValsAt = $state(null); // date du dernier /api/setvalues
 	let loadingSets = $state(true);
-	let calcAllState = $state(''); // '', 'loading', 'done'
 
 	let prRef = $state(null); // PriceRange (setPriceBounds)
 
@@ -304,39 +304,13 @@
 
 	/* ---------- onglet extensions ---------- */
 
-	function getSetValCache() {
-		return getLocal('mtg_setval', {});
-	}
+	/* valeur totale de chaque extension via /api/setvalues (prices.db : dernier prix connu de chaque carte) */
 	async function fetchAllSetValues() {
 		if (setValsAll) return setValsAll;
 		const j = await setValues();
 		setValsAll = j.values || {};
-		const cache = getSetValCache();
-		const now = Date.now();
-		for (const [code, v] of Object.entries(setValsAll)) cache[code] = { v, date: now };
-		setLocal('mtg_setval', cache);
+		setValsAt = new Date();
 		return setValsAll;
-	}
-	/* valorisation d'une extension via Scryfall — REPLI UNIQUEMENT si prices.db absent (/api/setvalues en erreur) */
-	async function computeSetValue(code) {
-		const cache = getSetValCache();
-		const c = cache[code];
-		if (c && Date.now() - c.date < 30 * 24 * 3600 * 1000) return c.v;
-		let total = 0;
-		let page = 1;
-		let more = true;
-		while (more) {
-			const j = await sfSearch(`set:${code}`, page);
-			(j.data || []).forEach((x) => {
-				const p = parseFloat(x.prices?.eur || x.prices?.eur_foil || '0') || 0;
-				total += p;
-			});
-			more = j.has_more && page < 30; // garde-fou
-			page++;
-		}
-		cache[code] = { v: total, date: Date.now() };
-		setLocal('mtg_setval', cache);
-		return total;
 	}
 
 	/* liste des extensions seule (cache localStorage mtg_sf_sets) — alimente le filtre « Extension » */
@@ -356,14 +330,12 @@
 			const st = await collStats();
 			owned = {};
 			for (const [code, ps] of Object.entries(st.perSet)) owned[code] = { distinct: ps.distinct, qty: ps.qty, value: ps.value };
-			// à l'arrivée sur l'onglet : calcule toutes les valeurs en arrière-plan (1 requête /api/setvalues)
-			calcAllState = 'loading';
+			// à l'arrivée sur l'onglet : valeur de chaque extension + valorisation collection (1 requête /api/setvalues)
 			try {
 				await fetchAllSetValues();
 			} catch {
-				/* repli Scryfall au clic, extension par extension */
+				/* prices.db absent : colonne « Valeur totale du set » vide */
 			}
-			calcAllState = 'done';
 		} catch {
 			sets = [];
 		}
@@ -372,14 +344,14 @@
 
 	const setRows = $derived.by(() => {
 		const f = norm(setFilter);
-		const cache = getSetValCache();
 		const rows = sets
 			.filter((s) => !f || norm(s.name).includes(f) || s.code.includes(f))
 			.map((s) => {
 				const o = owned[String(s.code).toUpperCase()];
 				const distinct = o ? o.distinct : 0;
 				const pct = s.card_count ? Math.min(100, (distinct / s.card_count) * 100) : 0;
-				return { s, o, distinct, pct, vc: cache[s.code] };
+				const v = setValsAll ? setValsAll[String(s.code).toUpperCase()] : null; // codes sets en MAJUSCULES côté prices.db, minuscules côté Scryfall
+				return { s, o, distinct, pct, vc: v != null ? { v, date: setValsAt } : null };
 			});
 		const keyVal = (r) => {
 			switch (setSortKey) {
@@ -423,29 +395,6 @@
 			setSortKey = key;
 			setSortDir = 1;
 		}
-	}
-	async function calcOne(code) {
-		try {
-			await fetchAllSetValues();
-		} catch {
-			await computeSetValue(code); // repli Scryfall si prices.db absent
-		}
-	}
-	async function calcAll() {
-		calcAllState = 'loading';
-		try {
-			await fetchAllSetValues();
-		} catch {
-			// repli lent set par set via Scryfall (~9 req/s) — confirmé par l'utilisateur en vanilla
-			for (const s of sets) {
-				try {
-					await computeSetValue(s.code);
-				} catch {
-					/* on continue */
-				}
-			}
-		}
-		calcAllState = 'done';
 	}
 	function openSet(code) {
 		pageN = 1;
@@ -495,14 +444,6 @@
 		<p class="hint" style="margin-bottom:10px">
 			Suivi de complétion et de valorisation de vos extensions. Cliquez sur une extension pour parcourir ses cartes.
 			<input type="text" placeholder="🔍 Filtrer les extensions…" style="margin-left:10px;min-width:220px;padding:6px 10px" bind:value={setFilter} />
-			<button
-				type="button"
-				class="btn ghost"
-				style="margin-left:8px;padding:5px 10px"
-				title="Calcule la valeur totale de chaque extension (cache 30 jours ; les extensions inconnues paginent l'API Scryfall)"
-				disabled={calcAllState === 'loading'}
-				onclick={calcAll}>{calcAllState === 'loading' ? '💰 chargement…' : '💰 Tout calculer'}</button
-			>
 		</p>
 		{#if loadingSets}
 			<p class="hint">Chargement des extensions…</p>
@@ -532,17 +473,7 @@
 							<td class="hint">
 								{#if r.vc}
 									{eur(r.vc.v)} <span class="pill">({new Date(r.vc.date).toLocaleDateString('fr-FR')})</span>
-								{:else}
-									<button
-										type="button"
-										class="btn ghost"
-										style="padding:3px 8px;font-size:12px"
-										onclick={(e) => {
-											e.stopPropagation();
-											calcOne(r.s.code);
-										}}>calculer</button
-									>
-								{/if}
+								{:else}—{/if}
 							</td>
 						</tr>
 					{:else}
