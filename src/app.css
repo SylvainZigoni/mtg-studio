@@ -616,6 +616,15 @@ button.btn.danger {
     vertical-align: -1px;
     border: 1px solid var(--border);
 }
+.rarity-token {
+    background: #2b2728; /* rond sombre, T blanc — lisible en dark et light */
+    border-color: #2b2728;
+    color: #fff;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 10px;
+    text-align: center;
+}
 .cond-MT {
     color: #fff;
     border-color: #117a8b;
