@@ -197,11 +197,14 @@
 	/* dropdown d'état : largeur fixe compacte (juste la pill), pas le min-width 190px du dropdown de langue */
 	.condd :global(.langdd-list) {
 		min-width: 0;
-		width: 50px;
+		width: 56px;
 		padding: 4px 0;
 	}
 	.condd :global(.langdd-item) {
 		width: 100%;
 		padding: 4px 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
 	}
 </style>
