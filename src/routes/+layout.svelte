@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { theme } from '#lib/stores/theme.js';
-	import { pullState, syncStatus, getLocal } from '#lib/stores/state.js';
+	import { pullState, getLocal } from '#lib/stores/state.js';
 	import { priceToday } from '#lib/api/prices.js';
 	import { scrapeStart } from '#lib/api/decks.js';
 	import CardInfoModal from '#lib/components/CardInfoModal.svelte';
@@ -15,39 +15,24 @@
 
 	let { children } = $props();
 
+	/* navigation plate (plus de groupes imbriqués) : chaque entrée a son icône dans le
+	   menu replié (bande de 56 px) et son libellé dans le menu déplié (250 px) */
 	/** @type {any[]} */
 	const NAV = [
-		{ route: '/collection', label: 'Collection', icon: '🃏' },
-		{
-			label: 'Decks',
-			icon: '🏆',
-			group: 'decks',
-			children: [
-				{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
-				{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
-				{ route: '/mydecks', label: 'Deck perso', icon: '📝' }
-			]
-		},
-		{ route: '/market', label: 'Marché', icon: '💶' },
-		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
-		{
-			label: 'Matchs',
-			icon: '⚔️',
-			group: 'matches',
-			children: [
-				{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
-				{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' }
-			]
-		},
 		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
+		{ route: '/collection', label: 'Collection', icon: '🃏' },
+		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
 		{ route: '/browse', label: 'Extensions', icon: '📦' },
+		{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
+		{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
+		{ route: '/mydecks', label: 'Deck perso', icon: '📝' },
+		{ route: '/market', label: 'Marché', icon: '💶' },
+		{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
+		{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' },
 		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
 	];
 
-	let sideoff = $state(false); // desktop : sidebar masquée
-	let sideopen = $state(false); // mobile : sidebar en tiroir
-	let openGroups = $state(/** @type {Record<string, boolean>} */ ({ decks: true, matches: true }));
-	let isMobile = $state(false);
+	let menuopen = $state(false); // menu déplié (replié = bande d'icônes)
 	let currentTheme = $state('darkmode');
 
 	const unsubscribe = theme.subscribe((/** @type {string} */ t) => (currentTheme = t));
@@ -67,40 +52,17 @@
 		const boot = getLocal('mtg_boot_tasks', { price: true, scrape: true });
 		if (boot.price !== false) priceToday().catch(() => {});
 		if (boot.scrape !== false) scrapeStart(BOOT_SCRAPE_SECS).catch(() => {});
-		const mq = window.matchMedia('(max-width:900px)');
-		isMobile = mq.matches;
-		const onMq = () => (isMobile = mq.matches);
-		mq.addEventListener('change', onMq);
-
-		// la sidebar fixed démarre sous la topbar : on mesure sa hauteur réelle
-		// (elle wrap sur les fenêtres étroites) pour éviter tout chevauchement
-		const tb = document.getElementById('topbar');
-		const syncTopbarH = () => {
-			if (tb) document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px');
-		};
-		syncTopbarH();
-		const ro = new ResizeObserver(syncTopbarH);
-		if (tb) ro.observe(tb);
-		window.addEventListener('resize', syncTopbarH);
 
 		return () => {
 			unsubscribe();
-			mq.removeEventListener('change', onMq);
-			ro.disconnect();
-			window.removeEventListener('resize', syncTopbarH);
 		};
 	});
 
 	function onBurger() {
-		if (isMobile) sideopen = !sideopen;
-		else sideoff = !sideoff;
+		menuopen = !menuopen;
 	}
 
-	function onNavClick() {
-		if (isMobile) sideopen = false;
-	}
-
-	const ALL_ROUTES = NAV.flatMap((i) => i.children || [i]).map((i) => i.route);
+	const ALL_ROUTES = NAV.map((i) => i.route);
 
 	/* tous les paramètres d'une query d'entrée de NAV sont présents dans l'URL courante
 	   (ex. mode=search matche /browse?mode=search&card=… : l'entrée reste active avec des
@@ -123,23 +85,26 @@
 	}
 </script>
 
-<div class="shell" class:sideoff class:sideopen>
-	<div id="topbar">
-		<button id="burger" type="button" title="Menu" onclick={onBurger}>☰</button>
-		<h1>
-			<img class="logo" src="/assets/logo.svg" alt="" />
-			MTG&nbsp;<span>Studio</span>
-		</h1>
-		<span class="tagline">Collection · Decks MTGTop8 2026 · Matchs &amp; Stats · Données en BDD SQLite</span>
-		<span
-			id="syncdot"
-			class="syncdot {$syncStatus === true ? 'ok' : $syncStatus === false ? 'off' : ''}"
-			title={$syncStatus === true
-				? 'Synchronisé avec la BDD'
-				: $syncStatus === false
-					? 'Hors serveur — saisies seulement dans le navigateur'
-					: 'Synchronisation…'}
-		></span>
+<div class="shell" class:menuopen>
+	<!-- menu latéral permanent, sans header : replié = bande d'icônes (56 px), déplié = menu
+	     complet (250 px). Le bouton ☰ fait partie du menu, à gauche du titre ; le menu pousse
+	     le contenu (main.view est décalé), ce n'est pas une modale. Navigation plate : plus de
+	     sous-menus imbriqués. -->
+	<aside id="sidebar">
+		<div class="menu-head">
+			<button id="burger" type="button" title={menuopen ? 'Replier le menu' : 'Déplier le menu'} aria-label="Déplier ou replier le menu" onclick={onBurger}>☰</button>
+			<h1 class="side-title">
+				<img class="logo" src="/assets/logo.svg" alt="" />
+				MTG&nbsp;<span>Studio</span>
+			</h1>
+		</div>
+		<GlobalSearch />
+		{#each NAV as item (item.route)}
+			<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} data-sveltekit-preload-code="hover">
+				{item.icon}
+				<span class="side-label">{item.label}</span>
+			</a>
+		{/each}
 		<button
 			id="theme-toggle"
 			type="button"
@@ -150,42 +115,6 @@
 			<span class="tcell" data-ticon="lightmode"><span class="ticon t-sun" role="img" aria-label="Light mode"></span></span>
 			<span class="tcell" data-ticon="darkmode"><span class="ticon t-moon" role="img" aria-label="Dark mode"></span></span>
 		</button>
-	</div>
-
-	<div
-		id="scrim"
-		role="button"
-		tabindex="-1"
-		aria-label="Fermer le menu"
-		onclick={() => (sideopen = false)}
-		onkeydown={(e) => e.key === 'Escape' && (sideopen = false)}
-	></div>
-
-	<aside id="sidebar">
-		<GlobalSearch onnavigate={onNavClick} />
-		{#each NAV as item (item.label)}
-			{#if item.children}
-				<div class="side-group" class:open={openGroups[item.group]}>
-					<button class="side-link grp" type="button" onclick={() => (openGroups[item.group] = !openGroups[item.group])}>
-						{item.icon}
-						{item.label} <span class="arr">▾</span>
-					</button>
-					<div class="side-sub">
-						{#each item.children as child (child.route)}
-							<a class="side-link" class:active={isActive(child.route)} href={resolve(child.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
-								{child.icon}
-								{child.label}
-							</a>
-						{/each}
-					</div>
-				</div>
-			{:else}
-				<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} onclick={onNavClick} data-sveltekit-preload-code="hover">
-					{item.icon}
-					{item.label}
-				</a>
-			{/if}
-		{/each}
 	</aside>
 
 	<main class="view">
