@@ -125,7 +125,7 @@ function cardMetaMap(names) {
   for (let i = 0; i < names.length; i += 200) {
     const chunk = names.slice(i, i + 200);
     const ph = chunk.map(() => '?').join(',');
-    for (const r of c.prepare(`SELECT name, colors, rarity, legalities, type_line FROM cards WHERE name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
+    for (const r of c.prepare(`SELECT name, colors, mana_cost, rarity, legalities, type_line FROM cards WHERE name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
       map.set(String(r.name).toLowerCase(), r);
     }
   }
@@ -143,14 +143,44 @@ function isLegalIn(row, fmtCode) {
 }
 
 /** Calcule un deck depuis les decks top8 du format (sans rien écrire). */
-function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20 }) {
+/** couleurs d'une carte : colors d'abord, repli sur les symboles du mana_cost ({U} -> U) */
+function pipsOf(m) {
+  const out = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  let cols = [];
+  try { cols = JSON.parse((m && m.colors) || '[]'); } catch { cols = []; }
+  for (const c of cols) if (c in out) out[c]++;
+  if (!cols.length && m && m.mana_cost) {
+    for (const mm of String(m.mana_cost).matchAll(/\{([WUBRG])\}/g)) out[mm[1]]++;
+  }
+  return out;
+}
+
+/** Ensemble des scryfall_id possédés (via set/cn -> metaFor) + map norm->qty (repli entrées sans set/cn).
+ *  Indispensable : la collection peut être saisie en français (« Ombre nantuko ») tandis que les
+ *  decks MTGTop8 sont en anglais (« Nantuko Shade ») — comparer les noms échouerait. */
+function ownedSets() {
+  const sfids = new Set();
+  for (const e of collEntries()) {
+    const m = metaFor(e.set, e.cn);
+    if (m) sfids.add(m.scryfall_id);
+  }
+  return { sfids, byNorm: collectionQtyMap() };
+}
+function isOwned(cardName, meta, owned) {
+  if (meta && owned.sfids.has(meta.scryfall_id)) return true;
+  return (owned.byNorm.get(normName(cardName)) || 0) > 0;
+}
+
+function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, dateFrom = '', dateTo = '' }) {
   if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
   const c = getSnapshotDb();
   const f = validFmt(c, fmt);
   if (!f) return fmtError(c, fmt);
   fmt = f.code;
   const dw = ['d.fetched = 1', 'd.format = ?'], dargs = [fmt];
-  if (arch) { dw.push("d.archetype LIKE ? ESCAPE '\\'"); dargs.push('%' + escLike(arch) + '%'); }
+  if (arch) { dw.push("(d.archetype LIKE ? ESCAPE '\\' OR d.deck_name LIKE ? ESCAPE '\\')"); const like = '%' + escLike(arch) + '%'; dargs.push(like, like); }
+  if (dateFrom) { dw.push('e.event_date >= ?'); dargs.push(dateFrom); }
+  if (dateTo) { dw.push('e.event_date <= ?'); dargs.push(dateTo); }
   const decks = c.prepare(`SELECT d.did, d.archetype FROM decks d JOIN events e ON e.eid = d.eid WHERE ${dw.join(' AND ')} ORDER BY e.event_date DESC, d.rank LIMIT ?`)
     .all(...dargs, limit_decks);
   if (!decks.length) {
@@ -162,42 +192,53 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20 }) {
   const mainAgg = agg.filter((a) => a.board === 'main').sort((a, b) => b.n - a.n || b.qty - a.qty);
   const sideAgg = agg.filter((a) => a.board === 'side').sort((a, b) => b.n - a.n || b.qty - a.qty);
   const meta = cardMetaMap([...new Set([...mainAgg, ...sideAgg].map((a) => a.card))]);
-  const owned = collectionQtyMap();
+  const owned = ownedSets();
 
   const skipped = { illegal: [], notOwned: [], unknown: [] };
-  const check = (card) => {
+  const missing = []; // cartes des decks source absentes de la collection (2e passe si owned_only)
+  const check = (card, allowMissing) => {
     const m = meta.get(String(card).toLowerCase());
     if (!m) { skipped.unknown.push(card); return null; }
     if (!isLegalIn(m, fmt)) { skipped.illegal.push(card); return null; }
-    if (owned_only && !(owned.get(normName(card)) > 0)) { skipped.notOwned.push(card); return null; }
+    if (owned_only && !isOwned(card, m, owned)) {
+      if (allowMissing) { missing.push(card); return m; }
+      skipped.notOwned.push(card);
+      return null;
+    }
     return m;
   };
 
   const TARGET_MAIN = 60;
-  let LAND_SLOTS = 23;
+  const LAND_SLOTS = 23;
   const main = [];
   let mainCount = 0;
-  for (const a of mainAgg) {
-    if (mainCount >= TARGET_MAIN - LAND_SLOTS) break;
-    const m = check(a.card);
-    if (!m) continue;
-    if (/land/i.test(m.type_line || '')) continue; // lands de base ajoutés séparément selon les couleurs
+  const addMain = (a, allowMissing) => {
+    if (mainCount >= TARGET_MAIN - LAND_SLOTS) return false;
+    const m = check(a.card, allowMissing);
+    if (!m) return true;
+    if (/land/i.test(m.type_line || '')) return true; // lands de base ajoutés séparément selon les couleurs
     const q = Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n))));
     const add = Math.min(q, TARGET_MAIN - LAND_SLOTS - mainCount);
-    if (add <= 0) break;
+    if (add <= 0) return false;
     main.push({ name: a.card, qty: add });
     mainCount += add;
+    return true;
+  };
+  for (const a of mainAgg) if (!addMain(a, false)) break;
+  if (owned_only && mainCount < TARGET_MAIN - LAND_SLOTS) {
+    // pas assez de cartes possédées : on complète avec les cartes des decks source (listées dans `missing`)
+    for (const a of mainAgg) if (!addMain(a, true)) break;
   }
   // couleurs des sorts retenus -> répartition des terrains de base
   const pips = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  let unknownColors = 0;
   for (const it of main) {
     const m = meta.get(it.name.toLowerCase());
-    let cols = [];
-    try { cols = JSON.parse((m && m.colors) || '[]'); } catch { cols = []; }
-    for (const col of cols) if (col in pips) pips[col] += it.qty;
+    const p = m ? pipsOf(m) : null;
+    if (!m || (!p.W && !p.U && !p.B && !p.R && !p.G)) { unknownColors++; continue; }
+    for (const k of Object.keys(pips)) pips[k] += p[k] * it.qty;
   }
-  let landSlots = Math.min(LAND_SLOTS, TARGET_MAIN - mainCount);
-  if (landSlots < 15) landSlots = Math.max(0, TARGET_MAIN - mainCount); // on complète en lands si peu de sorts
+  const landSlots = Math.min(LAND_SLOTS, TARGET_MAIN - mainCount); // le pad final complète à 60 en lands de base
   const colorKeys = Object.keys(pips).filter((k) => pips[k] > 0);
   const landPlan = [];
   if (colorKeys.length) {
@@ -224,14 +265,19 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20 }) {
   const side = [];
   for (const a of sideAgg) {
     if (side.length >= 15) break;
-    const m = check(a.card);
+    const m = check(a.card, false);
     if (!m || /land/i.test(m.type_line || '')) continue;
     side.push({ name: a.card, qty: Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n)))) });
   }
 
   const fmtName = f.name;
+  const warnings = [];
+  if (unknownColors) warnings.push(`${unknownColors} carte(s) sans couleur connue (prices.db) -> comptées incolores pour les terrains`);
+  if (owned_only && skipped.notOwned.length) warnings.push(`${skipped.notOwned.length} carte(s) des decks source non possédées -> ignorées : ${skipped.notOwned.slice(0, 10).join(', ')}${skipped.notOwned.length > 10 ? '…' : ''}`);
+  if (skipped.illegal.length) warnings.push(`${skipped.illegal.length} carte(s) non légales ${fmtName} -> ignorées`);
+  if (missing.length) warnings.push(`${missing.length} carte(s) des decks source te manquent (à acquérir) : ${missing.slice(0, 15).join(', ')}${missing.length > 15 ? '…' : ''}`);
   return {
-    ok: true, fmt, fmtName, arch: arch || null, sources: decks.length,
+    ok: true, fmt, fmtName, arch: arch || null, sources: decks.length, dateFrom: dateFrom || null, dateTo: dateTo || null, missing, warnings,
     name: `${arch || fmtName} (${fmtName})`,
     main, side, mainCount, sideCount: side.length,
     skipped,
@@ -496,11 +542,13 @@ export const TOOLS = [
     description: 'Parmi une liste de noms de cartes, renvoie celles qui sont ABSENTES de la collection (quantité possédée = 0, toutes finitions confondues). Ex. « lesquelles de ces cartes me manquent ? »',
     parameters: { type: 'object', properties: { names: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 100 } } }, required: ['names'] },
     run({ names }) {
-      const owned = collectionQtyMap(); // norm -> qty totale
+      const owned = ownedSets();
       const missing = [], present = [];
       for (const n of names) {
-        const k = normName(n);
-        if (owned.has(k) && owned.get(k) > 0) present.push(n);
+        const r = pricesAvailable() ? resolveCard(n) : null;
+        const bySfid = r && owned.sfids.has(r.scryfall_id);
+        const byName = (owned.byNorm.get(normName(n)) || 0) > 0;
+        if (bySfid || byName) present.push(n);
         else missing.push(n);
       }
       return { ok: true, missing, present, nMissing: missing.length };
@@ -517,7 +565,12 @@ export const TOOLS = [
       properties: { cards: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, qty: { type: 'integer', minimum: 1, maximum: 1000 }, foil: { type: 'boolean' }, signed: { type: 'boolean' }, set: { type: 'string', maxLength: 10 }, cn: { type: 'string', maxLength: 20 }, cond: { type: 'string', maxLength: 10 }, lang: { type: 'string', maxLength: 4 }, tags: { type: 'array', items: { type: 'string' }, maxItems: 20 } }, required: ['name'] } } },
       required: ['cards'],
     },
-    describe: (p) => `Ajouter à la collection : ${p.cards.map((c) => `${c.qty || 1}× ${c.name}${c.foil ? ' (foil)' : ''}`).join(', ')}`,
+    describe: (p) => 'Ajouter à la collection : ' + p.cards.map((c) => {
+      const r = pricesAvailable() ? resolveCard(c.name) : null;
+      const det = r ? `${r.set} #${r.cn}` : 'édition inconnue';
+      const flags = [c.lang || 'en', c.cond || 'NM', c.foil ? 'foil' : 'non foil', c.signed ? 'signée' : 'non signée'].join(', ');
+      return `${c.qty || 1}× ${r ? r.name : c.name} [${det} — ${flags}]`;
+    }).join(' ; '),
     run({ cards }) {
       const entries = collEntries();
       const addedIds = [], prev = [], added = [];
@@ -616,8 +669,10 @@ export const TOOLS = [
       properties: {
         fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, MO/Modern, …)' },
         arch: { type: 'string', maxLength: 60, description: 'archétype cible (ex. RDW, Burn, Tron) — filtre sur les decks top8' },
-        owned_only: { type: 'boolean', description: 'ne garder que les cartes possédées (défaut true)' },
+        owned_only: { type: 'boolean', description: 'privilégier les cartes possédées (défaut true) ; si insuffisant, complète avec les cartes des decks source en les listant dans missing' },
         limit_decks: { type: 'integer', minimum: 1, maximum: 50, description: 'nb de decks top8 sources (défaut 20)' },
+        dateFrom: { type: 'string', maxLength: 10, description: 'inclus, format YYYY-MM-DD (ex. il y a 4 semaines)' },
+        dateTo: { type: 'string', maxLength: 10, description: 'inclus, format YYYY-MM-DD (ex. aujourd’hui)' },
       },
       required: ['fmt'],
     },
@@ -642,7 +697,7 @@ export const TOOLS = [
       };
       decks.push(deck);
       saveMyDecks(decks);
-      return { ok: true, deck: { id: deck.id, name: deck.name, format: deck.format, main: r.main, side: r.side, mainCount: r.mainCount, sideCount: r.sideCount, skipped: r.skipped }, undo: { kind: 'deck_remove', id: deck.id } };
+      return { ok: true, deck: { id: deck.id, name: deck.name, format: deck.format, main: r.main, side: r.side, mainCount: r.mainCount, sideCount: r.sideCount, skipped: r.skipped, missing: r.missing, warnings: r.warnings }, undo: { kind: 'deck_remove', id: deck.id } };
     },
   },
   {

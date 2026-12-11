@@ -65,9 +65,9 @@ export function chatMessages(chatId) {
 /* ---------- actions write en attente de confirmation ---------- */
 export function createPending(p) {
   getDb().prepare(
-    `INSERT INTO agent_pending (id, chat_id, tool, tool_call_id, params, summary, status, created_at)
-     VALUES (?,?,?,?,?,?, 'pending', ?)`
-  ).run(p.id, p.chatId, p.tool, p.toolCallId ?? null, JSON.stringify(p.params), p.summary, Date.now() / 1000);
+    `INSERT INTO agent_pending (id, chat_id, tool, tool_call_id, params, summary, detail, status, created_at)
+     VALUES (?,?,?,?,?,?,?, 'pending', ?)`
+  ).run(p.id, p.chatId, p.tool, p.toolCallId ?? null, JSON.stringify(p.params), p.summary, p.detail ?? null, Date.now() / 1000);
   return getPending(p.id);
 }
 export function getPending(id) {

@@ -158,6 +158,22 @@
 		}, 30);
 	}
 
+	function fmtDetail(detail) {
+		try {
+			const d = typeof detail === 'string' ? JSON.parse(detail) : detail;
+			if (d && Array.isArray(d.main)) {
+				const lines = [`Main (${d.mainCount ?? d.main.length}) :`, ...d.main.map((x) => `${x.qty}x ${x.name}`)];
+				if (Array.isArray(d.side) && d.side.length) lines.push(`Side (${d.sideCount ?? d.side.length}) :`, ...d.side.map((x) => `${x.qty}x ${x.name}`));
+				if (Array.isArray(d.missing) && d.missing.length) lines.push(`Manquantes : ${d.missing.join(', ')}`);
+				if (Array.isArray(d.warnings) && d.warnings.length) lines.push(...d.warnings.map((w) => '⚠ ' + w));
+				return lines.join('\n');
+			}
+			return JSON.stringify(d, null, 2);
+		} catch {
+			return String(detail);
+		}
+	}
+
 	function parseTC(m) {
 		try {
 			return JSON.parse(m.tool_calls || 'null');
@@ -249,6 +265,9 @@
 					<div class="bubble confirm">
 						<div class="ctitle">⚠ Confirmation requise</div>
 						<div class="csummary">{pending.summary}</div>
+						{#if pending.detail}
+							<details class="trace"><summary>aperçu complet</summary><pre>{fmtDetail(pending.detail)}</pre></details>
+						{/if}
 						<details class="trace"><summary>paramètres</summary><pre>{JSON.stringify(pending.params, null, 2)}</pre></details>
 						<div class="cbtns">
 							<button class="btn ok" onclick={() => confirm(true)}>Confirmer</button>

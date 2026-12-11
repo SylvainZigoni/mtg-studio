@@ -97,10 +97,16 @@ async function loop(chatId, signal) {
         continue;
       }
       if (tool.permission === 'write') {
+        let summary = tool.describe ? tool.describe(v.value) : tool.name;
+        let detail = null;
+        if (tool.preview) {
+          const pv = await tool.preview(v.value);
+          if (pv.summary) summary = pv.summary;
+          if (pv.detail) detail = JSON.stringify(pv.detail);
+        }
         pending = store.createPending({
           id: crypto.randomUUID(), chatId, tool: tool.name, toolCallId: tc.id,
-          params: v.value,
-          summary: tool.preview ? (await tool.preview(v.value)).summary : (tool.describe ? tool.describe(v.value) : tool.name),
+          params: v.value, summary, detail,
         });
         setProgress(chatId, { status: `confirmation requise : ${tool.name}` });
         break; // la boucle s’interrompt : confirmation humaine requise
@@ -114,7 +120,7 @@ async function loop(chatId, signal) {
       return { stopped: true, done: true, reply: '⏹ Tour interrompu par l’utilisateur.' };
     }
     if (pending) {
-      return { pending: { id: pending.id, tool: pending.tool, summary: pending.summary, params: JSON.parse(pending.params) } };
+      return { pending: { id: pending.id, tool: pending.tool, summary: pending.summary, params: JSON.parse(pending.params), detail: pending.detail || null } };
     }
   }
   setProgress(chatId, { status: 'terminé (limite d’étapes)' });
