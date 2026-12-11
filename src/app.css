@@ -817,6 +817,8 @@ h4 .ic,
 .sel-ic {
     position: absolute;
     left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
     width: 13px;
     height: 13px;
     color: var(--muted);
