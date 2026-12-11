@@ -438,12 +438,12 @@
 		<TypeFilter types={f.types} onChange={(ts) => { f.types = ts; reload(); }} />
 		<CmcFilter cmc={f.cmc} onChange={(v) => { f.cmc = v; reload(); }} />
 		<PriceRange bind:f bind:this={prRef} oncommit={() => { pageN = 1; fetchPage(); }} />
-		<select aria-label="Filtrer par extension" value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
+		<span class="selwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select aria-label="Filtrer par extension" value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
 			<option value="">Extension : toutes</option>
 			{#each Object.keys((st && st.perSet) || {}).sort((a, b) => String(setNames[a] || a).localeCompare(String(setNames[b] || b), 'fr', { sensitivity: 'base' })) as c (c)}
 				<option value={c}>{setNames[c] || c}</option>
 			{/each}
-		</select>
+		</select></span>
 		<select title="Trier la collection" value={sort} onchange={(e) => { sort = e.currentTarget.value; pageN = 1; fetchPage(); }}>
 			{#each COLL_SORTS as [v, l] (v)}
 				<option value={v}>Tri : {l}</option>
