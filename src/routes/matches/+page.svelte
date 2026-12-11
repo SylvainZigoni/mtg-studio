@@ -108,26 +108,26 @@
 	<h3 style="margin-bottom:12px">{editingId ? 'Modifier le match' : 'Nouveau match'}</h3>
 	<div class="row">
 		<input type="date" bind:value={draft.date} />
-		<select bind:value={draft.type}>
+		<span class="selwrap"><i class="ic sel-ic {draft.type === 'amical' ? 'ic-amical' : 'ic-trophy'}" aria-hidden="true"></i><select bind:value={draft.type}>
 			<option value="amical">Match amical</option>
 			<option value="tournoi">Tournoi</option>
-		</select>
+		</select></span>
 		<select bind:value={draft.format}>
 			{#each Object.entries(FMT_NAMES) as [k, v] (k)}
 				<option value={k}>{v}</option>
 			{/each}
 		</select>
 		<span class="hint">Toss gagné :</span>
-		<select bind:value={draft.toss}>
+		<span class="selwrap"><i class="ic ic-coinflip sel-ic" aria-hidden="true"></i><select bind:value={draft.toss}>
 			<option value="1">Oui</option>
 			<option value="0">Non</option>
-		</select>
+		</select></span>
 	</div>
 	<div class="row" style="margin-top:10px">
-		<input type="text" list="decklist" bind:value={draft.myDeck} placeholder="Mon deck (nom libre)" style="min-width:220px" />
-		<input type="text" list="archlist" bind:value={draft.myArch} placeholder="Mon archétype" style="min-width:160px" />
-		<input type="text" list="opplist" bind:value={draft.oppName} placeholder="Adversaire (ami)" style="min-width:160px" />
-		<input type="text" list="oppdecklist" bind:value={draft.oppArch} placeholder="Deck adverse" style="min-width:160px" />
+		<span class="inwrap"><i class="ic ic-deck in-ic" aria-hidden="true"></i><input type="text" list="decklist" bind:value={draft.myDeck} placeholder="Mon deck (nom libre)" style="min-width:220px" /></span>
+		<span class="inwrap"><i class="ic ic-top8 in-ic" aria-hidden="true"></i><input type="text" list="archlist" bind:value={draft.myArch} placeholder="Mon archétype" style="min-width:160px" /></span>
+		<span class="inwrap"><i class="ic ic-user in-ic" aria-hidden="true"></i><input type="text" list="opplist" bind:value={draft.oppName} placeholder="Adversaire (ami)" style="min-width:160px" /></span>
+		<span class="inwrap"><i class="ic ic-deck in-ic" aria-hidden="true"></i><input type="text" list="oppdecklist" bind:value={draft.oppArch} placeholder="Deck adverse" style="min-width:160px" /></span>
 		<datalist id="decklist">
 			{#each deckOpts as x (x)}
 				<option value={x}></option>
@@ -154,13 +154,13 @@
 		<div class="row" style="margin-top:6px">
 			<span class="hint">Manche {i + 1} :</span>
 			<label class="hint"><input type="checkbox" bind:checked={g.won} /> gagnée</label>
-			<label class="hint">mulligans <input type="number" min="0" max="7" bind:value={g.mull} style="width:64px" /></label>
-			<button type="button" class="btn ghost" style="padding:2px 8px" onclick={() => removeGame(i)}>✕</button>
+			<label class="hint"><i class="ic ic-shuffle" aria-hidden="true"></i> mulligans <input type="number" min="0" max="7" bind:value={g.mull} style="width:64px" /></label>
+			<button type="button" class="btn ghost" style="padding:2px 8px" onclick={() => removeGame(i)} aria-label="Supprimer cette manche"><i class="trash" aria-hidden="true"></i></button>
 		</div>
 	{/each}
 	<div class="row" style="margin-top:10px">
-		<button type="button" class="btn ghost" onclick={addGame}>+ Manche</button>
-		<button type="button" class="btn" onclick={save}>{editingId ? 'Enregistrer les modifications' : 'Enregistrer le match'}</button>
+		<button type="button" class="btn ghost" onclick={addGame}><i class="ic ic-plus" aria-hidden="true"></i> Manche</button>
+		<button type="button" class="btn" onclick={save}><i class="ic ic-save" aria-hidden="true"></i>{editingId ? 'Enregistrer les modifications' : 'Enregistrer le match'}</button>
 		{#if editingId}
 			<button type="button" class="btn ghost" onclick={resetForm}>Annuler</button>
 		{/if}
@@ -171,15 +171,15 @@
 	<h3 style="margin-bottom:10px">Historique ({$matches.length} matchs)</h3>
 	{#each hist as m (m.id)}
 		<div class="matchline">
-			<span class="badge {badgeCls(m.result)}">{resultLabel(m.result)} {m.score}</span>
+			<span class="badge {badgeCls(m.result)}">{#if m.result === 'V'}<i class="ic ic-thumbup" aria-hidden="true"></i>{:else if m.result === 'D'}<i class="ic ic-thumbdown" aria-hidden="true"></i>{/if}{resultLabel(m.result)} {m.score}</span>
 			<span class="fmt">{fmtName(m.format)}</span>
 			<b>{m.myDeck || m.myArch}</b> vs <b>{m.oppArch || '?'}</b>
 			<span class="hint">{m.oppName || 'adversaire'}</span>
 			<span class="hint">
 				{m.date} · {m.type === 'tournoi' ? 'tournoi' : 'amical'} · toss {m.toss == 1 ? 'gagné' : 'perdu'} · mulligans [{(m.mull || []).join(', ')}]
 			</span>
-			<button type="button" class="btn ghost" style="padding:4px 10px" title="Modifier ce match" onclick={() => editMatch(m)}>✎</button>
-			<button type="button" class="btn ghost" style="margin-left:auto;padding:4px 10px" title="Supprimer ce match" onclick={() => delMatch(m.id)}>✕</button>
+			<button type="button" class="btn ghost" style="padding:4px 10px" title="Modifier ce match" onclick={() => editMatch(m)} aria-label="Modifier ce match"><i class="editic" aria-hidden="true"></i></button>
+			<button type="button" class="btn ghost" style="margin-left:auto;padding:4px 10px" title="Supprimer ce match" onclick={() => delMatch(m.id)} aria-label="Supprimer ce match"><i class="trash" aria-hidden="true"></i></button>
 		</div>
 	{:else}
 		<p class="hint">Aucun match enregistré.</p>
