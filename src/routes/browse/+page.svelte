@@ -793,7 +793,7 @@
 				type="button"
 				class={bulkMode ? 'btn' : 'btn ghost'}
 				title="Afficher tous les résultats en lignes pour ajouter en masse à la collection"
-				onclick={toggleBulk}>{#if bulkMode}<i class="ic ic-deck" aria-hidden="true"></i>Retour aux tuiles{:else}<i class="ic ic-deckadd" aria-hidden="true"></i>Ajout en masse{/if}</button
+				onclick={toggleBulk}>{#if bulkMode}▦ Retour aux tuiles{:else}<i class="ic ic-deckadd" aria-hidden="true"></i>Ajout en masse{/if}</button
 			>
 		</div>
 

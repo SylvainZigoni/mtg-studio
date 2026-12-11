@@ -645,10 +645,6 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/collection.svg") center/contain no-repeat;
     mask: url("/assets/icons/collection.svg") center/contain no-repeat;
 }
-.ic-deck {
-    -webkit-mask: url("/assets/icons/deck.svg") center/contain no-repeat;
-    mask: url("/assets/icons/deck.svg") center/contain no-repeat;
-}
 .ic-deckadd {
     -webkit-mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
     mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
