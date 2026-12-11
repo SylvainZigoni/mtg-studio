@@ -688,7 +688,6 @@
 
 	{#if mode === 'sets' && !curSet}
 		<p class="hint" style="margin-bottom:10px">
-			Suivi de complétion et de valorisation de vos extensions. Cliquez sur une extension pour parcourir ses cartes.
 			<span class="setfilter-wrap"><i class="ic ic-search in-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
 		</p>
 		{#if loadingSets}
