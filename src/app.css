@@ -45,6 +45,7 @@ body {
 	--bad: #ff5b6a;
 	--border: #2e3547;
 	--radius: 12px;
+	--ic-btn: 18px; /* taille des icônes dans les boutons .btn */
 	--accent-soft: rgba(91, 140, 255, 0.15);
 	--accent2: #a88bff;
 	--accent2-soft: rgba(124, 91, 255, 0.15);
@@ -779,18 +780,18 @@ button.btn.danger {
 .filterbar .selwrap select {
     padding-left: 28px;
 }
-/* icône dans un bouton avec libellé : 20px, alignée sur le texte */
+/* icône dans un bouton avec libellé : var(--ic-btn), alignée sur le texte */
 .btn .ic {
-    width: 20px;
-    height: 20px;
+    width: var(--ic-btn);
+    height: var(--ic-btn);
     margin-right: 7px;
-    vertical-align: -5px;
+    vertical-align: -4px;
 }
 .btn .editic {
-    width: 20px;
-    height: 20px;
+    width: var(--ic-btn);
+    height: var(--ic-btn);
     margin-right: 7px;
-    vertical-align: -5px;
+    vertical-align: -4px;
 }
 /* compteur de quantité : icônes +/- centrées dans les boutons 28px */
 .qty-ctl button {
