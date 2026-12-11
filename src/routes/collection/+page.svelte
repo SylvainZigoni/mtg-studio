@@ -422,7 +422,8 @@
 	</div>
 
 	<div class="filterbar">
-		<div class="suggbox" style="flex:1;min-width:260px">
+		<div class="suggbox has-ic" style="flex:1;min-width:260px">
+			<i class="ic ic-card in-ic" aria-hidden="true"></i>
 			<input type="text" aria-label="Rechercher une carte par nom" placeholder="Nom de carte, toutes langues (Lord of Atlantis, Seigneur de l'Atlantide…)" autocomplete="off" value={f.q} oninput={onFqInput} onkeydown={onFqKey} onblur={() => setTimeout(() => (fqSuggOpen = false), 150)} style="width:100%" />
 			{#if fqSuggOpen}
 				<div class="suggestions">
