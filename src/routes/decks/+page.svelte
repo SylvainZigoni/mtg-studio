@@ -201,11 +201,11 @@
 				</div>
 			{/if}
 		</div>
-		<select value={t8.players} onchange={(e) => { t8.players = e.currentTarget.value; reload(); }}>
+		<span class="selwrap"><i class="ic ic-users sel-ic" aria-hidden="true"></i><select value={t8.players} onchange={(e) => { t8.players = e.currentTarget.value; reload(); }}>
 			{#each T8_BUCKETS as [v, l] (v)}
 				<option value={v}>{l}</option>
 			{/each}
-		</select>
+		</select></span>
 		{#each [['ev', 'Rechercher un tournoi'], ['pl', 'Rechercher un joueur'], ['cd', 'Rechercher une carte']] as [m, ph] (m)}
 			<span class="gosearch-wrap">
 				<input type="radio" name="t8mode" value={m} class="t8radio" checked={t8.mode === m} title="Recherche : {ph.replace('Rechercher un ', '')}" onchange={() => setMode(m)} />
@@ -243,7 +243,7 @@
 			{/if}
 		</div>
 		<div class="panel archpanel">
-			<h3 class="sub" style="margin-top:0">Archétype</h3>
+			<h3 class="sub" style="margin-top:0"><i class="ic ic-top8" aria-hidden="true"></i>Archétype</h3>
 			<div class="archlist">
 				{#if archList.length}
 					{#each archList as [aName, n] (aName)}
@@ -273,7 +273,7 @@
 						<thead>
 							<tr>
 								{#each T8_COLS as [c, label] (c)}
-									<th class="c-{c}" style="text-align:center"><button type="button" style="all:unset;cursor:pointer" onclick={() => setSort(c)}>{label}{#if t8.sortCol === c}&nbsp;<span class="arr">{t8.sortDir === 'desc' ? '▼' : '▲'}</span>{/if}</button></th>
+									<th class="c-{c}" style="text-align:center"><button type="button" style="all:unset;cursor:pointer" onclick={() => setSort(c)}>{#if c === 'players'}<i class="ic ic-users" aria-hidden="true"></i>{:else}{label}{/if}{#if t8.sortCol === c}&nbsp;<span class="arr">{t8.sortDir === 'desc' ? '▼' : '▲'}</span>{/if}</button></th>
 								{/each}
 								<th class="c-chev" style="text-align:center"></th>
 							</tr>
@@ -319,7 +319,7 @@
 						<thead>
 							<tr>
 								{#each T8_PCOLS as [c, label] (c)}
-									<th class="c-{c}" style="text-align:center"><button type="button" style="all:unset;cursor:pointer" onclick={() => setSort(c)}>{label}{#if t8.sortCol === c}&nbsp;<span class="arr">{t8.sortDir === 'desc' ? '▼' : '▲'}</span>{/if}</button></th>
+									<th class="c-{c}" style="text-align:center"><button type="button" style="all:unset;cursor:pointer" onclick={() => setSort(c)}>{#if c === 'players'}<i class="ic ic-users" aria-hidden="true"></i>{:else}{label}{/if}{#if t8.sortCol === c}&nbsp;<span class="arr">{t8.sortDir === 'desc' ? '▼' : '▲'}</span>{/if}</button></th>
 								{/each}
 							</tr>
 						</thead>

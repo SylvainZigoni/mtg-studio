@@ -917,23 +917,7 @@
 	.suggbox input {
 		padding-left: 30px;
 	}
-	/* select extension avec icône etagere à l'intérieur */
-	.selwrap {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-	}
-	.sel-ic {
-		position: absolute;
-		left: 8px;
-		width: 13px;
-		height: 13px;
-		color: var(--muted);
-		pointer-events: none;
-	}
-	.selwrap select {
-		padding-left: 26px;
-	}
+	/* .selwrap/.sel-ic : définis globalement dans app.css (partagés avec la vue decks) */
 	.tabs button {
 		background: var(--panel2);
 		color: var(--muted);

@@ -661,6 +661,36 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/listing.svg") center/contain no-repeat;
     mask: url("/assets/icons/listing.svg") center/contain no-repeat;
 }
+.ic-users {
+    -webkit-mask: url("/assets/icons/users.svg") center/contain no-repeat;
+    mask: url("/assets/icons/users.svg") center/contain no-repeat;
+}
+.ic-top8 {
+    -webkit-mask: url("/assets/icons/top8.svg") center/contain no-repeat;
+    mask: url("/assets/icons/top8.svg") center/contain no-repeat;
+}
+/* icône dans un titre de section */
+.sub .ic {
+    margin-right: 6px;
+    vertical-align: -2px;
+}
+/* select avec icône à l'intérieur (extension, nombre de joueurs…) */
+.selwrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.sel-ic {
+    position: absolute;
+    left: 8px;
+    width: 13px;
+    height: 13px;
+    color: var(--muted);
+    pointer-events: none;
+}
+.selwrap select {
+    padding-left: 26px;
+}
 /* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
 .btn .ic {
     margin-right: 6px;
