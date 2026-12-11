@@ -734,6 +734,10 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
     mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
 }
+.ic-eyeoff {
+    -webkit-mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
+    mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
+}
 /* icône dans un lien */
 a .ic {
     margin-right: 5px;
@@ -802,7 +806,8 @@ a .ic {
 .suggbox.has-ic input {
     padding-left: 30px;
 }
-/* icône dans un titre de section (h3, h4, .sub) : taille bouton */
+/* icône dans un titre de section (h2, h3, h4, .sub) : taille bouton */
+h2 .ic,
 h3 .ic,
 h4 .ic,
 .sub .ic {
