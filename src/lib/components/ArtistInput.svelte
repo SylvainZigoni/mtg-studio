@@ -38,6 +38,7 @@
 </script>
 
 <div class="suggbox" style="min-width:170px">
+	<i class="ic ic-painter artist-ic" aria-hidden="true"></i>
 	<input
 		type="text"
 		placeholder="Artiste, ex: Rebecca Guay"
@@ -59,9 +60,29 @@
 						e.preventDefault();
 						pick(i);
 					}}
-					onkeydown={(e) => e.key === 'Enter' && pick(i)}>🎨 {a}</div
+					onkeydown={(e) => e.key === 'Enter' && pick(i)}><i class="ic ic-painter" aria-hidden="true"></i> {a}</div
 				>
 			{/each}
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* icône painter à l'intérieur du champ artiste (.suggbox est déjà position:relative) */
+	.artist-ic {
+		position: absolute;
+		left: 9px;
+		top: 8px;
+		width: 13px;
+		height: 13px;
+		color: var(--muted);
+		pointer-events: none;
+	}
+	.suggbox input {
+		padding-left: 28px;
+	}
+	.suggestions .ic {
+		margin-right: 6px;
+		vertical-align: -1px;
+	}
+</style>

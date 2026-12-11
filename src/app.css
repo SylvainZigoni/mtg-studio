@@ -641,6 +641,18 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
     mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
 }
+.ic-collection {
+    -webkit-mask: url("/assets/icons/collection.svg") center/contain no-repeat;
+    mask: url("/assets/icons/collection.svg") center/contain no-repeat;
+}
+.ic-deck {
+    -webkit-mask: url("/assets/icons/deck.svg") center/contain no-repeat;
+    mask: url("/assets/icons/deck.svg") center/contain no-repeat;
+}
+.ic-deckadd {
+    -webkit-mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
+    mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
+}
 /* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
 .btn .ic {
     margin-right: 6px;

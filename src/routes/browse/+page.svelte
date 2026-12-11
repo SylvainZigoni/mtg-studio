@@ -744,6 +744,7 @@
 		{/if}
 		<div class="filterbar">
 			<div class="suggbox" style="flex:1;min-width:260px">
+				<i class="ic ic-search q-ic" aria-hidden="true"></i>
 				<input
 					type="text"
 					placeholder='Requête Scryfall libre (o:"draw a card" t:instant…) ou nom de carte en français/anglais (Foudre, Lightning Bolt…)'
@@ -768,12 +769,12 @@
 			<CmcFilter cmc={advF.cmc} onChange={(v) => (advF.cmc = v)} />
 			<PriceRange bind:f={advF} bind:this={prRef} oncommit={goSearch} />
 			{#if !curSet}
-				<select bind:value={advF.set} title="Restreindre à une extension">
+				<span class="selwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select bind:value={advF.set} title="Restreindre à une extension">
 					<option value="">Extension : toutes</option>
 					{#each setFilterOpts as s (s.code)}
 						<option value={s.code}>{s.name}</option>
 					{/each}
-				</select>
+				</select></span>
 			{/if}
 			<select bind:value={advSort} title="Trier les résultats" onchange={goSearch}>
 				{#each ADV_SORTS as [v, l] (v)}
@@ -784,15 +785,15 @@
 				<input type="checkbox" bind:checked={advF.reserved} /> Reserved List
 			</label>
 			<label class="row" style="gap:6px" title="Intègre les cartes de ma collection à la requête Scryfall : filtrage global sur toutes les pages, tris conservés">
-				<input type="checkbox" bind:checked={advF.owned} onchange={goSearch} /> Dans ma collection
+				<input type="checkbox" bind:checked={advF.owned} onchange={goSearch} /> <i class="ic ic-collection" aria-hidden="true"></i> Dans collection
 			</label>
 			<button type="button" class="btn" onclick={goSearch}><i class="ic ic-search" aria-hidden="true"></i>Rechercher</button>
-			<button type="button" class="btn ghost" onclick={resetFilters}>Réinitialiser</button>
+			<button type="button" class="btn ghost" onclick={resetFilters}><i class="ic ic-clearfilter" aria-hidden="true"></i>Réinitialiser</button>
 			<button
 				type="button"
 				class={bulkMode ? 'btn' : 'btn ghost'}
 				title="Afficher tous les résultats en lignes pour ajouter en masse à la collection"
-				onclick={toggleBulk}>{bulkMode ? 'Retour aux tuiles' : 'Ajout en masse'}</button
+				onclick={toggleBulk}>{#if bulkMode}<i class="ic ic-deck" aria-hidden="true"></i>Retour aux tuiles{:else}<i class="ic ic-deckadd" aria-hidden="true"></i>Ajout en masse{/if}</button
 			>
 		</div>
 
@@ -902,6 +903,36 @@
 	.suggestions .ic {
 		margin-right: 6px;
 		vertical-align: -1px;
+	}
+	/* champ requête Scryfall : icône search à l'intérieur */
+	.q-ic {
+		position: absolute;
+		left: 10px;
+		top: 9px;
+		width: 14px;
+		height: 14px;
+		color: var(--muted);
+		pointer-events: none;
+	}
+	.suggbox input {
+		padding-left: 30px;
+	}
+	/* select extension avec icône etagere à l'intérieur */
+	.selwrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.sel-ic {
+		position: absolute;
+		left: 8px;
+		width: 13px;
+		height: 13px;
+		color: var(--muted);
+		pointer-events: none;
+	}
+	.selwrap select {
+		padding-left: 26px;
 	}
 	.tabs button {
 		background: var(--panel2);
