@@ -684,12 +684,12 @@
 				if (query || advSort) doSearch();
 			}}><i class="ic ic-search" aria-hidden="true"></i>Recherche avancée</button
 		>
+		{#if mode === 'sets' && !curSet}
+			<span class="setfilter-wrap"><i class="ic ic-search in-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
+		{/if}
 	</div>
 
 	{#if mode === 'sets' && !curSet}
-		<p class="hint" style="margin-bottom:10px">
-			<span class="setfilter-wrap"><i class="ic ic-search in-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
-		</p>
 		{#if loadingSets}
 			<p class="hint">Chargement des extensions…</p>
 		{:else}
@@ -880,12 +880,12 @@
 		margin-right: 6px;
 		vertical-align: -2px;
 	}
-	/* champ « Filtrer les extensions » avec icône search à l'intérieur (.in-ic global, --ic-in) */
+	/* champ « Filtrer les extensions » dans la flexbox des onglets, collé à droite */
 	.setfilter-wrap {
 		position: relative;
 		display: inline-flex;
 		align-items: center;
-		margin-left: 10px;
+		margin-left: auto;
 	}
 	.setfilter-wrap input {
 		min-width: 220px;
