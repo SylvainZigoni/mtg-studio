@@ -613,6 +613,51 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/painter.svg") center/contain no-repeat;
     mask: url("/assets/icons/painter.svg") center/contain no-repeat;
 }
+.ic-export {
+    -webkit-mask: url("/assets/icons/export.svg") center/contain no-repeat;
+    mask: url("/assets/icons/export.svg") center/contain no-repeat;
+}
+.ic-import {
+    -webkit-mask: url("/assets/icons/import.svg") center/contain no-repeat;
+    mask: url("/assets/icons/import.svg") center/contain no-repeat;
+}
+.ic-plus {
+    -webkit-mask: url("/assets/icons/plus.svg") center/contain no-repeat;
+    mask: url("/assets/icons/plus.svg") center/contain no-repeat;
+}
+.ic-minus {
+    -webkit-mask: url("/assets/icons/minus.svg") center/contain no-repeat;
+    mask: url("/assets/icons/minus.svg") center/contain no-repeat;
+}
+.ic-tag {
+    -webkit-mask: url("/assets/icons/tag.svg") center/contain no-repeat;
+    mask: url("/assets/icons/tag.svg") center/contain no-repeat;
+}
+.ic-clearfilter {
+    -webkit-mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
+    mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
+}
+/* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
+.btn .ic {
+    margin-right: 6px;
+    vertical-align: -2px;
+}
+.btn .editic {
+    width: 15px;
+    height: 15px;
+    margin-right: 6px;
+    vertical-align: -2px;
+}
+/* compteur de quantité : icônes +/- centrées dans les boutons 28px */
+.qty-ctl button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.qty-ctl button .ic {
+    width: 14px;
+    height: 14px;
+}
 .pillrow {
     display: flex;
     gap: 4px;
