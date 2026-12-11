@@ -6,17 +6,20 @@ const TIMEOUT_MS = 60000;
 
 /**
  * Appel chat completions avec tools (format function calling compatible Mistral).
+ * @param {object} o.signal AbortSignal externe optionnel (bouton « Arrêter » de l'agent)
  * @returns {Promise<object>} message de choices[0] ({role, content, tool_calls?})
  */
-export async function mistralChat({ apiKey, model, messages, tools }) {
+export async function mistralChat({ apiKey, model, messages, tools, signal }) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const signals = [ctrl.signal, signal].filter(Boolean);
+  const combined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
   try {
     const r = await fetch(MISTRAL_BASE + '/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', temperature: 0.2 }),
-      signal: ctrl.signal,
+      signal: combined,
     });
     const j = await r.json().catch(() => null);
     if (!r.ok) {

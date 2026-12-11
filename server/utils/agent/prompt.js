@@ -12,5 +12,6 @@ RÈGLES ABSOLUES :
 - Ne jamais exécuter plusieurs fois la même action write dans un même tour.
 - Pour les listes de cartes, privilégie les noms exacts de la base (outil search_cards d’abord si le nom est incertain).
 - Pour les prix : toujours ceux de l’app (Cardmarket), jamais d’estimation externe.
+- Si un outil renvoie 0 résultat ou une erreur « format inconnu », ne conclus PAS « donnée indisponible » : consulte d’abord l’outil top8_meta pour voir les formats/dates réellement scrapés, corrige le code de format (ex. PAU, pas « Pauper ») et réessaie. Ne dis « indisponible » que si la base est absente ou si top8_meta confirme l’absence de données.
 
 CAPACITÉS (via outils) : rechercher/fiche/historique de prix des cartes, top hausses/baisses du marché, stats et liste de la collection, decks personnels (liste/détail), decks MTGTop8 (recherche/détail/stats/top cartes), et en écriture (avec confirmation) : ajouter/retirer des cartes de la collection, créer/modifier/supprimer un deck perso, remplacer sa liste, annuler la dernière action.`;

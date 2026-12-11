@@ -11,7 +11,7 @@
    - POST /api/agent/test                 -> test de la clé (liste des modèles) */
 import { sendJson } from '../utils/http.js';
 import * as store from '../utils/agent/store.js';
-import { runTurn, confirmPending } from '../utils/agent/loop.js';
+import { runTurn, confirmPending, stopChat, progressOf } from '../utils/agent/loop.js';
 import { mistralTest } from '../utils/agent/llm.js';
 import { MAX_MESSAGE } from '../utils/agent/prompt.js';
 
@@ -48,6 +48,39 @@ export async function apiAgentConfirm(req, res) {
 
 export function apiAgentChats(req, res) {
   sendJson(res, 200, { ok: true, chats: store.listChats() });
+}
+
+/** Crée un chat vide (permet au client de poller la progression dès le 1er tour). */
+export function apiAgentChatNew(req, res) {
+  try {
+    const err = badBody(req); if (err) throw err;
+    const title = String((req.body || {}).title || 'Nouveau chat').slice(0, 80);
+    const id = store.createChat(title);
+    sendJson(res, 200, { ok: true, chat_id: id });
+  } catch (e) {
+    sendJson(res, e.status || 500, { ok: false, error: String(e.message || e) });
+  }
+}
+
+/** Bouton « Arrêter » : aborte le tour en cours sur ce chat. */
+export function apiAgentStop(req, res) {
+  try {
+    const err = badBody(req); if (err) throw err;
+    const id = parseInt((req.body || {}).chat_id || '', 10);
+    if (!id || !store.getChat(id)) return sendJson(res, 404, { ok: false, error: 'chat inconnu' });
+    sendJson(res, 200, { ok: true, stopped: stopChat(id) });
+  } catch (e) {
+    sendJson(res, e.status || 500, { ok: false, error: String(e.message || e) });
+  }
+}
+
+/** Progression du tour en cours (poll client ~1 s) : étape, outil courant, statut, pending. */
+export function apiAgentProgress(req, res) {
+  const id = parseInt((req.query || {}).chat_id || '', 10);
+  if (!id) return sendJson(res, 400, { ok: false, error: 'chat_id requis' });
+  const chat = store.getChat(id);
+  if (!chat) return sendJson(res, 404, { ok: false, error: 'chat inconnu' });
+  sendJson(res, 200, { ok: true, chat_id: id, ...progressOf(id), pending: store.pendingForChat(id) });
 }
 
 export function apiAgentChatGet(req, res) {

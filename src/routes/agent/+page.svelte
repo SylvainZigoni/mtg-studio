@@ -3,8 +3,11 @@
 	   - outils 'read' : exécutés direct, la trace apparaît sous le message assistant ;
 	   - outils 'write' : carte de confirmation (pending) -> Confirmer/Refuser -> /api/agent/confirm ;
 	   - historique persisté serveur (mtg_data.db, table agent_messages). */
-	import { onMount } from 'svelte';
-	import { agentChats, agentChatGet, agentSend, agentConfirm, agentDeleteChat } from '#lib/api/agent.js';
+	import { onMount, onDestroy } from 'svelte';
+	import {
+		agentChats, agentChatGet, agentSend, agentConfirm, agentDeleteChat,
+		agentChatNew, agentStop, agentProgress,
+	} from '#lib/api/agent.js';
 
 	let chats = $state([]);
 	let chatId = $state(null);
@@ -15,8 +18,11 @@
 	let error = $state('');
 	let needKey = $state(false);
 	let listEl = $state(null);
+	let progress = $state(null); // {busy, step, maxSteps, lastTool, status, pending}
+	let pollTimer = $state(null);
 
 	onMount(loadChats);
+	onDestroy(stopPoll);
 
 	async function loadChats() {
 		try {
@@ -42,13 +48,50 @@
 		scrollBottom();
 	}
 
-	function newChat() {
-		chatId = null;
+	async function newChat() {
+		stopPoll();
+		try {
+			const j = await agentChatNew();
+			chatId = j.chat_id;
+		} catch {
+			chatId = null; // créé à l'envoi si l'API a échoué
+		}
 		messages = [];
 		pending = null;
+		progress = null;
 		error = '';
 		needKey = false;
 		input = '';
+		await loadChats();
+	}
+
+	function startPoll() {
+		stopPoll();
+		pollTimer = setInterval(refreshProgress, 800);
+	}
+	function stopPoll() {
+		if (pollTimer) {
+			clearInterval(pollTimer);
+			pollTimer = null;
+		}
+	}
+	async function refreshProgress() {
+		if (!chatId) return;
+		try {
+			const j = await agentProgress(chatId);
+			progress = j;
+			if (j.pending && !pending) pending = j.pending;
+		} catch {
+			/* chat supprimé entre-temps */
+		}
+	}
+	async function stop() {
+		if (!chatId) return;
+		try {
+			await agentStop(chatId);
+		} catch (e) {
+			error = e.message || String(e);
+		}
 	}
 
 	async function send() {
@@ -58,6 +101,11 @@
 		busy = true;
 		error = '';
 		try {
+			if (!chatId) {
+				const nc = await agentChatNew();
+				chatId = nc.chat_id;
+			}
+			startPoll();
 			const j = await agentSend(chatId, text);
 			chatId = j.chat_id;
 			messages = j.messages || [];
@@ -69,6 +117,8 @@
 			error = e.message || String(e);
 		} finally {
 			busy = false;
+			stopPoll();
+			if (chatId) refreshProgress();
 			scrollBottom();
 		}
 	}
@@ -148,6 +198,18 @@
 			<div class="banner err">{error}</div>
 		{/if}
 
+		{#if busy && progress}
+			<div class="progress">
+				<div class="pbar"><div class="pfill" style="width:{Math.min(100, Math.round((progress.step / progress.maxSteps) * 100))}%"></div></div>
+				<div class="plabel">Étape {progress.step}/{progress.maxSteps} — {progress.status}{#if progress.lastTool} · dernier outil : {progress.lastTool}{/if}</div>
+			</div>
+		{:else if pending}
+			<div class="progress">
+				<div class="pbar"><div class="pfill wait" style="width:100%"></div></div>
+				<div class="plabel">En attente de ta confirmation…</div>
+			</div>
+		{/if}
+
 		<div class="msgs" bind:this={listEl}>
 			{#if !messages.length && !busy}
 				<div class="empty">Posez une question à l’agent : « quelles cartes ont le plus monté ce mois-ci ? », « ajoute 4 Foudre à ma collection », « compare mes 2 derniers decks »…</div>
@@ -205,6 +267,9 @@
 				maxlength="4000"
 				onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())}
 			/>
+			{#if busy}
+				<button class="btn ghost stop" onclick={stop} title="Arrêter le tour en cours">⏹ Arrêter</button>
+			{/if}
 			<button class="btn send" onclick={send} disabled={busy || !input.trim()}>Envoyer</button>
 		</div>
 	</main>
@@ -292,6 +357,38 @@
 	.banner.err {
 		background: rgba(255, 91, 106, 0.12);
 		color: var(--bad);
+	}
+	.progress {
+		padding: 6px 14px 0;
+	}
+	.pbar {
+		height: 6px;
+		border-radius: 4px;
+		background: var(--bg);
+		border: 1px solid var(--border);
+		overflow: hidden;
+	}
+	.pfill {
+		height: 100%;
+		background: var(--accent);
+		transition: width 0.4s ease;
+	}
+	.pfill.wait {
+		background: var(--warn);
+		opacity: 0.7;
+	}
+	.plabel {
+		font-size: 11px;
+		color: var(--muted);
+		margin-top: 3px;
+	}
+	.stop {
+		border: 1px solid var(--bad);
+		color: var(--bad);
+		border-radius: 10px;
+		padding: 0 14px;
+		background: none;
+		font-weight: 600;
 	}
 	.msgs {
 		flex: 1;

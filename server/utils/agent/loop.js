@@ -2,7 +2,10 @@
    Mistral avec les outils -> exécution des outils 'read' -> les outils 'write' créent une
    ligne agent_pending et INTERROMPENT la boucle ; la confirmation (confirmPending) exécute
    l’outil, écrit l’audit_log (undo) puis RELANCE la boucle.
-   L’historique est reconstruit depuis la BDD à chaque étape : la boucle survit à un restart. */
+   L’historique est reconstruit depuis la BDD à chaque étape : la boucle survit à un restart.
+   - arrêt : stopChat(chatId) aborte l’appel Mistral en cours + un flag fait sortir la boucle
+     entre les étapes -> {stopped:true} ; le client a un bouton « Arrêter ».
+   - progression : progressOf(chatId) exposé via GET /api/agent/progress (poll client 1 s). */
 import crypto from 'node:crypto';
 import { SYSTEM_PROMPT, DEFAULT_MODEL } from './prompt.js';
 import { TOOLS, findTool, toolSchemasForApi, executeTool } from './tools.js';
@@ -11,7 +14,26 @@ import { mistralChat } from './llm.js';
 import * as store from './store.js';
 
 const MAX_STEPS = 10;
-const busy = new Set(); // chat_id en cours (409 si re-entry)
+const busy = new Set();                 // chat_id en cours (409 si re-entry)
+const aborts = new Map();               // chat_id -> AbortController (bouton Arrêter)
+const progress = new Map();              // chat_id -> {busy, step, maxSteps, lastTool, status}
+
+export function progressOf(chatId) {
+  const p = progress.get(chatId);
+  return p || { busy: false, step: 0, maxSteps: MAX_STEPS, lastTool: null, status: 'inactif' };
+}
+function setProgress(chatId, patch) {
+  progress.set(chatId, { ...progressOf(chatId), ...patch });
+}
+
+/** Arrête un tour en cours (bouton « Arrêter »). Retourne true si un tour était en cours. */
+export function stopChat(chatId) {
+  const ctrl = aborts.get(chatId);
+  if (!ctrl) return false;
+  ctrl.abort();
+  setProgress(chatId, { status: 'arrêt demandé…' });
+  return true;
+}
 
 function toApiMessages(chatId) {
   const out = [{ role: 'system', content: SYSTEM_PROMPT }];
@@ -27,24 +49,41 @@ function toApiMessages(chatId) {
   return out;
 }
 
-async function loop(chatId) {
+async function loop(chatId, signal) {
   const key = store.getAgentSetting('mistral_api_key');
   if (!key) {
     return { needKey: true, done: true, error: 'Clé API Mistral absente : renseignez-la dans Paramètres → Agent IA (compte gratuit sur console.mistral.ai).' };
   }
   const model = store.getAgentSetting('model') || DEFAULT_MODEL;
   for (let step = 0; step < MAX_STEPS; step++) {
+    if (signal && signal.aborted) {
+      store.appendMessage(chatId, { role: 'assistant', content: '⏹ Tour interrompu par l’utilisateur.' });
+      return { stopped: true, done: true, reply: '⏹ Tour interrompu par l’utilisateur.' };
+    }
+    setProgress(chatId, { busy: true, step: step + 1, maxSteps: MAX_STEPS, status: 'appel au modèle…', lastTool: progressOf(chatId).lastTool });
     let msg;
     try {
-      msg = await mistralChat({ apiKey: key, model, messages: toApiMessages(chatId), tools: toolSchemasForApi() });
+      msg = await mistralChat({ apiKey: key, model, messages: toApiMessages(chatId), tools: toolSchemasForApi(), signal });
     } catch (e) {
+      if (signal && signal.aborted) {
+        store.appendMessage(chatId, { role: 'assistant', content: '⏹ Tour interrompu par l’utilisateur.' });
+        return { stopped: true, done: true, reply: '⏹ Tour interrompu par l’utilisateur.' };
+      }
       return { done: true, apiError: true, error: String(e.message || e) };
     }
+    if (signal && signal.aborted) {
+      store.appendMessage(chatId, { role: 'assistant', content: '⏹ Tour interrompu par l’utilisateur.' });
+      return { stopped: true, done: true, reply: '⏹ Tour interrompu par l’utilisateur.' };
+    }
     store.appendMessage(chatId, { role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls || null });
-    if (!msg.tool_calls || !msg.tool_calls.length) return { done: true, reply: msg.content || '' };
+    if (!msg.tool_calls || !msg.tool_calls.length) {
+      setProgress(chatId, { status: 'terminé' });
+      return { done: true, reply: msg.content || '' };
+    }
 
     let pending = null;
     for (const tc of msg.tool_calls) {
+      if (signal && signal.aborted) break;
       const tool = findTool(tc.function && tc.function.name);
       let raw = null;
       try { raw = JSON.parse(tc.function.arguments || '{}'); } catch { raw = null; }
@@ -62,28 +101,45 @@ async function loop(chatId) {
           id: crypto.randomUUID(), chatId, tool: tool.name, toolCallId: tc.id,
           params: v.value, summary: tool.describe ? tool.describe(v.value) : tool.name,
         });
+        setProgress(chatId, { status: `confirmation requise : ${tool.name}` });
         break; // la boucle s’interrompt : confirmation humaine requise
       }
+      setProgress(chatId, { status: `outil ${tool.name}…`, lastTool: tool.name });
       const res = await executeTool(tool, v.value);
       store.appendMessage(chatId, { role: 'tool', tool_call_id: tc.id, name: tool.name, content: JSON.stringify(res).slice(0, 8000) });
+    }
+    if (signal && signal.aborted) {
+      store.appendMessage(chatId, { role: 'assistant', content: '⏹ Tour interrompu par l’utilisateur.' });
+      return { stopped: true, done: true, reply: '⏹ Tour interrompu par l’utilisateur.' };
     }
     if (pending) {
       return { pending: { id: pending.id, tool: pending.tool, summary: pending.summary, params: JSON.parse(pending.params) } };
     }
   }
+  setProgress(chatId, { status: 'terminé (limite d’étapes)' });
   return { done: true, reply: '(nombre maximal d’étapes atteint — reformulez votre demande plus précisément)' };
+}
+
+/** Enveloppe d’exécution d’un tour avec gestion busy/abort/progress. */
+async function runLoop(chatId, fn) {
+  if (busy.has(chatId)) { const e = new Error('un tour est déjà en cours pour ce chat'); e.status = 409; throw e; }
+  const ctrl = new AbortController();
+  busy.add(chatId);
+  aborts.set(chatId, ctrl);
+  setProgress(chatId, { busy: true, step: 0, maxSteps: MAX_STEPS, status: 'démarrage…', lastTool: null });
+  try {
+    return await fn(ctrl.signal);
+  } finally {
+    busy.delete(chatId);
+    aborts.delete(chatId);
+    setProgress(chatId, { busy: false });
+  }
 }
 
 /** Nouveau tour utilisateur sur un chat (créé par le contrôleur si besoin). */
 export async function runTurn(chatId, userText) {
-  if (busy.has(chatId)) { const e = new Error('un tour est déjà en cours pour ce chat'); e.status = 409; throw e; }
-  busy.add(chatId);
-  try {
-    store.appendMessage(chatId, { role: 'user', content: userText });
-    return await loop(chatId);
-  } finally {
-    busy.delete(chatId);
-  }
+  store.appendMessage(chatId, { role: 'user', content: userText });
+  return runLoop(chatId, (signal) => loop(chatId, signal));
 }
 
 /** Confirmation (ou refus) d’une action write en attente, puis reprise de la boucle. */
@@ -104,12 +160,6 @@ export async function confirmPending(pendingId, approved) {
   } else {
     store.appendMessage(chatId, { role: 'tool', tool_call_id: p.tool_call_id, name: p.tool, content: JSON.stringify({ ok: false, refused: true, error: 'action refusée par l’utilisateur' }) });
   }
-  if (busy.has(chatId)) { const e = new Error('un tour est déjà en cours pour ce chat'); e.status = 409; throw e; }
-  busy.add(chatId);
-  try {
-    const r = await loop(chatId);
-    return { chatId, ...r };
-  } finally {
-    busy.delete(chatId);
-  }
+  const r = await runLoop(chatId, (signal) => loop(chatId, signal));
+  return { chatId, ...r };
 }

@@ -7,6 +7,9 @@ export const agentChatGet = (chatId) => apiGet('/api/agent/chat' + qs({ chat_id:
 export const agentSend = (chatId, message) => apiPost('/api/agent/chat', { chat_id: chatId || undefined, message });
 export const agentConfirm = (pendingId, approved) => apiPost('/api/agent/confirm', { pending_id: pendingId, approved });
 export const agentDeleteChat = (chatId) => apiPost('/api/agent/chat/delete', { chat_id: chatId });
+export const agentChatNew = (title) => apiPost('/api/agent/chat/new', { title });
+export const agentStop = (chatId) => apiPost('/api/agent/stop', { chat_id: chatId });
+export const agentProgress = (chatId) => apiGet('/api/agent/progress' + qs({ chat_id: chatId }));
 export const agentSettingsGet = () => apiGet('/api/agent/settings');
 /** apiKey vide = garder la clé existante ; clearKey=true pour l'effacer. */
 export const agentSettingsSave = ({ apiKey, model, clearKey }) =>

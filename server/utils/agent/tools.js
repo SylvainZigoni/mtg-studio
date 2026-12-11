@@ -6,7 +6,7 @@
    Les outils renvoient {ok:false, error:'…'} quand une base est absente (message avec la
    commande à lancer, comme les endpoints 503 existants) : le LLM le reformule à l'utilisateur. */
 import fs from 'node:fs';
-import { getDb, normName, dataMtimeMs } from '../db.js';
+import { getDb, normName, dataMtimeMs, collectionQtyMap } from '../db.js';
 import { loadState, saveState } from '../../controllers/stateController.js';
 import {
   collEntries, saveEntries, keyOf, normEntry, metaFor, priceOf,
@@ -59,6 +59,20 @@ function parseDeckList(list) {
     const m = x.match(/^(\d+)x (.+)$/);
     return m ? { name: m[2].trim(), qty: parseInt(m[1], 10) } : { name: x, qty: 1 };
   });
+}
+
+/* ---------- top8 : validation des codes format + hints (évite les faux « indisponible ») ---------- */
+function validFmt(c, fmt) {
+  return c.prepare('SELECT code, name FROM formats WHERE UPPER(code)=UPPER(?)').get(String(fmt || '').trim()) || null;
+}
+function fmtError(c, fmt) {
+  const codes = c.prepare('SELECT code, name FROM formats ORDER BY code').all();
+  return { ok: false, error: `format inconnu "${fmt}" — codes valides : ${codes.map((f) => `${f.code}=${f.name}`).join(', ')}` };
+}
+function top8Hint(c) {
+  const formats = c.prepare('SELECT f.code, f.name, COUNT(d.did) n FROM formats f LEFT JOIN decks d ON d.format=f.code AND d.fetched=1 GROUP BY f.code ORDER BY n DESC').all();
+  const dr = c.prepare('SELECT MIN(event_date) a, MAX(event_date) b FROM events WHERE fetched=1').get();
+  return { formats, dateMin: dr.a || null, dateMax: dr.b || null };
 }
 
 /* ---------- undo (appliqué par l'outil undo_last après confirmation) ---------- */
@@ -252,15 +266,16 @@ export const TOOLS = [
     run({ q = '', card = '', fmt = '', dateFrom = '', dateTo = '', sort = 'date', order = 'desc', limit = 20 }) {
       if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
       const c = getSnapshotDb();
+      if (fmt) { const f = validFmt(c, fmt); if (!f) return fmtError(c, fmt); fmt = f.code; }
       const where = ['d.fetched = 1'], args = [];
-      if (fmt) { where.push('d.format = ?'); args.push(fmt.toUpperCase()); }
+      if (fmt) { where.push('d.format = ?'); args.push(fmt); }
       if (q) { const like = '%' + escLike(q) + '%'; where.push("(d.deck_name LIKE ? ESCAPE '\\' OR d.player LIKE ? ESCAPE '\\' OR d.archetype LIKE ? ESCAPE '\\')"); args.push(like, like, like); }
       if (card) { where.push('EXISTS (SELECT 1 FROM deck_cards dc WHERE dc.did = d.did AND dc.card = ? COLLATE NOCASE)'); args.push(card); }
       if (dateFrom) { where.push('e.event_date >= ?'); args.push(dateFrom); }
       if (dateTo) { where.push('e.event_date <= ?'); args.push(dateTo); }
       const sortCol = { date: 'e.event_date', rank: 'd.rank', name: 'd.deck_name', player: 'd.player', players: 'e.players' }[sort] || 'e.event_date';
       const rows = c.prepare(`SELECT d.did, d.format, d.rank, d.deck_name, d.archetype, d.player, e.name AS event, e.place, e.event_date, d.eid, e.players FROM decks d JOIN events e ON e.eid = d.eid WHERE ${where.join(' AND ')} ORDER BY ${sortCol} ${order}, d.did ${order} LIMIT ?`).all(...args, limit);
-      return { ok: true, n: rows.length, decks: rows };
+      return { ok: true, n: rows.length, decks: rows, ...(rows.length ? {} : { hint: top8Hint(c) }) };
     },
   },
   {
@@ -287,15 +302,16 @@ export const TOOLS = [
     run({ fmt = '', dateFrom = '', dateTo = '' }) {
       if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
       const c = getSnapshotDb();
+      if (fmt) { const f = validFmt(c, fmt); if (!f) return fmtError(c, fmt); fmt = f.code; }
       const w = ['d.fetched = 1'], args = [];
-      if (fmt) { w.push('d.format = ?'); args.push(fmt.toUpperCase()); }
+      if (fmt) { w.push('d.format = ?'); args.push(fmt); }
       if (dateFrom) { w.push('e.event_date >= ?'); args.push(dateFrom); }
       if (dateTo) { w.push('e.event_date <= ?'); args.push(dateTo); }
       const from = 'FROM decks d JOIN events e ON e.eid = d.eid WHERE ' + w.join(' AND ');
       const total = c.prepare('SELECT COUNT(*) n ' + from).get(...args).n;
       const archetypes = c.prepare('SELECT d.archetype a, COUNT(*) n ' + from + ' GROUP BY d.archetype ORDER BY n DESC LIMIT 20').all(...args).map((r) => ({ arch: r.a || '(sans archétype)', n: r.n }));
       const formats = c.prepare('SELECT d.format f, COUNT(*) n ' + from + ' GROUP BY d.format ORDER BY n DESC').all(...args).map((r) => ({ code: r.f, n: r.n }));
-      return { ok: true, total, archetypes, formats };
+      return { ok: true, total, archetypes, formats, ...(total ? {} : { hint: top8Hint(c) }) };
     },
   },
   {
@@ -305,12 +321,44 @@ export const TOOLS = [
     run({ fmt = '', dateFrom = '', dateTo = '', limit = 20 }) {
       if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
       const c = getSnapshotDb();
+      if (fmt) { const f = validFmt(c, fmt); if (!f) return fmtError(c, fmt); fmt = f.code; }
       const where = ["dc.board = 'main'", 'd.fetched = 1'], args = [];
-      if (fmt) { where.push('d.format = ?'); args.push(fmt.toUpperCase()); }
+      if (fmt) { where.push('d.format = ?'); args.push(fmt); }
       if (dateFrom) { where.push('e.event_date >= ?'); args.push(dateFrom); }
       if (dateTo) { where.push('e.event_date <= ?'); args.push(dateTo); }
       const cards = c.prepare('SELECT dc.card card, SUM(dc.qty) qty, COUNT(DISTINCT dc.did) decks FROM deck_cards dc JOIN decks d ON d.did = dc.did JOIN events e ON e.eid = d.eid WHERE ' + where.join(' AND ') + ' GROUP BY dc.card ORDER BY qty DESC LIMIT ?').all(...args, limit);
-      return { ok: true, cards };
+      return { ok: true, cards, ...(cards.length ? {} : { hint: top8Hint(c) }) };
+    },
+  },
+  {
+    name: 'top8_meta', permission: 'read',
+    description: 'Métadonnées de la base MTGTop8 locale : formats scrapés (code + nom + compteurs events/decks), plage de dates min/max. À consulter AVANT toute question sur les decks MTGTop8 pour savoir ce qui est disponible (ex. « quels formats/années sont scrapés ? »). Codes de format : ex. MO=Modern, PAU=Pauper.',
+    parameters: { type: 'object', properties: {} },
+    run() {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      const c = getSnapshotDb();
+      const formats = c.prepare(`SELECT f.code, f.name, f.meta_2026,
+          (SELECT COUNT(*) FROM events e WHERE e.format=f.code) events,
+          (SELECT COUNT(*) FROM decks d WHERE d.format=f.code AND d.fetched=1) decks
+        FROM formats f ORDER BY decks DESC`).all();
+      const totalDecks = c.prepare('SELECT COUNT(*) n FROM decks WHERE fetched=1').get().n;
+      const dr = c.prepare('SELECT MIN(event_date) a, MAX(event_date) b FROM events WHERE fetched=1').get();
+      return { ok: true, totalDecks, dateMin: dr.a || null, dateMax: dr.b || null, formats };
+    },
+  },
+  {
+    name: 'missing_in_collection', permission: 'read',
+    description: 'Parmi une liste de noms de cartes, renvoie celles qui sont ABSENTES de la collection (quantité possédée = 0, toutes finitions confondues). Ex. « lesquelles de ces cartes me manquent ? »',
+    parameters: { type: 'object', properties: { names: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 100 } } }, required: ['names'] },
+    run({ names }) {
+      const owned = collectionQtyMap(); // norm -> qty totale
+      const missing = [], present = [];
+      for (const n of names) {
+        const k = normName(n);
+        if (owned.has(k) && owned.get(k) > 0) present.push(n);
+        else missing.push(n);
+      }
+      return { ok: true, missing, present, nMissing: missing.length };
     },
   },
 
