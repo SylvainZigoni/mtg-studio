@@ -218,6 +218,38 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	background: var(--accent-soft);
 	outline: 1px solid var(--accent);
 }
+/* switch icon-only à 2 états (ex. Cartes/Éditions du Marché) : même pattern que #theme-toggle */
+.modeswitch {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	background: var(--panel2);
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	height: 36px;
+	padding: 0 7px;
+	cursor: pointer;
+}
+.modeswitch .tcell {
+	width: 30px;
+	height: 26px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0.45;
+	color: var(--text);
+}
+.modeswitch .tcell.active {
+	opacity: 1;
+	background: var(--accent-soft);
+	outline: 1px solid var(--accent);
+	color: var(--accent);
+}
+.modeswitch .ic {
+	width: var(--ic-btn);
+	height: var(--ic-btn);
+}
 /* titre MTG Studio : à droite du bouton ☰, visible uniquement menu déplié
    (tronqué sinon par overflow-x: hidden du panneau) */
 .side-title {

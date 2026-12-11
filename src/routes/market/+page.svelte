@@ -337,10 +337,16 @@
 <div class="panel">
 	<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
 		<h3 style="margin:0">Marché — évolutions de prix Cardmarket</h3>
-		<div class="row" style="gap:6px">
-			<span class="binderchip" class:active={mk.mode === 'cartes'} role="button" tabindex="0" onclick={() => setMode('cartes')} onkeydown={(e) => e.key === 'Enter' && setMode('cartes')}><i class="ic ic-card" aria-hidden="true"></i>Cartes</span>
-			<span class="binderchip" class:active={mk.mode === 'editions'} role="button" tabindex="0" onclick={() => setMode('editions')} onkeydown={(e) => e.key === 'Enter' && setMode('editions')}><i class="ic ic-etagere" aria-hidden="true"></i>Éditions</span>
-		</div>
+		<button
+			type="button"
+			class="modeswitch"
+			title={mk.mode === 'cartes' ? 'Passer en vue Éditions' : 'Passer en vue Cartes'}
+			aria-label="Basculer entre les vues Cartes et Éditions"
+			onclick={() => setMode(mk.mode === 'cartes' ? 'editions' : 'cartes')}
+		>
+			<span class="tcell" class:active={mk.mode === 'cartes'} title="Cartes"><i class="ic ic-card" aria-hidden="true"></i></span>
+			<span class="tcell" class:active={mk.mode === 'editions'} title="Éditions"><i class="ic ic-etagere" aria-hidden="true"></i></span>
+		</button>
 	</div>
 	{#if mk.mode === 'cartes'}
 		<div class="filterbar">
