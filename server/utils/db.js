@@ -17,6 +17,13 @@ export function getDb() {
     db.exec(`CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at REAL)`);
     db.exec(`CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, v TEXT)`);
     db.exec(`CREATE TABLE IF NOT EXISTS mkm_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    // agent IA (voir server/utils/agent/) : réglages (clé jamais renvoyée en clair), chats,
+    // messages, actions write en attente de confirmation, piste d'audit (undo)
+    db.exec(`CREATE TABLE IF NOT EXISTS agent_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS agent_chats (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS agent_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL, role TEXT NOT NULL, content TEXT, tool_calls TEXT, tool_call_id TEXT, name TEXT, created_at REAL NOT NULL)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS agent_pending (id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, tool TEXT NOT NULL, tool_call_id TEXT, params TEXT NOT NULL, summary TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at REAL NOT NULL, resolved_at REAL)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, tool TEXT NOT NULL, params TEXT, decision TEXT, result TEXT, undo TEXT, undone INTEGER NOT NULL DEFAULT 0)`);
   }
   return db;
 }

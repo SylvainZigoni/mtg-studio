@@ -49,8 +49,11 @@ uniquement hors `server/`. Le serveur Node sert le **build statique** (`build/`,
 ```
 MTG Studio/                  racine du dépôt
 ├── server/                  serveur HTTP (stdlib Node, pas de npm) : server.js, app.js + routes/ controllers/ middleware/ utils/
+│   └── utils/agent/         agent IA Mistral : tools.js (outils read/write + handlers SQL bindés),
+│                              llm.js (fetch api.mistral.ai, allowlist MISTRAL_BASE), prompt.js, loop.js (ReAct),
+│                              validate.js, store.js (tables agent_* + audit_log)
 │                            Sert aussi le build statique : build/ (SPA, fallback 200.html) + /assets/* depuis la racine
-├── src/                     client SvelteKit (routes/, lib/, app.html, app.css) — tout le front est ici
+├── src/                     client SvelteKit (routes/ dont agent/, lib/ dont api/agent.js, app.html, app.css) — tout le front est ici
 ├── static/                  fichiers copiés tels quels dans build/ (favicon.svg)
 ├── build/                   build statique du client (npm run build, gitigné) — servi par le serveur Node sur :3000
 ├── assets/                  icônes + cache local des images de cartes (assets/cards/ gitigné) — servi en /assets/*
@@ -94,3 +97,4 @@ Base de travail = `developpement` (jamais `main` directement), une branche `dev-
 - Mise à jour hebdo des prix/decks gérée via `scripts/price_seed.py weekly` + Planificateur de tâches Windows (`0 9 * * 1` recommandé).
 - Thèmes UI : uniquement `darkmode` (défaut) et `lightmode` (ex « Refreshing Summer fun »), switch dans la topbar (`#theme-toggle` dans `src/routes/+layout.svelte`, icônes `assets/sun.svg` = lightmode / `assets/moon.svg` = darkmode, store `#lib/stores/theme.js`) ; les anciens ids localStorage sont migrés (`refreshing-summer` → `lightmode`, autres → `darkmode`).
 - La popup carte unique (`CardInfoModal`) est le seul point d'entrée fiche carte.
+- **Agent IA (2026-12, branche `dev-agent-ia`)** : page `/agent` (menu « Agent IA »), chat Mistral en tool-calling. Outils `read` auto, `write` avec confirmation (`agent_pending`) + `audit_log` (undo). Clé API stockée dans `mtg_data.db.agent_settings`, jamais renvoyée en clair (GET masquée), envoyée uniquement à `https://api.mistral.ai` (allowlist `MISTRAL_BASE` — aucune URL du client/LLM). Le LLM ne fait jamais de SQL (handlers bindés dans `server/utils/agent/tools.js`). Voir `API.md` §2 « Agent IA ».

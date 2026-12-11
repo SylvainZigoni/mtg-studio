@@ -103,6 +103,12 @@ Spécifique à cette session (Vibe) : ne jamais copier-coller une ancre depuis `
 
 - Point de prix « aberrant » = `<= 0 €` uniquement ; les vrais prix bas (0,02–0,09 €) doivent calculer une évolution (flat, %).
 
+### Agent IA (Mistral)
+
+- Appels sortants de l'agent = **uniquement** `https://api.mistral.ai` (constante `MISTRAL_BASE` dans `server/utils/agent/llm.js`, allowlist) : jamais d'URL fournie par le client ou le LLM (anti-SSRF). `fetch` global Node ≥ 22.5, timeout `AbortController` — `server/` reste stdlib.
+- Clé API Mistral stockée dans `mtg_data.db.agent_settings` : **jamais loguée, jamais renvoyée en clair** (`GET /api/agent/settings` masquée), jamais dans un `.env` ni dans le client. Ne pas la committer (pattern `api[_-]?key` du skill security-check).
+- Le LLM ne produit jamais de SQL : paramètres validés (`validate.js`) puis handlers bindés dans `server/utils/agent/tools.js`. Les outils `write` passent par confirmation (`agent_pending`) + `audit_log`.
+
 ## Avant de coder
 
 - Rechercher dans le code existant si la fonction ou l'endpoint demandé existe déjà (grep sur le nom, la route, la ressource) avant d'en écrire un nouveau ; si une fonction proche existe, la réutiliser ou la généraliser, jamais de parallèle. Lire `API.md` pour savoir quelle base/endpoint fournit la donnée.
