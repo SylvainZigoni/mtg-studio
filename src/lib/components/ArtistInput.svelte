@@ -81,8 +81,4 @@
 	.suggbox input {
 		padding-left: 28px;
 	}
-	.suggestions .ic {
-		margin-right: 6px;
-		vertical-align: -1px;
-	}
 </style>

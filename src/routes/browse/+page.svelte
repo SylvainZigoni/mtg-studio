@@ -743,7 +743,7 @@
 			</div>
 		{/if}
 		<div class="filterbar">
-			<div class="suggbox" style="flex:1;min-width:260px">
+			<div class="suggbox has-ic" style="flex:1;min-width:260px">
 				<i class="ic ic-search q-ic" aria-hidden="true"></i>
 				<input
 					type="text"
@@ -900,23 +900,7 @@
 		min-width: 220px;
 		padding: 6px 10px 6px 28px;
 	}
-	.suggestions .ic {
-		margin-right: 6px;
-		vertical-align: -1px;
-	}
-	/* champ requête Scryfall : icône search à l'intérieur */
-	.q-ic {
-		position: absolute;
-		left: 10px;
-		top: 9px;
-		width: 14px;
-		height: 14px;
-		color: var(--muted);
-		pointer-events: none;
-	}
-	.suggbox input {
-		padding-left: 30px;
-	}
+	/* .suggestions .ic, .q-ic et .suggbox.has-ic input : définis globalement dans app.css */
 	/* .selwrap/.sel-ic : définis globalement dans app.css (partagés avec la vue decks) */
 	.tabs button {
 		background: var(--panel2);

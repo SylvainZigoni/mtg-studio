@@ -159,10 +159,6 @@
 	.side-search .suggestions {
 		z-index: 96; /* au-dessus du contenu de la sidebar */
 	}
-	.side-search .suggestions .ic {
-		margin-right: 6px;
-		vertical-align: -1px;
-	}
 	.side-search .sugkind {
 		margin-left: auto;
 		font-size: 11px;
