@@ -46,6 +46,7 @@ body {
 	--border: #2e3547;
 	--radius: 12px;
 	--ic-btn: 18px; /* taille des icônes dans les boutons .btn */
+	--ic-sel: 18px; /* taille des icônes dans les menus déroulants (.selwrap) */
 	--accent-soft: rgba(91, 140, 255, 0.15);
 	--accent2: #a88bff;
 	--accent2-soft: rgba(124, 91, 255, 0.15);
@@ -861,7 +862,7 @@ h4 .ic,
 .archpanel h3.sub .ic {
     margin-right: 10px;
 }
-/* select avec icône à l'intérieur (extension, nombre de joueurs…) */
+/* select avec icône à l'intérieur (extension, nombre de joueurs…) : taille standard --ic-sel */
 .selwrap {
     position: relative;
     display: inline-flex;
@@ -872,26 +873,18 @@ h4 .ic,
     left: 8px;
     top: 50%;
     transform: translateY(-50%);
-    width: 13px;
-    height: 13px;
+    width: var(--ic-sel);
+    height: var(--ic-sel);
     color: var(--muted);
     pointer-events: none;
 }
-/* dropdown édition de la fiche carte : icône plus grande */
-.cp-setwrap .sel-ic {
-    width: var(--ic-btn);
-    height: var(--ic-btn);
-}
-.cp-setwrap select {
-    padding-left: 32px;
-}
 .selwrap select {
-    padding-left: 26px;
+    padding-left: calc(8px + var(--ic-sel) + 6px);
 }
 /* .filterbar select déclare padding: 6px 9px plus loin dans le fichier et écrasait
    le padding-left : spécificité plus haute pour garder la place de l'icône */
 .filterbar .selwrap select {
-    padding-left: 28px;
+    padding-left: calc(8px + var(--ic-sel) + 6px);
 }
 /* icône dans un bouton avec libellé : var(--ic-btn), alignée sur le texte */
 .btn .ic {
