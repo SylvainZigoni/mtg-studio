@@ -19,17 +19,17 @@
 	   menu replié (bande de 56 px) et son libellé dans le menu déplié (250 px) */
 	/** @type {any[]} */
 	const NAV = [
-		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: '🔎' },
-		{ route: '/collection', label: 'Collection', icon: '🃏' },
-		{ route: '/statscoll', label: 'Statistiques collection', icon: '📊' },
-		{ route: '/browse', label: 'Extensions', icon: '📦' },
-		{ route: '/decks', label: 'Deck MTG Top 8', icon: '🏆' },
-		{ route: '/archetypes', label: 'Archétypes', icon: '📊' },
-		{ route: '/mydecks', label: 'Deck perso', icon: '📝' },
-		{ route: '/market', label: 'Marché', icon: '💶' },
-		{ route: '/matches', label: 'Saisir un match', icon: '⚔️' },
-		{ route: '/stats', label: 'Statistiques du joueur', icon: '📈' },
-		{ route: '/settings', label: 'Paramètres', icon: '⚙️' }
+		{ route: '/browse?mode=search', label: 'Recherche avancée', icon: 'search' },
+		{ route: '/collection', label: 'Collection', icon: 'collection' },
+		{ route: '/statscoll', label: 'Statistiques collection', icon: 'dashboard2' },
+		{ route: '/browse', label: 'Extensions', icon: 'etagere' },
+		{ route: '/decks', label: 'Deck MTG Top 8', icon: 'trophy' },
+		{ route: '/archetypes', label: 'Archétypes', icon: 'top8' },
+		{ route: '/mydecks', label: 'Deck perso', icon: 'deck' },
+		{ route: '/market', label: 'Marché', icon: 'chart' },
+		{ route: '/matches', label: 'Saisir un match', icon: 'rencontre' },
+		{ route: '/stats', label: 'Statistiques du joueur', icon: 'dashboard' },
+		{ route: '/settings', label: 'Paramètres', icon: 'settings' }
 	];
 
 	let menuopen = $state(false); // menu déplié (replié = bande d'icônes)
@@ -101,7 +101,7 @@
 		<GlobalSearch />
 		{#each NAV as item (item.route)}
 			<a class="side-link" class:active={isActive(item.route)} href={resolve(item.route)} title={item.label} data-sveltekit-preload-code="hover">
-				{item.icon}
+				<i class="nav-ic nav-ic-{item.icon}" aria-hidden="true"></i>
 				<span class="side-label">{item.label}</span>
 			</a>
 		{/each}

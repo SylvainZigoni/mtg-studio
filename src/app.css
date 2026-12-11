@@ -270,6 +270,60 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	color: var(--accent);
 	font-weight: 600;
 }
+/* icônes du menu latéral : masque CSS, la couleur vient du currentColor du lien
+   (actif = --accent, sinon --text) — lisible dans les deux thèmes */
+.nav-ic {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	background-color: currentColor;
+	-webkit-mask: center / contain no-repeat;
+	mask: center / contain no-repeat;
+}
+.nav-ic-search {
+	-webkit-mask-image: url('/assets/icons/search.svg');
+	mask-image: url('/assets/icons/search.svg');
+}
+.nav-ic-collection {
+	-webkit-mask-image: url('/assets/icons/collection.svg');
+	mask-image: url('/assets/icons/collection.svg');
+}
+.nav-ic-dashboard2 {
+	-webkit-mask-image: url('/assets/icons/dashboard%202.svg');
+	mask-image: url('/assets/icons/dashboard%202.svg');
+}
+.nav-ic-etagere {
+	-webkit-mask-image: url('/assets/icons/etagere.svg');
+	mask-image: url('/assets/icons/etagere.svg');
+}
+.nav-ic-trophy {
+	-webkit-mask-image: url('/assets/icons/trophy.svg');
+	mask-image: url('/assets/icons/trophy.svg');
+}
+.nav-ic-top8 {
+	-webkit-mask-image: url('/assets/icons/top8.svg');
+	mask-image: url('/assets/icons/top8.svg');
+}
+.nav-ic-deck {
+	-webkit-mask-image: url('/assets/icons/deck.svg');
+	mask-image: url('/assets/icons/deck.svg');
+}
+.nav-ic-chart {
+	-webkit-mask-image: url('/assets/icons/chart.svg');
+	mask-image: url('/assets/icons/chart.svg');
+}
+.nav-ic-rencontre {
+	-webkit-mask-image: url('/assets/icons/rencontre.svg');
+	mask-image: url('/assets/icons/rencontre.svg');
+}
+.nav-ic-dashboard {
+	-webkit-mask-image: url('/assets/icons/dashboard.svg');
+	mask-image: url('/assets/icons/dashboard.svg');
+}
+.nav-ic-settings {
+	-webkit-mask-image: url('/assets/icons/settings.svg');
+	mask-image: url('/assets/icons/settings.svg');
+}
 main.view {
 	padding: 18px 24px 18px calc(56px + 24px); /* poussé par le menu replié */
 	max-width: 1400px;
@@ -546,6 +600,10 @@ button.btn.danger {
     vertical-align: -1px;
     -webkit-mask: url("/assets/icons/couche.svg") center/contain no-repeat;
     mask: url("/assets/icons/couche.svg") center/contain no-repeat;
+}
+.ic-search {
+    -webkit-mask: url("/assets/icons/search.svg") center/contain no-repeat;
+    mask: url("/assets/icons/search.svg") center/contain no-repeat;
 }
 .pillrow {
     display: flex;

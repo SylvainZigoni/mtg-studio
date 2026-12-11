@@ -82,9 +82,10 @@
 </script>
 
 <div class="side-search">
+	<i class="ic ic-search side-search-ic" aria-hidden="true"></i>
 	<input
 		type="text"
-		placeholder="🔍 Carte ou artiste…"
+		placeholder="Carte ou artiste…"
 		autocomplete="off"
 		bind:value
 		oninput={onInput}
@@ -144,7 +145,16 @@
 		min-width: 0;
 		box-sizing: border-box;
 		font-size: 13px;
-		padding: 8px 10px;
+		padding: 8px 10px 8px 30px;
+	}
+	.side-search-ic {
+		position: absolute;
+		left: 10px;
+		top: 9px;
+		width: 14px;
+		height: 14px;
+		color: var(--muted);
+		pointer-events: none;
 	}
 	.side-search .suggestions {
 		z-index: 96; /* au-dessus du contenu de la sidebar */
