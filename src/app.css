@@ -770,10 +770,12 @@ button.btn.danger {
 .suggbox.has-ic input {
     padding-left: 30px;
 }
-/* icône dans un titre de section */
+/* icône dans un titre de section (h3/h4.sub) : taille bouton */
 .sub .ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
     margin-right: 6px;
-    vertical-align: -2px;
+    vertical-align: -4px;
 }
 /* icône du titre « Archétype » : taille de la majuscule du h3 (1em = 15px) */
 .archpanel h3.sub .ic-top8 {
