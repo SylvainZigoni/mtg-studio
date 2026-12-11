@@ -355,6 +355,16 @@ export const TOOLS = [
     },
   },
   {
+    name: 'collection_entries_for_card', permission: 'read',
+    description: 'Toutes les entrées de la collection pour une carte (une ligne par édition/finition/langue/condition) avec qty, foil, signed, lang, cond, set, cn, tags, prix. Pour tout détail : « combien sont foil / signées / en anglais / d’édition X ? ».',
+    parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['name'] },
+    run({ name }) {
+      const k = normName(name);
+      const entries = collEntries().filter((e) => (e.norm || normName(e.name)) === k).slice(0, 100).map(rowOf);
+      return { ok: true, name, qty: entries.reduce((s2, e) => s2 + e.qty, 0), n: entries.length, entries };
+    },
+  },
+  {
     name: 'collection_qty', permission: 'read',
     description: 'Quantité possédée d’une ou plusieurs cartes dans la collection (toutes finitions/éditions sommées). Ex. « combien de Nantuko Shade j’ai ? » → names:["Nantuko Shade"].',
     parameters: { type: 'object', properties: { names: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 100 } } }, required: ['names'] },
@@ -504,7 +514,7 @@ export const TOOLS = [
     description: 'Ajoute des cartes à la collection de l’utilisateur (fusion par édition/finition si l’entrée existe déjà). Ex. « ajoute 4 Foudre » → cards:[{name:"Foudre", qty:4}].',
     parameters: {
       type: 'object',
-      properties: { cards: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, qty: { type: 'integer', minimum: 1, maximum: 1000 }, foil: { type: 'boolean' }, set: { type: 'string', maxLength: 10 }, cn: { type: 'string', maxLength: 20 }, cond: { type: 'string', maxLength: 10 }, lang: { type: 'string', maxLength: 4 }, tags: { type: 'array', items: { type: 'string' }, maxItems: 20 } }, required: ['name'] } } },
+      properties: { cards: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, qty: { type: 'integer', minimum: 1, maximum: 1000 }, foil: { type: 'boolean' }, signed: { type: 'boolean' }, set: { type: 'string', maxLength: 10 }, cn: { type: 'string', maxLength: 20 }, cond: { type: 'string', maxLength: 10 }, lang: { type: 'string', maxLength: 4 }, tags: { type: 'array', items: { type: 'string' }, maxItems: 20 } }, required: ['name'] } } },
       required: ['cards'],
     },
     describe: (p) => `Ajouter à la collection : ${p.cards.map((c) => `${c.qty || 1}× ${c.name}${c.foil ? ' (foil)' : ''}`).join(', ')}`,
@@ -514,7 +524,7 @@ export const TOOLS = [
       for (const c of cards) {
         const r = pricesAvailable() ? resolveCard(c.name) : null;
         const e = normEntry({
-          name: r ? r.name : c.name, qty: c.qty || 1, foil: !!c.foil,
+          name: r ? r.name : c.name, qty: c.qty || 1, foil: !!c.foil, signed: !!c.signed,
           set: c.set || (r ? r.set : null), cn: c.cn ?? (r ? r.cn : null),
           cond: c.cond || 'NM', lang: c.lang || 'en', tags: c.tags || [],
         });
