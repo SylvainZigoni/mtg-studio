@@ -698,6 +698,25 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/card-shuffle.svg") center/contain no-repeat;
     mask: url("/assets/icons/card-shuffle.svg") center/contain no-repeat;
 }
+.ic-chart {
+    -webkit-mask: url("/assets/icons/chart.svg") center/contain no-repeat;
+    mask: url("/assets/icons/chart.svg") center/contain no-repeat;
+}
+.ic-dashboard {
+    -webkit-mask: url("/assets/icons/dashboard.svg") center/contain no-repeat;
+    mask: url("/assets/icons/dashboard.svg") center/contain no-repeat;
+}
+.ic-rencontre {
+    -webkit-mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
+    mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
+}
+/* icône dans un onglet .tabs : taille bouton */
+.tabs .ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 6px;
+    vertical-align: -4px;
+}
 /* input texte avec icône à l'intérieur (Mon deck, Adversaire…) */
 .inwrap {
     position: relative;

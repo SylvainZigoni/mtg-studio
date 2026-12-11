@@ -90,48 +90,48 @@
 	});
 
 	const TABS = [
-		['global', 'Global'],
-		['format', 'Par format'],
-		['archetype', 'Par archétype'],
-		['friends', 'Contre mes amis'],
-		['matchups', 'Matrice des matchups']
+		['global', 'Global', 'dashboard'],
+		['format', 'Par format', 'trophy'],
+		['archetype', 'Par archétype', 'top8'],
+		['friends', 'Contre mes amis', 'users'],
+		['matchups', 'Matrice des matchups', 'chart']
 	];
 </script>
 
 <div class="panel">
 	<div class="tabs">
-		{#each TABS as [id, label] (id)}
-			<button type="button" class={tab === id ? 'active' : ''} onclick={() => (tab = id)}>{label}</button>
+		{#each TABS as [id, label, ic] (id)}
+			<button type="button" class={tab === id ? 'active' : ''} onclick={() => (tab = id)}><i class="ic ic-{ic}" aria-hidden="true"></i>{label}</button>
 		{/each}
 	</div>
 	<div class="row">
 		{#if tab === 'format'}
-			<select bind:value={fmt}>
+			<span class="selwrap"><i class="ic ic-trophy sel-ic" aria-hidden="true"></i><select bind:value={fmt}>
 				<option value="ALL">Tous</option>
 				{#each Object.entries(FMT_NAMES) as [k, v] (k)}
 					<option value={k}>{v}</option>
 				{/each}
-			</select>
+			</select></span>
 		{:else if tab === 'archetype'}
-			<select bind:value={arch}>
+			<span class="selwrap"><i class="ic ic-top8 sel-ic" aria-hidden="true"></i><select bind:value={arch}>
 				<option value="">— choisir —</option>
 				{#each archs as a (a)}
 					<option value={a}>{a}</option>
 				{/each}
-			</select>
+			</select></span>
 		{:else if tab === 'friends'}
-			<select bind:value={friend}>
+			<span class="selwrap"><i class="ic ic-user sel-ic" aria-hidden="true"></i><select bind:value={friend}>
 				<option value="">— choisir —</option>
 				{#each friends as f (f)}
 					<option value={f}>{f}</option>
 				{/each}
-			</select>
+			</select></span>
 		{:else if tab === 'matchups'}
-			<select bind:value={muFmt}>
+			<span class="selwrap"><i class="ic ic-trophy sel-ic" aria-hidden="true"></i><select bind:value={muFmt}>
 				{#each Object.entries(FMT_NAMES) as [k, v] (k)}
 					<option value={k}>{v}</option>
 				{/each}
-			</select>
+			</select></span>
 			<span class="hint">{mu.n} matchs exploitables (il faut l'archétype des deux decks)</span>
 		{/if}
 	</div>
@@ -176,27 +176,27 @@
 	{/if}
 {:else}
 	<div class="kpis" style="margin-top:12px">
-		<div class="kpi"><div class="v">{ms.length}</div><div class="l">matchs</div></div>
-		<div class="kpi"><div class="v">{games.length}</div><div class="l">manches</div></div>
-		<div class="kpi"><div class="v">{wr}%</div><div class="l">winrate match</div></div>
-		<div class="kpi"><div class="v">{wins} / {draws} / {losses}</div><div class="l">V / N / D</div></div>
-		<div class="kpi"><div class="v">{totMull}</div><div class="l">mulligans totaux</div></div>
+		<div class="kpi"><i class="ic ic-rencontre" aria-hidden="true"></i><div class="v">{ms.length}</div><div class="l">matchs</div></div>
+		<div class="kpi"><i class="ic ic-card" aria-hidden="true"></i><div class="v">{games.length}</div><div class="l">manches</div></div>
+		<div class="kpi"><i class="ic ic-thumbup" aria-hidden="true"></i><div class="v">{wr}%</div><div class="l">winrate match</div></div>
+		<div class="kpi"><i class="ic ic-listing" aria-hidden="true"></i><div class="v">{wins} / {draws} / {losses}</div><div class="l">V / N / D</div></div>
+		<div class="kpi"><i class="ic ic-shuffle" aria-hidden="true"></i><div class="v">{totMull}</div><div class="l">mulligans totaux</div></div>
 	</div>
 	{#if ms.length < 2}
 		<div class="panel">
-			<p class="hint">Enregistrez des matchs (onglet ⚔️) pour voir les statistiques se construire.</p>
+			<p class="hint">Enregistrez des matchs (onglet <i class="ic ic-rencontre" aria-hidden="true"></i>) pour voir les statistiques se construire.</p>
 		</div>
 	{:else}
 		<div class="statgrid">
 			<div class="panel">
-				<h4 class="sub">Winrate global</h4>
+				<h4 class="sub"><i class="ic ic-chart" aria-hidden="true"></i>Winrate global</h4>
 				<canvas class="chart" bind:this={cvDonut}></canvas>
 				<div class="hint" style="text-align:center">
 					<span style="color:var(--ok)">victoires</span> · <span style="color:var(--muted)">nuls</span> · <span style="color:var(--bad)">défaites</span>
 				</div>
 			</div>
 			<div class="panel">
-				<h4 class="sub">Impact des mulligans (winrate par manche)</h4>
+				<h4 class="sub"><i class="ic ic-shuffle" aria-hidden="true"></i>Impact des mulligans (winrate par manche)</h4>
 				<table>
 					<tbody>
 						<tr><td>Manche sans mulligan</td><td><b>{wrm(gamesNoMull) ?? '—'}%</b> ({gamesNoMull.length})</td></tr>
@@ -205,7 +205,7 @@
 				</table>
 			</div>
 			<div class="panel">
-				<h4 class="sub">Winrate selon le toss (matchs)</h4>
+				<h4 class="sub"><i class="ic ic-coinflip" aria-hidden="true"></i>Winrate selon le toss (matchs)</h4>
 				<table>
 					<tbody>
 						<tr><td>Toss gagné</td><td><b>{tossWonWr ?? '—'}%</b> ({tossWon.length})</td></tr>
@@ -214,7 +214,7 @@
 				</table>
 			</div>
 			<div class="panel">
-				<h4 class="sub">Matchs par mois</h4>
+				<h4 class="sub"><i class="ic ic-dashboard" aria-hidden="true"></i>Matchs par mois</h4>
 				<canvas class="chart" bind:this={cvMonths}></canvas>
 			</div>
 		</div>
@@ -254,6 +254,12 @@
 		border-radius: var(--radius);
 		padding: 14px;
 		text-align: center;
+	}
+	.kpi .ic {
+		width: 20px;
+		height: 20px;
+		color: var(--accent);
+		margin-bottom: 4px;
 	}
 	.kpi .v {
 		font-size: 26px;
