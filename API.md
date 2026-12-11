@@ -182,7 +182,7 @@ L'agent (page `/agent`) parle à `https://api.mistral.ai/v1` (**seule destinatio
 | `POST /api/agent/stop` | `{chat_id}` | `{ok, stopped}` — aborte l’appel Mistral en cours + flag de sortie de boucle (bouton « Arrêter ») ; 404 si chat inconnu | mémoire serveur |
 | `GET /api/agent/progress?chat_id=` | `chat_id` requis | `{ok, chat_id, busy, step, maxSteps, lastTool, status, pending}` — poll client ~1 s pour la barre de progression ; 400/404 | mémoire serveur |
 
-Outils v1 (read) : `search_cards`, `card_info`, `price_history`, `market_movers`, `collection_stats`, `collection_list`, `missing_in_collection`, `my_decks_list`, `my_deck_get`, `top8_meta`, `top8_search_decks`, `top8_deck`, `top8_stats`, `top8_top_cards` (les outils top8 valident le code format et renvoient un hint quand 0 résultat). Outils v1 (write, confirmation) : `collection_add`, `collection_remove`, `mydeck_create`, `mydeck_update`, `mydeck_delete`, `mydeck_set_list`, `undo_last`.
+Outils v1 (read) : `search_cards`, `card_info`, `price_history`, `market_movers`, `collection_stats`, `collection_list`, `collection_qty`, `missing_in_collection`, `my_decks_list`, `my_deck_get`, `top8_meta`, `top8_search_decks`, `top8_deck`, `top8_stats`, `top8_top_cards` (les outils top8 valident le code format et renvoient un hint quand 0 résultat). Outils v1 (write, confirmation) : `collection_add`, `collection_remove`, `mydeck_create`, `mydeck_update`, `mydeck_delete`, `mydeck_set_list`, `build_deck` (construit un deck légal depuis les decks top8 : légalité, cartes possédées, 60 min, sideboard), `undo_last`.
 
 ---
 

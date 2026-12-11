@@ -99,7 +99,8 @@ async function loop(chatId, signal) {
       if (tool.permission === 'write') {
         pending = store.createPending({
           id: crypto.randomUUID(), chatId, tool: tool.name, toolCallId: tc.id,
-          params: v.value, summary: tool.describe ? tool.describe(v.value) : tool.name,
+          params: v.value,
+          summary: tool.preview ? (await tool.preview(v.value)).summary : (tool.describe ? tool.describe(v.value) : tool.name),
         });
         setProgress(chatId, { status: `confirmation requise : ${tool.name}` });
         break; // la boucle s’interrompt : confirmation humaine requise

@@ -63,7 +63,8 @@ function parseDeckList(list) {
 
 /* ---------- top8 : validation des codes format + hints (évite les faux « indisponible ») ---------- */
 function validFmt(c, fmt) {
-  return c.prepare('SELECT code, name FROM formats WHERE UPPER(code)=UPPER(?)').get(String(fmt || '').trim()) || null;
+  const v = String(fmt || '').trim();
+  return c.prepare('SELECT code, name FROM formats WHERE UPPER(code)=UPPER(?) OR UPPER(name)=UPPER(?)').get(v, v) || null;
 }
 function fmtError(c, fmt) {
   const codes = c.prepare('SELECT code, name FROM formats ORDER BY code').all();
@@ -112,6 +113,131 @@ export function applyUndo(undo) {
 }
 
 /* ---------- définitions des outils ---------- */
+/* ---------- construction de deck (outil write build_deck) ---------- */
+const BASIC_LANDS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
+const FMT_LEGALITY = { PAU: 'pauper', PEA: 'pauper', MO: 'modern', LE: 'legacy', VI: 'vintage', PREM: 'premodern', EDH: 'duel' };
+
+/** métadonnées prices.db pour une liste de noms (batch, COLLATE NOCASE à gauche pour l'index) */
+function cardMetaMap(names) {
+  const map = new Map();
+  if (!pricesAvailable() || !names.length) return map;
+  const c = getPricesDb();
+  for (let i = 0; i < names.length; i += 200) {
+    const chunk = names.slice(i, i + 200);
+    const ph = chunk.map(() => '?').join(',');
+    for (const r of c.prepare(`SELECT name, colors, rarity, legalities, type_line FROM cards WHERE name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
+      map.set(String(r.name).toLowerCase(), r);
+    }
+  }
+  return map;
+}
+/** légalité dans un format : legalities Scryfall (clé du format) ; repli pauper = rareté common (legalities vides = inconnu) */
+function isLegalIn(row, fmtCode) {
+  if (!row) return false;
+  const key = FMT_LEGALITY[fmtCode] || fmtCode.toLowerCase();
+  let lg = null;
+  try { lg = JSON.parse(row.legalities || 'null'); } catch { lg = null; }
+  if (lg && key in lg) return lg[key] === 'legal';
+  if (fmtCode === 'PAU' || fmtCode === 'PEA') return row.rarity === 'common';
+  return false;
+}
+
+/** Calcule un deck depuis les decks top8 du format (sans rien écrire). */
+function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20 }) {
+  if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+  const c = getSnapshotDb();
+  const f = validFmt(c, fmt);
+  if (!f) return fmtError(c, fmt);
+  fmt = f.code;
+  const dw = ['d.fetched = 1', 'd.format = ?'], dargs = [fmt];
+  if (arch) { dw.push("d.archetype LIKE ? ESCAPE '\\'"); dargs.push('%' + escLike(arch) + '%'); }
+  const decks = c.prepare(`SELECT d.did, d.archetype FROM decks d JOIN events e ON e.eid = d.eid WHERE ${dw.join(' AND ')} ORDER BY e.event_date DESC, d.rank LIMIT ?`)
+    .all(...dargs, limit_decks);
+  if (!decks.length) {
+    const archs = c.prepare('SELECT d.archetype a, COUNT(*) n FROM decks d WHERE d.fetched=1 AND d.format=? GROUP BY d.archetype ORDER BY n DESC LIMIT 15').all(fmt).map((r) => r.a || '(sans archétype)');
+    return { ok: false, error: `aucun deck ${f.name}${arch ? ` « ${arch} »` : ''} dans la base`, hint: { archetypes: archs, ...top8Hint(c) } };
+  }
+  const dids = decks.map((d) => d.did);
+  const agg = c.prepare(`SELECT card, board, SUM(qty) qty, COUNT(DISTINCT did) n FROM deck_cards WHERE did IN (${dids.map(() => '?').join(',')}) GROUP BY card, board`).all(...dids);
+  const mainAgg = agg.filter((a) => a.board === 'main').sort((a, b) => b.n - a.n || b.qty - a.qty);
+  const sideAgg = agg.filter((a) => a.board === 'side').sort((a, b) => b.n - a.n || b.qty - a.qty);
+  const meta = cardMetaMap([...new Set([...mainAgg, ...sideAgg].map((a) => a.card))]);
+  const owned = collectionQtyMap();
+
+  const skipped = { illegal: [], notOwned: [], unknown: [] };
+  const check = (card) => {
+    const m = meta.get(String(card).toLowerCase());
+    if (!m) { skipped.unknown.push(card); return null; }
+    if (!isLegalIn(m, fmt)) { skipped.illegal.push(card); return null; }
+    if (owned_only && !(owned.get(normName(card)) > 0)) { skipped.notOwned.push(card); return null; }
+    return m;
+  };
+
+  const TARGET_MAIN = 60;
+  let LAND_SLOTS = 23;
+  const main = [];
+  let mainCount = 0;
+  for (const a of mainAgg) {
+    if (mainCount >= TARGET_MAIN - LAND_SLOTS) break;
+    const m = check(a.card);
+    if (!m) continue;
+    if (/land/i.test(m.type_line || '')) continue; // lands de base ajoutés séparément selon les couleurs
+    const q = Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n))));
+    const add = Math.min(q, TARGET_MAIN - LAND_SLOTS - mainCount);
+    if (add <= 0) break;
+    main.push({ name: a.card, qty: add });
+    mainCount += add;
+  }
+  // couleurs des sorts retenus -> répartition des terrains de base
+  const pips = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const it of main) {
+    const m = meta.get(it.name.toLowerCase());
+    let cols = [];
+    try { cols = JSON.parse((m && m.colors) || '[]'); } catch { cols = []; }
+    for (const col of cols) if (col in pips) pips[col] += it.qty;
+  }
+  let landSlots = Math.min(LAND_SLOTS, TARGET_MAIN - mainCount);
+  if (landSlots < 15) landSlots = Math.max(0, TARGET_MAIN - mainCount); // on complète en lands si peu de sorts
+  const colorKeys = Object.keys(pips).filter((k) => pips[k] > 0);
+  const landPlan = [];
+  if (colorKeys.length) {
+    const tot = colorKeys.reduce((s, k) => s + pips[k], 0);
+    let acc = 0;
+    for (const k of colorKeys) {
+      const n = k === colorKeys[colorKeys.length - 1] ? landSlots - acc : Math.max(1, Math.round((landSlots * pips[k]) / tot));
+      landPlan.push([k, Math.min(n, landSlots - acc)]);
+      acc += Math.min(n, landSlots - acc);
+    }
+  } else {
+    landPlan.push(['C', landSlots]);
+  }
+  for (const [k, n] of landPlan) {
+    if (n > 0) main.push({ name: BASIC_LANDS[k], qty: n });
+  }
+  mainCount = main.reduce((s, x) => s + x.qty, 0);
+  // sécurité : jamais moins de 60 cartes main (pad avec le 1er terrain choisi)
+  while (mainCount < TARGET_MAIN) {
+    const land = main.find((x) => /Plains|Island|Swamp|Mountain|Forest|Wastes/.test(x.name));
+    if (land) { land.qty++; mainCount++; } else { main.push({ name: 'Wastes', qty: TARGET_MAIN - mainCount }); mainCount = TARGET_MAIN; }
+  }
+
+  const side = [];
+  for (const a of sideAgg) {
+    if (side.length >= 15) break;
+    const m = check(a.card);
+    if (!m || /land/i.test(m.type_line || '')) continue;
+    side.push({ name: a.card, qty: Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n)))) });
+  }
+
+  const fmtName = f.name;
+  return {
+    ok: true, fmt, fmtName, arch: arch || null, sources: decks.length,
+    name: `${arch || fmtName} (${fmtName})`,
+    main, side, mainCount, sideCount: side.length,
+    skipped,
+  };
+}
+
 export const TOOLS = [
   // ===== READ =====
   {
@@ -226,6 +352,15 @@ export const TOOLS = [
         return (ka < kb ? -1 : ka > kb ? 1 : 0) * (order === 'desc' ? -1 : 1);
       });
       return { ok: true, total: entries.length, rows: entries.slice(0, limit).map(rowOf) };
+    },
+  },
+  {
+    name: 'collection_qty', permission: 'read',
+    description: 'Quantité possédée d’une ou plusieurs cartes dans la collection (toutes finitions/éditions sommées). Ex. « combien de Nantuko Shade j’ai ? » → names:["Nantuko Shade"].',
+    parameters: { type: 'object', properties: { names: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 100 } } }, required: ['names'] },
+    run({ names }) {
+      const owned = collectionQtyMap();
+      return { ok: true, qty: names.map((n) => ({ name: n, qty: owned.get(normName(n)) || 0 })) };
     },
   },
   {
@@ -362,6 +497,7 @@ export const TOOLS = [
     },
   },
 
+
   // ===== WRITE (confirmation requise) =====
   {
     name: 'collection_add', permission: 'write',
@@ -460,6 +596,43 @@ export const TOOLS = [
       d.list = parseDeckList(list);
       saveMyDecks(decks);
       return { ok: true, deck: { id: d.id, name: d.name, cards: d.list.length }, undo: { kind: 'deck_set_list', id, prevList } };
+    },
+  },
+  {
+    name: 'build_deck', permission: 'write',
+    description: 'Construit un deck LÉGAL pour un format à partir des decks MTGTop8 scrapés (agrégation des cartes des decks récents du format, filtre par archétype optionnel) : filtre légalité du format (prices.db), cartes possédées si owned_only, minimum 60 cartes en main avec terrains de base adaptés aux couleurs du deck, sideboard jusqu’à 15 cartes. Le deck perso est créé après confirmation. Ex. « construis-moi un deck RDW en pauper avec mes cartes » → {fmt:"PAU"|"Pauper", arch:"RDW", owned_only:true}. NE JAMAIS assembler une liste de deck à la main : toujours utiliser cet outil.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, MO/Modern, …)' },
+        arch: { type: 'string', maxLength: 60, description: 'archétype cible (ex. RDW, Burn, Tron) — filtre sur les decks top8' },
+        owned_only: { type: 'boolean', description: 'ne garder que les cartes possédées (défaut true)' },
+        limit_decks: { type: 'integer', minimum: 1, maximum: 50, description: 'nb de decks top8 sources (défaut 20)' },
+      },
+      required: ['fmt'],
+    },
+    describe: (p) => `Créer un deck ${p.fmt}${p.arch ? ` « ${p.arch} »` : ''} depuis les decks MTGTop8 (60+ main, sideboard, cartes ${p.owned_only === false ? 'toutes' : 'possédées'}, légales)`,
+    preview: (p) => {
+      const r = computeDeck(p);
+      if (!r.ok) return { summary: r.error };
+      const top = r.main.slice(0, 8).map((x) => `${x.qty}x ${x.name}`).join(', ');
+      return { summary: `Créer « ${r.name} » : ${r.mainCount} main + ${r.sideCount} side, depuis ${r.sources} decks top8 ${r.fmtName}. Aperçu main : ${top}… Cartes sautées : ${r.skipped.illegal.length} non légales, ${r.skipped.notOwned.length} non possédées, ${r.skipped.unknown.length} inconnues.`, detail: r };
+    },
+    run(p) {
+      const r = computeDeck(p);
+      if (!r.ok) return r;
+      const decks = getMyDecks();
+      const now = new Date().toISOString();
+      const deck = {
+        id: 'd' + Math.random().toString(36).slice(2, 10),
+        name: r.name, format: r.fmtName, createdAt: now,
+        list: [...r.main.map((x) => ({ name: x.name, qty: x.qty })), ...r.side.map((x) => ({ name: x.name, qty: x.qty, side: true }))],
+        comments: `Généré par l’agent IA depuis ${r.sources} decks MTGTop8 ${r.fmt}${r.arch ? ` (archétype ${r.arch})` : ''} — ${r.mainCount} main + ${r.sideCount} side. Cartes sautées : ${r.skipped.illegal.length} non légales, ${r.skipped.notOwned.length} non possédées.`,
+        changelog: [{ date: now, text: `Deck généré via l’agent IA (${r.fmtName}, ${r.mainCount}+${r.sideCount})` }],
+      };
+      decks.push(deck);
+      saveMyDecks(decks);
+      return { ok: true, deck: { id: deck.id, name: deck.name, format: deck.format, main: r.main, side: r.side, mainCount: r.mainCount, sideCount: r.sideCount, skipped: r.skipped }, undo: { kind: 'deck_remove', id: deck.id } };
     },
   },
   {
