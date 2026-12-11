@@ -94,7 +94,7 @@
 		['format', 'Par format', 'trophy'],
 		['archetype', 'Par archétype', 'top8'],
 		['friends', 'Contre mes amis', 'users'],
-		['matchups', 'Matrice des matchups', 'chart']
+		['matchups', 'Matrice des matchups', 'matrix']
 	];
 </script>
 

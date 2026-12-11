@@ -710,6 +710,10 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
     mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
 }
+.ic-matrix {
+    -webkit-mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
+    mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
+}
 /* icône dans un onglet .tabs : taille bouton */
 .tabs .ic {
     width: var(--ic-btn);
