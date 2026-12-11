@@ -284,7 +284,7 @@
 				<span class="qtyb cp-qset" title="{qSet} de cette impression (édition + n°) dans la collection">×{qSet}</span>
 				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection"><i class="ic ic-couche" aria-hidden="true"></i>×{qAll}</span>
 			</div>
-			<span class="selwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
+			<span class="selwrap cp-setwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
 				{#each printOpts as p (p.id)}
 					<option value={p.id}>{p.set_name || p.set}{#if p.cn != null}&nbsp;— n° {p.cn}{/if}{#if (cnDup.get(p.set + '|' + (p.cn ?? '')) || 0) > 1}&nbsp;({String(p.lang || '').toUpperCase()}){/if}</option>
 				{/each}

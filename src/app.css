@@ -822,6 +822,14 @@ h4 .ic,
     color: var(--muted);
     pointer-events: none;
 }
+/* dropdown édition de la fiche carte : icône plus grande */
+.cp-setwrap .sel-ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+}
+.cp-setwrap select {
+    padding-left: 32px;
+}
 .selwrap select {
     padding-left: 26px;
 }
