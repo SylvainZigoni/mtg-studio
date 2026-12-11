@@ -235,7 +235,7 @@
 		</h4>
 		<div class="archdecks">
 			<table>
-				<thead><tr><th class="c-nom">Joueur</th><th class="c-date">Date</th><th class="c-nb">Joueurs</th><th class="c-pos">Pos</th></tr></thead>
+				<thead><tr><th class="c-nom">Joueur</th><th class="c-date">Date</th><th class="c-nb"><i class="ic ic-users" aria-hidden="true"></i></th><th class="c-pos">Pos</th></tr></thead>
 				<tbody>
 					{#each tbl?.rows || [] as d (d[0])}
 						<tr data-did={d[0]} class={ar.deck && ar.deck[0] === d[0] ? 'active' : ''} onclick={() => openDeck(d[0])}>
