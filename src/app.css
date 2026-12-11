@@ -669,10 +669,6 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/top8.svg") center/contain no-repeat;
     mask: url("/assets/icons/top8.svg") center/contain no-repeat;
 }
-.ic-star {
-    -webkit-mask: url("/assets/icons/star.svg") center/contain no-repeat;
-    mask: url("/assets/icons/star.svg") center/contain no-repeat;
-}
 /* icône dans une chip (onglets Cartes/Éditions…) et dans toute suggestion */
 .binderchip .ic {
     margin-right: 6px;

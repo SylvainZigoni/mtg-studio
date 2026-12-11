@@ -379,7 +379,7 @@
 				{/each}
 			</select></span>
 			<label class="row" style="gap:6px" title="Ne rechercher que les cartes de la Reserved List">
-				<input type="checkbox" bind:checked={mk.reserved} /> <i class="ic ic-star" aria-hidden="true"></i> Reserved List
+				<input type="checkbox" bind:checked={mk.reserved} /> Reserved List
 			</label>
 			<label class="row" style="gap:6px" title="Ne rechercher que les cartes de ma collection">
 				<input type="checkbox" bind:checked={mk.coll} /> <i class="ic ic-collection" aria-hidden="true"></i> Dans collection
