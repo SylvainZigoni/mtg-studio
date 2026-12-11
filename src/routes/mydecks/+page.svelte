@@ -635,11 +635,11 @@
 		{/if}
 	</div>
 	<div class="panel" style="margin-top:12px">
-		<h4 class="sub">Commentaires sur le deck</h4>
+		<h4 class="sub"><i class="ic ic-listing" aria-hidden="true"></i>Commentaires sur le deck</h4>
 		<textarea rows="4" bind:value={commentsDraft} oninput={saveComments} onblur={saveComments} placeholder="Ajouter un commentaire…" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"></textarea>
 	</div>
 	<div class="panel" style="margin-top:12px">
-		<h4 class="sub">Historique des modifications</h4>
+		<h4 class="sub"><i class="ic ic-history" aria-hidden="true"></i>Historique des modifications</h4>
 		{#each cur.changelog || [] as c, i (i)}
 			<div class="row" style="gap:10px"><span class="hint" style="min-width:150px">{frDate(c.date)}</span><span>{c.text}</span></div>
 		{:else}
