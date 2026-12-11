@@ -674,6 +674,12 @@ button.btn.danger {
     margin-right: 6px;
     vertical-align: -2px;
 }
+/* icône du titre « Archétype » : taille de la majuscule du h3 (1em = 15px) */
+.archpanel h3.sub .ic-top8 {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+}
 /* select avec icône à l'intérieur (extension, nombre de joueurs…) */
 .selwrap {
     position: relative;
