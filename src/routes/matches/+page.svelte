@@ -168,7 +168,7 @@
 </div>
 
 <div class="panel" style="margin-top:12px">
-	<h3 style="margin-bottom:10px">Historique ({$matches.length} matchs)</h3>
+	<h3 style="margin-bottom:10px"><i class="ic ic-history" aria-hidden="true"></i>Historique ({$matches.length} matchs)</h3>
 	{#each hist as m (m.id)}
 		<div class="matchline">
 			<span class="badge {badgeCls(m.result)}">{#if m.result === 'V'}<i class="ic ic-thumbup" aria-hidden="true"></i>{:else if m.result === 'D'}<i class="ic ic-thumbdown" aria-hidden="true"></i>{/if}{resultLabel(m.result)} {m.score}</span>
