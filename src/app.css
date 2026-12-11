@@ -784,6 +784,12 @@ button.btn.danger {
     margin-right: 6px;
     vertical-align: -2px;
 }
+/* icône save du bouton Enregistrer : plus grande que le .ic standard (12px) */
+.btn .ic-save {
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
+}
 .btn .editic {
     width: 15px;
     height: 15px;
