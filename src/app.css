@@ -714,6 +714,26 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
     mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
 }
+.ic-sun {
+    -webkit-mask: url("/assets/sun.svg") center/contain no-repeat;
+    mask: url("/assets/sun.svg") center/contain no-repeat;
+}
+.ic-connection {
+    -webkit-mask: url("/assets/icons/connection.svg") center/contain no-repeat;
+    mask: url("/assets/icons/connection.svg") center/contain no-repeat;
+}
+.ic-vacation {
+    -webkit-mask: url("/assets/icons/vacation.svg") center/contain no-repeat;
+    mask: url("/assets/icons/vacation.svg") center/contain no-repeat;
+}
+.ic-scrapping {
+    -webkit-mask: url("/assets/icons/scrapping.svg") center/contain no-repeat;
+    mask: url("/assets/icons/scrapping.svg") center/contain no-repeat;
+}
+.ic-fusion {
+    -webkit-mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
+    mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
+}
 /* icône dans un onglet .tabs : taille bouton */
 .tabs .ic {
     width: var(--ic-btn);
