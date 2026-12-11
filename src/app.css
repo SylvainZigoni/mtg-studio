@@ -649,6 +649,18 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
     mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
 }
+.ic-trophy {
+    -webkit-mask: url("/assets/icons/trophy.svg") center/contain no-repeat;
+    mask: url("/assets/icons/trophy.svg") center/contain no-repeat;
+}
+.ic-user {
+    -webkit-mask: url("/assets/icons/user.svg") center/contain no-repeat;
+    mask: url("/assets/icons/user.svg") center/contain no-repeat;
+}
+.ic-listing {
+    -webkit-mask: url("/assets/icons/listing.svg") center/contain no-repeat;
+    mask: url("/assets/icons/listing.svg") center/contain no-repeat;
+}
 /* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
 .btn .ic {
     margin-right: 6px;
@@ -1649,7 +1661,23 @@ td.c-deck {
 }
 .gosearch input[type="text"] {
     min-width: 180px;
+    padding-left: 30px;
     padding-right: 46px;
+}
+/* icône de mode (tournoi/joueur/carte) à l'intérieur du champ de recherche */
+.gosearch .mode-ic {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 13px;
+    height: 13px;
+    color: var(--muted);
+    pointer-events: none;
+}
+.gosearch .suggestions .ic {
+    margin-right: 6px;
+    vertical-align: -1px;
 }
 .gosearch .btn {
     position: absolute;
@@ -1706,7 +1734,10 @@ td.c-deck {
     align-items: center;
     gap: 6px;
 }
-.t8f input:disabled,
+/* champ de recherche inactif : readonly (le focus dessus active le mode via onfocus) */
+.t8f input:readonly {
+    opacity: 0.45;
+}
 .t8f button:disabled {
     opacity: 0.45;
     cursor: not-allowed;

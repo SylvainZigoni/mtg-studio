@@ -151,6 +151,16 @@
 		reload();
 	}
 
+	/* active un mode de recherche (radio OU clic dans le champ texte : un clic sur
+	   l'input disabled remonte au span .gosearch) */
+	function setMode(m) {
+		if (t8.mode === m) return;
+		t8.mode = m;
+		t8.q = '';
+		t8.arch = null;
+		reload();
+	}
+
 	function doSearch() {
 		reload();
 	}
@@ -180,7 +190,7 @@
 	<div class="row t8f">
 		<div class="dd" class:open={fmtDdOpen}>
 			<button type="button" class="btn ghost" onclick={() => (fmtDdOpen = !fmtDdOpen)}>
-				{t8.fmts.length ? `Format · ${t8.fmts.length} coché${t8.fmts.length > 1 ? 's' : ''} ▾` : 'Format ▾'}
+				<i class="ic ic-trophy" aria-hidden="true"></i>{t8.fmts.length ? `Format · ${t8.fmts.length} coché${t8.fmts.length > 1 ? 's' : ''} ▾` : 'Format ▾'}
 			</button>
 			{#if fmtDdOpen}
 				<div class="ddmenu">
@@ -198,9 +208,10 @@
 		</select>
 		{#each [['ev', 'Rechercher un tournoi'], ['pl', 'Rechercher un joueur'], ['cd', 'Rechercher une carte']] as [m, ph] (m)}
 			<span class="gosearch-wrap">
-				<input type="radio" name="t8mode" value={m} class="t8radio" checked={t8.mode === m} title="Recherche : {ph.replace('Rechercher un ', '')}" onchange={() => { t8.mode = m; t8.q = ''; t8.arch = null; reload(); }} />
+				<input type="radio" name="t8mode" value={m} class="t8radio" checked={t8.mode === m} title="Recherche : {ph.replace('Rechercher un ', '')}" onchange={() => setMode(m)} />
 				<span class="gosearch">
-					<input type="text" id="t8q-{m}" placeholder={ph} value={t8.mode === m ? t8.q : ''} disabled={t8.mode !== m}
+					<i class="ic mode-ic {m === 'ev' ? 'ic-listing' : m === 'pl' ? 'ic-user' : 'ic-card'}" aria-hidden="true"></i>
+					<input type="text" id="t8q-{m}" placeholder={ph} value={t8.mode === m ? t8.q : ''} readonly={t8.mode !== m} onfocus={() => setMode(m)}
 						oninput={(e) => { t8.q = e.currentTarget.value; if (m === 'pl' || m === 'cd') onSuggInput(m, e); }}
 						onkeydown={(e) => { if (e.key === 'Enter') doSearch(); }}
 						onblur={() => setTimeout(() => { if (sugg.mode === m) sugg = { items: [], open: false, mode: null }; }, 150)} />
@@ -208,7 +219,7 @@
 					{#if (m === 'cd' || m === 'pl') && sugg.open && sugg.mode === m}
 						<div class="suggestions">
 							{#each sugg.items as n (n)}
-								<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickSugg(n); }} onkeydown={(e) => { if (e.key === 'Enter') pickSugg(n); }}>{m === 'cd' ? '🃏' : '👤'} {n}</div>
+								<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickSugg(n); }} onkeydown={(e) => { if (e.key === 'Enter') pickSugg(n); }}><i class="ic {m === 'cd' ? 'ic-card' : 'ic-user'}" aria-hidden="true"></i> {n}</div>
 							{/each}
 						</div>
 					{/if}
