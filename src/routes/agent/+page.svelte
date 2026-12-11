@@ -8,6 +8,7 @@
 		agentChats, agentChatGet, agentSend, agentConfirm, agentDeleteChat,
 		agentChatNew, agentStop, agentProgress,
 	} from '#lib/api/agent.js';
+	import { pullState } from '#lib/stores/state.js'; // refresh des stores (mtg_decks…) après une écriture de l'agent
 
 	let chats = $state([]);
 	let chatId = $state(null);
@@ -134,6 +135,7 @@
 			pending = j.pending || null;
 			if (j.error && !j.pending) error = j.error;
 			await loadChats();
+			if (approved) await pullState(); // écriture exécutée -> refresh mtg_decks & co sans Ctrl+F5
 		} catch (e) {
 			error = e.message || String(e);
 		} finally {
