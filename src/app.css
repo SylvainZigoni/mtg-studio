@@ -743,6 +743,12 @@ a .ic {
     margin-right: 5px;
     vertical-align: -2px;
 }
+/* logo Scryfall dans le lien de la fiche carte : plus grand pour être lisible */
+a .ic-scryfall {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    vertical-align: -4px;
+}
 /* icône dans un onglet .tabs : taille bouton */
 .tabs .ic {
     width: var(--ic-btn);
