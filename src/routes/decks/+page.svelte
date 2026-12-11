@@ -210,7 +210,7 @@
 			<span class="gosearch-wrap">
 				<input type="radio" name="t8mode" value={m} class="t8radio" checked={t8.mode === m} title="Recherche : {ph.replace('Rechercher un ', '')}" onchange={() => setMode(m)} />
 				<span class="gosearch">
-					<i class="ic mode-ic {m === 'ev' ? 'ic-listing' : m === 'pl' ? 'ic-user' : 'ic-card'}" aria-hidden="true"></i>
+					<i class="ic in-ic {m === 'ev' ? 'ic-listing' : m === 'pl' ? 'ic-user' : 'ic-card'}" aria-hidden="true"></i>
 					<input type="text" id="t8q-{m}" placeholder={ph} value={t8.mode === m ? t8.q : ''} readonly={t8.mode !== m} onfocus={() => setMode(m)}
 						oninput={(e) => { t8.q = e.currentTarget.value; if (m === 'pl' || m === 'cd') onSuggInput(m, e); }}
 						onkeydown={(e) => { if (e.key === 'Enter') doSearch(); }}

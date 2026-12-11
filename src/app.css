@@ -1894,20 +1894,10 @@ td.c-deck {
 }
 .gosearch input[type="text"] {
     min-width: 180px;
-    padding-left: 30px;
+    padding-left: calc(9px + var(--ic-in) + 6px);
     padding-right: 46px;
 }
-/* icône de mode (tournoi/joueur/carte) à l'intérieur du champ de recherche */
-.gosearch .mode-ic {
-    position: absolute;
-    left: 9px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 13px;
-    height: 13px;
-    color: var(--muted);
-    pointer-events: none;
-}
+/* icône de mode (tournoi/joueur/carte) : classe .in-ic globale (--ic-in) */
 .gosearch .suggestions .ic {
     margin-right: 6px;
     vertical-align: -1px;
