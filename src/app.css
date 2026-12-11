@@ -808,6 +808,10 @@ h4 .ic,
     margin-right: 6px;
     vertical-align: -4px;
 }
+/* titre « Archétype » du panneau decks : texte un peu plus espacé de l'icône */
+.archpanel h3.sub .ic {
+    margin-right: 10px;
+}
 /* select avec icône à l'intérieur (extension, nombre de joueurs…) */
 .selwrap {
     position: relative;
