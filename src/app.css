@@ -605,6 +605,14 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/search.svg") center/contain no-repeat;
     mask: url("/assets/icons/search.svg") center/contain no-repeat;
 }
+.ic-card {
+    -webkit-mask: url("/assets/icons/playing-card.svg") center/contain no-repeat;
+    mask: url("/assets/icons/playing-card.svg") center/contain no-repeat;
+}
+.ic-painter {
+    -webkit-mask: url("/assets/icons/painter.svg") center/contain no-repeat;
+    mask: url("/assets/icons/painter.svg") center/contain no-repeat;
+}
 .pillrow {
     display: flex;
     gap: 4px;

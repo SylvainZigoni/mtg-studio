@@ -109,7 +109,7 @@
 					}}
 					onmousemove={() => (hl = i)}
 				>
-					🃏 {n}<span class="sugkind">Carte</span>
+					<i class="ic ic-card" aria-hidden="true"></i> {n}<span class="sugkind">Carte</span>
 				</div>
 			{/each}
 			{#if artists.length}
@@ -128,7 +128,7 @@
 					}}
 					onmousemove={() => (hl = idx)}
 				>
-					🎨 {a}<span class="sugkind">Artiste</span>
+					<i class="ic ic-painter" aria-hidden="true"></i> {a}<span class="sugkind">Artiste</span>
 				</div>
 			{/each}
 		</div>
@@ -158,6 +158,10 @@
 	}
 	.side-search .suggestions {
 		z-index: 96; /* au-dessus du contenu de la sidebar */
+	}
+	.side-search .suggestions .ic {
+		margin-right: 6px;
+		vertical-align: -1px;
 	}
 	.side-search .sugkind {
 		margin-left: auto;
