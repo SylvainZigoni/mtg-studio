@@ -770,19 +770,14 @@ button.btn.danger {
 .suggbox.has-ic input {
     padding-left: 30px;
 }
-/* icône dans un titre de section (h4, h3/h4.sub) : taille bouton */
+/* icône dans un titre de section (h3, h4, .sub) : taille bouton */
+h3 .ic,
 h4 .ic,
 .sub .ic {
     width: var(--ic-btn);
     height: var(--ic-btn);
     margin-right: 6px;
     vertical-align: -4px;
-}
-/* icône du titre « Archétype » : taille de la majuscule du h3 (1em = 15px) */
-.archpanel h3.sub .ic-top8 {
-    width: 1em;
-    height: 1em;
-    vertical-align: -0.12em;
 }
 /* select avec icône à l'intérieur (extension, nombre de joueurs…) */
 .selwrap {
