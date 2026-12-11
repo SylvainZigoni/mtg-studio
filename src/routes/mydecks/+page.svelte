@@ -516,7 +516,7 @@
 			<option value="cmd" disabled={!isCmdFmt}>Commandant</option>
 			<option value="maybe">Maybeboard</option>
 		</select>
-		<button type="button" class="btn" onclick={addCard}>Ajouter</button>
+		<button type="button" class="btn" onclick={addCard}><i class="ic ic-card" aria-hidden="true"></i>Ajouter une carte</button>
 	</div>
 	{#if view}
 		<div class="dv-kpi">
