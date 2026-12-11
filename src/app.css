@@ -1308,6 +1308,16 @@ td {
 .trash:hover {
     color: var(--bad);
 }
+/* bouton icône seule (poubelle, édition…) : sans fond ni cadre */
+.icbtn {
+    background: transparent;
+    border: none;
+    padding: 4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted);
+}
 .editic {
     cursor: pointer;
     color: var(--muted);

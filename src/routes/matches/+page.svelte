@@ -126,7 +126,7 @@
 	<div class="row" style="margin-top:10px">
 		<span class="inwrap"><i class="ic ic-deck in-ic" aria-hidden="true"></i><input type="text" list="decklist" bind:value={draft.myDeck} placeholder="Mon deck (nom libre)" style="min-width:220px" /></span>
 		<span class="inwrap"><i class="ic ic-top8 in-ic" aria-hidden="true"></i><input type="text" list="archlist" bind:value={draft.myArch} placeholder="Mon archétype" style="min-width:160px" /></span>
-		<span class="inwrap"><i class="ic ic-user in-ic" aria-hidden="true"></i><input type="text" list="opplist" bind:value={draft.oppName} placeholder="Adversaire (ami)" style="min-width:160px" /></span>
+		<span class="inwrap"><i class="ic ic-user in-ic" aria-hidden="true"></i><input type="text" list="opplist" bind:value={draft.oppName} placeholder="Adversaire" style="min-width:160px" /></span>
 		<span class="inwrap"><i class="ic ic-deck in-ic" aria-hidden="true"></i><input type="text" list="oppdecklist" bind:value={draft.oppArch} placeholder="Deck adverse" style="min-width:160px" /></span>
 		<datalist id="decklist">
 			{#each deckOpts as x (x)}
@@ -155,7 +155,7 @@
 			<span class="hint">Manche {i + 1} :</span>
 			<label class="hint"><input type="checkbox" bind:checked={g.won} /> gagnée</label>
 			<label class="hint"><i class="ic ic-shuffle" aria-hidden="true"></i> mulligans <input type="number" min="0" max="7" bind:value={g.mull} style="width:64px" /></label>
-			<button type="button" class="btn ghost" style="padding:2px 8px" onclick={() => removeGame(i)} aria-label="Supprimer cette manche"><i class="trash" aria-hidden="true"></i></button>
+			<button type="button" class="icbtn" onclick={() => removeGame(i)} aria-label="Supprimer cette manche"><i class="trash" aria-hidden="true"></i></button>
 		</div>
 	{/each}
 	<div class="row" style="margin-top:10px">
@@ -178,8 +178,8 @@
 			<span class="hint">
 				{m.date} · {m.type === 'tournoi' ? 'tournoi' : 'amical'} · toss {m.toss == 1 ? 'gagné' : 'perdu'} · mulligans [{(m.mull || []).join(', ')}]
 			</span>
-			<button type="button" class="btn ghost" style="padding:4px 10px" title="Modifier ce match" onclick={() => editMatch(m)} aria-label="Modifier ce match"><i class="editic" aria-hidden="true"></i></button>
-			<button type="button" class="btn ghost" style="margin-left:auto;padding:4px 10px" title="Supprimer ce match" onclick={() => delMatch(m.id)} aria-label="Supprimer ce match"><i class="trash" aria-hidden="true"></i></button>
+			<button type="button" class="icbtn" style="margin-left:auto" title="Modifier ce match" onclick={() => editMatch(m)} aria-label="Modifier ce match"><i class="editic" aria-hidden="true"></i></button>
+			<button type="button" class="icbtn" title="Supprimer ce match" onclick={() => delMatch(m.id)} aria-label="Supprimer ce match"><i class="trash" aria-hidden="true"></i></button>
 		</div>
 	{:else}
 		<p class="hint">Aucun match enregistré.</p>
