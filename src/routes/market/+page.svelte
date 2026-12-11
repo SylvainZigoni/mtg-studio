@@ -337,18 +337,21 @@
 <div class="panel">
 	<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
 		<h3 style="margin:0">Marché — évolutions de prix Cardmarket</h3>
-		<div class="row" style="gap:6px">
-			<span class="binderchip" class:active={mk.mode === 'cartes'} role="button" tabindex="0" onclick={() => setMode('cartes')} onkeydown={(e) => e.key === 'Enter' && setMode('cartes')}>Cartes</span>
-			<span class="binderchip" class:active={mk.mode === 'editions'} role="button" tabindex="0" onclick={() => setMode('editions')} onkeydown={(e) => e.key === 'Enter' && setMode('editions')}>Éditions</span>
-		</div>
+		<button
+			type="button"
+			class="modeswitch"
+			title={mk.mode === 'cartes' ? 'Passer en vue Éditions' : 'Passer en vue Cartes'}
+			aria-label="Basculer entre les vues Cartes et Éditions"
+			onclick={() => setMode(mk.mode === 'cartes' ? 'editions' : 'cartes')}
+		>
+			<span class="tcell" class:active={mk.mode === 'cartes'} title="Cartes"><i class="ic ic-card" aria-hidden="true"></i></span>
+			<span class="tcell" class:active={mk.mode === 'editions'} title="Éditions"><i class="ic ic-etagere" aria-hidden="true"></i></span>
+		</button>
 	</div>
-	<p class="hint" style="margin:6px 0 2px">
-		Source : prix retail Cardmarket (EUR) accumulés dans <code>prices.db</code> (MTGJSON via <code>price_seed.py</code>). Les prix affichés dans toute l'app viennent exclusivement de cette base.
-	</p>
-
 	{#if mk.mode === 'cartes'}
 		<div class="filterbar">
-			<div class="suggbox" style="flex:1;min-width:260px">
+			<div class="suggbox has-ic" style="flex:1;min-width:260px">
+				<i class="ic ic-search in-ic" aria-hidden="true"></i>
 				<input
 					type="text"
 					placeholder="Nom de carte (Foudre, bolt, Lightning Bolt…)"
@@ -362,7 +365,7 @@
 				{#if nSuggOpen}
 					<div class="suggestions" style="display:block">
 						{#each nSugg.slice(0, 8) as n, i (i)}
-							<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickName(n); }} onkeydown={(e) => e.key === 'Enter' && pickName(n)}>🃏 {n}</div>
+							<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickName(n); }} onkeydown={(e) => e.key === 'Enter' && pickName(n)}><i class="ic ic-card" aria-hidden="true"></i> {n}</div>
 						{/each}
 					</div>
 				{/if}
@@ -371,25 +374,25 @@
 			<ColorFilter colors={mk.colors} onChange={(cs) => (mk.colors = cs)} />
 			<TypeFilter types={mk.types} onChange={(ts) => (mk.types = ts)} />
 			<CmcFilter cmc={mk.cmc} onChange={(v) => (mk.cmc = v)} />
-			<select bind:value={mk.set} title="Restreindre à une extension">
+			<span class="selwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select bind:value={mk.set} title="Restreindre à une extension">
 				<option value="">Extension : toutes</option>
 				{#each setOpts as s (s.code)}
 					<option value={s.code}>{s.name} ({s.code.toUpperCase()})</option>
 				{/each}
-			</select>
+			</select></span>
 			<label class="row" style="gap:6px" title="Ne rechercher que les cartes de la Reserved List">
 				<input type="checkbox" bind:checked={mk.reserved} /> Reserved List
 			</label>
 			<label class="row" style="gap:6px" title="Ne rechercher que les cartes de ma collection">
-				<input type="checkbox" bind:checked={mk.coll} /> Dans ma collection
+				<input type="checkbox" bind:checked={mk.coll} /> <i class="ic ic-collection" aria-hidden="true"></i> Dans collection
 			</label>
 			<select bind:value={mk.foil} title="Finition foil">
 				<option value="0">Non foil</option>
 				<option value="1">Foil seulement</option>
 				<option value="">Foil et non foil</option>
 			</select>
-			<button type="button" class="btn" onclick={go}>Rechercher</button>
-			<button type="button" class="btn ghost" onclick={resetFilters}>Réinitialiser</button>
+			<button type="button" class="btn" onclick={go}><i class="ic ic-search" aria-hidden="true"></i>Rechercher</button>
+			<button type="button" class="btn ghost" onclick={resetFilters}><i class="ic ic-clearfilter" aria-hidden="true"></i>Réinitialiser</button>
 		</div>
 	{:else}
 		<p class="hint" style="margin-top:14px">

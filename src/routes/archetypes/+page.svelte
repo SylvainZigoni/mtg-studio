@@ -235,7 +235,7 @@
 		</h4>
 		<div class="archdecks">
 			<table>
-				<thead><tr><th class="c-nom">Joueur</th><th class="c-date">Date</th><th class="c-nb">Joueurs</th><th class="c-pos">Pos</th></tr></thead>
+				<thead><tr><th class="c-nom">Joueur</th><th class="c-date">Date</th><th class="c-nb"><i class="ic ic-users" aria-hidden="true"></i></th><th class="c-pos">Pos</th></tr></thead>
 				<tbody>
 					{#each tbl?.rows || [] as d (d[0])}
 						<tr data-did={d[0]} class={ar.deck && ar.deck[0] === d[0] ? 'active' : ''} onclick={() => openDeck(d[0])}>
@@ -267,24 +267,24 @@
 
 <div class="panel ar-filters">
 	<div class="row ar-frow">
-		<select id="a-fmt" title="Format" value={ar.fmt} onchange={onFmtChange}>
+		<span class="selwrap"><i class="ic ic-trophy sel-ic" aria-hidden="true"></i><select id="a-fmt" title="Format" value={ar.fmt} onchange={onFmtChange}>
 			{#each Object.entries(FMT_NAMES) as [k, v] (k)}
 				<option value={k}>{v}</option>
 			{/each}
-		</select>
-		<select id="a-arch" title="Archétype" value={ar.arch || ''} onchange={onArchChange}>
+		</select></span>
+		<span class="selwrap"><i class="ic ic-top8 sel-ic" aria-hidden="true"></i><select id="a-arch" title="Archétype" value={ar.arch || ''} onchange={onArchChange}>
 			<option value="">Archétype…</option>
 			{#each archOpts.list as a (a.arch)}
 				<option value={a.arch}>{archOptionLabel(a, archOpts.total)}</option>
 			{/each}
-		</select>
+		</select></span>
 		<button
 			type="button"
 			class="btn ghost{ar.low5 ? ' active' : ''}"
 			id="a-low5"
 			title="Masquer les cartes dont l’intégration est inférieure à 5 %"
 			onclick={() => (ar.low5 = !ar.low5)}
-		>Masquer les cartes dont l’intégration est inférieure à 5 %</button>
+		><i class="ic {ar.low5 ? 'ic-eyeoff' : 'ic-eye'}" aria-hidden="true"></i>Carte &lt;5%</button>
 	</div>
 	<EvRange min={bounds.min} max={bounds.max} bind:from={ar.dateFrom} bind:to={ar.dateTo} oncommit={onRangeCommit} />
 </div>

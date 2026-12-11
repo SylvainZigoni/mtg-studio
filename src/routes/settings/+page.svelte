@@ -293,7 +293,7 @@
 </script>
 
 <div class="panel">
-	<h3>Thème de l'interface</h3>
+	<h3><i class="ic ic-sun" aria-hidden="true"></i>Thème de l'interface</h3>
 	<p class="hint">Choisissez l'ambiance visuelle de l'application : le thème est appliqué immédiatement et mémorisé pour vos prochaines visites.</p>
 	<div class="row" style="margin-top:8px">
 		<label style="min-width:280px;flex:1;max-width:420px"
@@ -322,22 +322,22 @@
 </div>
 
 <div class="panel">
-	<h3>Tâches au démarrage</h3>
+	<h3><i class="ic ic-listing" aria-hidden="true"></i>Tâches au démarrage</h3>
 	<p class="hint">Choisissez quelles tâches se lancent <b>automatiquement à l'ouverture de l'app</b>. En <b>manuel</b>, la tâche ne se lance plus au démarrage : lancez-la depuis les boutons des panneaux « Mise à jour des prix » et « Mise à jour MTGTop8 » ci-dessous.</p>
 	<div class="row" style="margin-top:8px;flex-direction:column;align-items:flex-start;gap:8px">
 		<label class="row" style="gap:6px" title="POST /api/price/today au chargement de l'app (1×/jour max côté serveur)">
 			<input type="checkbox" bind:checked={bootTasks.price} onchange={saveBootTasks} />
-			<span>💶 <b>Prix du jour</b> (<code>price_seed.py today</code>) — automatique au démarrage</span>
+			<span><i class="ic ic-chart" aria-hidden="true"></i> <b>Prix du jour</b> (<code>price_seed.py today</code>) — automatique au démarrage</span>
 		</label>
 		<label class="row" style="gap:6px" title="POST /api/scrape au chargement de l'app (crawl plafonné à 1800 s, ignoré si un scraping tourne déjà)">
 			<input type="checkbox" bind:checked={bootTasks.scrape} onchange={saveBootTasks} />
-			<span>🕷️ <b>Scraping MTGTop8</b> des derniers tournois — automatique au démarrage</span>
+			<span><i class="ic ic-scrapping" aria-hidden="true"></i> <b>Scraping MTGTop8</b> des derniers tournois — automatique au démarrage</span>
 		</label>
 	</div>
 </div>
 
 <div class="panel">
-	<h3>Paramètres Cardmarket</h3>
+	<h3><i class="ic ic-user" aria-hidden="true"></i>Paramètres Cardmarket</h3>
 	<p class="hint">Renseignez vos jetons de l'API Cardmarket (https://apiv2.cardmarket.com/ws/documentation). Ils sont stockés côté serveur (BDD) et servent à piloter votre compte : mise en vente, prix, vacances… Les appels passent par le serveur local, qui signe les requêtes OAuth 1.0a.</p>
 	<div class="statgrid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
 		<label>Nom d'utilisateur MKM<input type="text" bind:value={mkm.username} style="width:100%" /></label>
@@ -347,11 +347,11 @@
 		<label>Access Token Secret<input type="password" bind:value={mkm.access_secret} style="width:100%" /></label>
 	</div>
 	<div class="row" style="margin-top:10px;flex-wrap:wrap">
-		<button class="btn" onclick={saveMkm}>💾 Enregistrer</button>
-		<button class="btn ghost" onclick={testMkm}>🔌 Tester la connexion</button>
-		<button class="btn ghost" onclick={() => setVacation(true)}>🏖 Vacances ON</button>
-		<button class="btn ghost" onclick={() => setVacation(false)}>🏗 Vacances OFF</button>
-		<button class="btn ghost" onclick={exportCsv}>📄 Export CSV « a vendre »</button>
+		<button class="btn" onclick={saveMkm}><i class="ic ic-save" aria-hidden="true"></i>Enregistrer</button>
+		<button class="btn ghost" onclick={testMkm}><i class="ic ic-connection" aria-hidden="true"></i>Tester la connexion</button>
+		<button class="btn ghost" onclick={() => setVacation(true)}><i class="ic ic-vacation" aria-hidden="true"></i>Vacances ON</button>
+		<button class="btn ghost" onclick={() => setVacation(false)}><i class="ic ic-vacation" aria-hidden="true"></i>Vacances OFF</button>
+		<button class="btn ghost" onclick={exportCsv}><i class="ic ic-export" aria-hidden="true"></i>Export CSV « a vendre »</button>
 		<span class="hint">
 			{#if mkmBusy}<span class="spin spin-sm"></span>{/if}
 			{mkmStatusMsg}
@@ -361,11 +361,11 @@
 </div>
 
 <div class="panel">
-	<h3>Mise à jour MTGTop8 (scraping)</h3>
+	<h3><i class="ic ic-top8" aria-hidden="true"></i>Mise à jour MTGTop8 (scraping)</h3>
 	<p class="hint">Lance <code>scraper.py phase1</code> (nouveaux tournois 2026) puis <code>crawl.py</code> (decks + cartes) en arrière-plan ; résultat dans <code>mtgtop8.sqlite</code>, journal dans <code>scrape.log</code> — l'appli lit les decks à la demande dans cette base via <code>/api/decks/*</code> (search, deck, meta, stats, playable, arch, topcards). Relancer est sans danger : tournois et decks déjà présents ne sont pas doublés (clés primaires + <code>INSERT OR IGNORE</code>).</p>
 	<div class="row" style="margin-top:10px;flex-wrap:wrap">
 		<label>Durée max du crawl (s)<input type="number" bind:value={scrapeSecs} min="60" step="60" style="width:110px" /></label>
-		<button class="btn" onclick={launchScrape}>🕷️ Lancer le scraping</button>
+		<button class="btn" onclick={launchScrape}><i class="ic ic-scrapping" aria-hidden="true"></i>Lancer le scraping</button>
 		<span class="hint">
 			{#if scrapeBusy}<span class="spin spin-sm"></span>{/if}
 			{scrapeMsg}
@@ -408,11 +408,11 @@
 </div>
 
 <div class="panel">
-	<h3>Mise à jour des prix (prices.db ← MTGJSON)</h3>
+	<h3><i class="ic ic-chart" aria-hidden="true"></i>Mise à jour des prix (prices.db ← MTGJSON)</h3>
 	<p class="hint">Les prix affichés dans l'app viennent <b>uniquement</b> de <code>prices.db</code> (historique Cardmarket lu dans MTGJSON par <code>price_seed.py</code>). Mise à jour hebdo (fusion) ; le prix du jour se lance au chargement de l'app <b>si « automatique » est coché dans « Tâches au démarrage »</b>, sinon via le bouton ci-dessous. Journal dans <code>price_seed.log</code>.</p>
 	<div class="row" style="margin-top:10px;flex-wrap:wrap">
-		<button class="btn" onclick={() => seedPrices('today')}>💶 Prix du jour (today)</button>
-		<button class="btn ghost" onclick={() => seedPrices('weekly')}>🗓️ Fusion hebdomadaire (weekly)</button>
+		<button class="btn" onclick={() => seedPrices('today')}><i class="ic ic-chart" aria-hidden="true"></i>Prix du jour (today)</button>
+		<button class="btn ghost" onclick={() => seedPrices('weekly')}><i class="ic ic-fusion" aria-hidden="true"></i>Fusion hebdomadaire (weekly)</button>
 		<span class="hint">
 			{#if pBusy}<span class="spin spin-sm"></span>{/if}
 			{pMsg}

@@ -33,6 +33,7 @@
 </script>
 
 <div class="ac-wrap">
+	<i class="ic ic-card in-ic" aria-hidden="true"></i>
 	<input type="text" bind:value={value} oninput={onInput} {placeholder} autocomplete="off" />
 	{#if sugg.length}
 		<div class="ac-list">
@@ -46,6 +47,9 @@
 <style>
 	.ac-wrap {
 		position: relative;
+	}
+	.ac-wrap input {
+		padding-left: calc(9px + var(--ic-in) + 6px);
 	}
 	.ac-list {
 		position: absolute;

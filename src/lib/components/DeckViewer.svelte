@@ -39,6 +39,21 @@
 
 	const sideKey = $derived(sideLabel || (d && d[1] === 'EDH' ? 'Commander' : 'Sideboard'));
 
+	/* icône de type devant chaque rubrique (symboles officiels Scryfall + commandant) */
+	const TYPE_ICONS = {
+		Land: 'ic-type-land',
+		Creature: 'ic-type-creature',
+		Instant: 'ic-type-instant',
+		Sorcery: 'ic-type-sorcery',
+		Enchantment: 'ic-type-enchantment',
+		Artifact: 'ic-type-artifact',
+		Planeswalker: 'ic-type-planeswalker',
+		Autre: 'ic-type-multiple',
+		Commander: 'ic-type-commander',
+		Maybeboard: 'ic-type-maybe'
+	};
+	const typeIcon = (k) => TYPE_ICONS[k] || null;
+
 	let hovered = $state(null); // nom de la carte survolée
 	let menuFor = $state(null); // carte dont le menu ⋮ est ouvert (édition uniquement)
 	/* préférence d'illustration au survol (decks perso) : norm(nom) -> scryfall_id du print choisi */
@@ -290,7 +305,7 @@
 			{@const isCol = collapsed.has(type)}
 			<div class="dvh-group{isCol ? ' collapsed' : ''}">
 				<button type="button" style="all:unset;cursor:pointer;display:block;width:100%" onclick={() => { isCol ? collapsed.delete(type) : collapsed.add(type); }}>
-					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {type} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {#if typeIcon(type)}<i class="ic {typeIcon(type)}" aria-hidden="true"></i>{/if} {type} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
 				</button>
 				{#if !isCol}
 					<div class="dvh-items">
@@ -311,7 +326,7 @@
 			{@const isCol = collapsed.has(key)}
 			<div class="dvh-group{isCol ? ' collapsed' : ''}">
 				<button type="button" style="all:unset;cursor:pointer;display:block;width:100%" onclick={() => { isCol ? collapsed.delete(key) : collapsed.add(key); }}>
-					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {key} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+					<h4 title="Plier/déplier ce groupe"><span class="chev">{isCol ? '▸' : '▾'}</span> {#if typeIcon(key)}<i class="ic {typeIcon(key)}" aria-hidden="true"></i>{/if} {key} <span class="cnt">({fmtQty(items.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
 				</button>
 				{#if !isCol}
 					<div class="dvh-items">
@@ -364,7 +379,7 @@
 
 {#if maybe.length}
 	<div class="dvh-group" style="margin-top:16px">
-		<h4>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+		<h4><i class="ic ic-type-maybe" aria-hidden="true"></i>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
 		<div class="dvh-items">
 			{#each maybe as [n, q] (n)}
 				{@render line(n, q, 'maybe')}

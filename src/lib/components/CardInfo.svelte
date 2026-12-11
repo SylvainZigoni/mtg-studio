@@ -284,11 +284,11 @@
 				<span class="qtyb cp-qset" title="{qSet} de cette impression (édition + n°) dans la collection">×{qSet}</span>
 				<span class="qtyb cp-qall" title="{qAll} toutes éditions confondues dans la collection"><i class="ic ic-couche" aria-hidden="true"></i>×{qAll}</span>
 			</div>
-			<select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
+			<span class="selwrap cp-setwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select class="cp-set" title="Toutes les impressions de cette carte (édition + n° de carte)" value={cur.id} onchange={onSetChange}>
 				{#each printOpts as p (p.id)}
 					<option value={p.id}>{p.set_name || p.set}{#if p.cn != null}&nbsp;— n° {p.cn}{/if}{#if (cnDup.get(p.set + '|' + (p.cn ?? '')) || 0) > 1}&nbsp;({String(p.lang || '').toUpperCase()}){/if}</option>
 				{/each}
-			</select>
+			</select></span>
 		</div>
 		<div class="cp-right">
 			<h2 style="margin-bottom:2px">
@@ -298,7 +298,7 @@
 				Édition : <b>{cur.set_name || ''}</b> <span class="pill">{String(cur.set || '').toUpperCase()}</span>{#if cur.released_at}&nbsp;<span class="pill">sortie : {frDate(cur.released_at)}</span>{/if}{#if cur.cn != null}&nbsp;<span class="pill">n° {cur.cn}</span>{/if}
 			</p>
 			<p style="margin:6px 0">
-				<b>Prix :</b>
+				<b><i class="ic ic-chart" aria-hidden="true"></i>Prix :</b>
 				<span class="price" style="color:var(--warn);font-weight:700">{cpN != null ? eur(cpN) : '—'}</span>{#if cpF != null}&nbsp;· foil <b style="color:var(--warn)">{eur(cpF)}</b>{:else}&nbsp;· <span class="hint">pas de prix foil</span>{/if}
 				<span class="pill">Cardmarket via prices.db{#if lp}&nbsp;au {frDate(lp)}{/if}</span>
 			</p>
@@ -312,7 +312,7 @@
 				{:else}—{/if}
 			</div>
 			<div class="cp-add">
-				<h4 class="sub" style="margin-top:0">Ajouter à ma collection</h4>
+				<h4 class="sub" style="margin-top:0"><i class="ic ic-collection" aria-hidden="true"></i>Ajouter à ma collection</h4>
 				<div class="row" style="flex-wrap:wrap;gap:10px">
 					<label class="row" style="gap:6px"><b>Langue :</b>
 						<div class="langdd">
@@ -351,8 +351,8 @@
 							{/each}
 						</select>
 					</label>
-					<button class="btn ghost" type="button" onclick={onNewTag}>+ tag</button>
-					<button class="btn" type="button" onclick={onAdd}>Ajouter</button>
+					<button class="btn ghost" type="button" onclick={onNewTag}><i class="ic ic-tag" aria-hidden="true"></i> tag</button>
+					<button class="btn" type="button" onclick={onAdd}><i class="ic ic-plus" aria-hidden="true"></i>Ajouter</button>
 				</div>
 			</div>
 		</div>
@@ -367,18 +367,18 @@
 
 	<div class="cp-mid">
 		<div>
-			<h4 class="sub">Métadonnées de la carte</h4>
+			<h4 class="sub"><i class="ic ic-listing" aria-hidden="true"></i>Métadonnées de la carte</h4>
 			<p class="hint">{cur.type_line || ''} · mv {cur.mv ?? '—'} · {cur.rarity || ''}{#if cur.artist}&nbsp;· {cur.artist}{/if}{#if cur.reserved}&nbsp;· <b>Reserve List</b>{/if}</p>
 			<div>{#each autoTags as t (t)}<span class="tag auto">{t}</span>{/each}{#if !autoTags.length}<span class="hint">—</span>{/if}</div>
 			<div>
 				{#each customTags as t (t)}<button type="button" class="tag custom" onclick={() => { removeCustomTag(name, t); render(); }}>{t} ✕</button>{/each}
-				<input type="text" bind:value={newTag} placeholder="+ tag perso…" style="min-width:120px;padding:4px 8px" onkeydown={onNewTagKey} />
+				<span class="inwrap"><i class="ic ic-tag in-ic" aria-hidden="true"></i><input type="text" bind:value={newTag} placeholder="tag perso…" style="min-width:120px;padding:4px 8px 4px 28px" onkeydown={onNewTagKey} /></span>
 			</div>
 		</div>
 		<div>
-			<h4 class="sub">Texte Oracle</h4>
+			<h4 class="sub"><i class="ic ic-card" aria-hidden="true"></i>Texte Oracle</h4>
 			<p class="hint" style="white-space:pre-wrap">{cur.oracle || ''}</p>
-			{#if cur.scryfall_uri}<p style="margin-top:6px"><a href={cur.scryfall_uri} target="_blank" rel="noreferrer" style="color:var(--accent)">Lien Scryfall ↗</a></p>{/if}
+			{#if cur.scryfall_uri}<p style="margin-top:6px"><a href={cur.scryfall_uri} target="_blank" rel="noreferrer" style="color:var(--accent)"><img class="img-scryfall" src="/assets/icons/scryfall.svg" alt="" />Lien Scryfall</a></p>{/if}
 		</div>
 	</div>
 
@@ -397,6 +397,6 @@
 				{/each}
 			</div>
 		{/if}
-		<div style="margin-top:8px">{#if simHasMore}<button class="btn ghost" type="button" onclick={() => loadSims(true)}>Charger plus</button>{/if}</div>
+		<div style="margin-top:8px">{#if simHasMore}<button class="btn ghost" type="button" onclick={() => loadSims(true)}><i class="ic ic-plus" aria-hidden="true"></i>Charger plus</button>{/if}</div>
 	</div>
 {/if}

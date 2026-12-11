@@ -415,19 +415,20 @@
 			<button class="btn ghost" type="button" onclick={() => (view = view === 'list' ? 'grid' : 'list')}>
 				{view === 'list' ? '▦ Vue vignettes' : '☰ Vue liste'}
 			</button>
-			<button class="btn ghost" type="button" onclick={onExport}>Exporter</button>
-			<button class="btn ghost" type="button" onclick={() => document.getElementById('impfile')?.click()}>Importer</button>
+			<button class="btn ghost" type="button" onclick={onExport}><i class="ic ic-export" aria-hidden="true"></i>Exporter</button>
+			<button class="btn ghost" type="button" onclick={() => document.getElementById('impfile')?.click()}><i class="ic ic-import" aria-hidden="true"></i>Importer</button>
 			<input type="file" id="impfile" accept=".json" style="display:none" onchange={onImportFile} />
 		</div>
 	</div>
 
 	<div class="filterbar">
-		<div class="suggbox" style="flex:1;min-width:260px">
+		<div class="suggbox has-ic" style="flex:1;min-width:260px">
+			<i class="ic ic-card in-ic" aria-hidden="true"></i>
 			<input type="text" aria-label="Rechercher une carte par nom" placeholder="Nom de carte, toutes langues (Lord of Atlantis, Seigneur de l'Atlantide…)" autocomplete="off" value={f.q} oninput={onFqInput} onkeydown={onFqKey} onblur={() => setTimeout(() => (fqSuggOpen = false), 150)} style="width:100%" />
 			{#if fqSuggOpen}
 				<div class="suggestions">
 					{#each fqItems.slice(0, 8) as n, i (n)}
-						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFq(i); }} onkeydown={(e) => e.key === 'Enter' && pickFq(i)}>🃏 {n}</div>
+						<div role="option" aria-selected="false" tabindex="-1" onmousedown={(e) => { e.preventDefault(); pickFq(i); }} onkeydown={(e) => e.key === 'Enter' && pickFq(i)}><i class="ic ic-card" aria-hidden="true"></i> {n}</div>
 					{/each}
 				</div>
 			{/if}
@@ -437,12 +438,12 @@
 		<TypeFilter types={f.types} onChange={(ts) => { f.types = ts; reload(); }} />
 		<CmcFilter cmc={f.cmc} onChange={(v) => { f.cmc = v; reload(); }} />
 		<PriceRange bind:f bind:this={prRef} oncommit={() => { pageN = 1; fetchPage(); }} />
-		<select aria-label="Filtrer par extension" value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
+		<span class="selwrap"><i class="ic ic-etagere sel-ic" aria-hidden="true"></i><select aria-label="Filtrer par extension" value={f.set} onchange={(e) => { f.set = e.currentTarget.value; reload(); }}>
 			<option value="">Extension : toutes</option>
 			{#each Object.keys((st && st.perSet) || {}).sort((a, b) => String(setNames[a] || a).localeCompare(String(setNames[b] || b), 'fr', { sensitivity: 'base' })) as c (c)}
 				<option value={c}>{setNames[c] || c}</option>
 			{/each}
-		</select>
+		</select></span>
 		<select title="Trier la collection" value={sort} onchange={(e) => { sort = e.currentTarget.value; pageN = 1; fetchPage(); }}>
 			{#each COLL_SORTS as [v, l] (v)}
 				<option value={v}>Tri : {l}</option>
@@ -459,7 +460,7 @@
 		<label class="row" style="gap:6px" title="Ne garder que les exemplaires signés">
 			<input type="checkbox" checked={f.signed} onchange={(e) => { f.signed = e.currentTarget.checked; reload(); }} /> Signée
 		</label>
-		<button class="btn ghost" type="button" onclick={resetFilters}>Réinitialiser</button>
+		<button class="btn ghost" type="button" onclick={resetFilters}><i class="ic ic-clearfilter" aria-hidden="true"></i>Réinitialiser</button>
 	</div>
 
 	<div class="row" style="margin:8px 0">
@@ -472,7 +473,7 @@
 				<button type="button" class="x" title="Supprimer ce tag partout" onclick={() => delTagEverywhere(t)}>✕</button>
 			</span>
 		{/each}
-		<button class="btn ghost" type="button" style="padding:4px 10px" onclick={newTag}>+ tag</button>
+		<button class="btn ghost" type="button" style="padding:4px 10px" onclick={newTag}><i class="ic ic-tag" aria-hidden="true"></i> tag</button>
 	</div>
 
 	{#if checked.size}
@@ -485,9 +486,9 @@
 					<option value={t}>{t}</option>
 				{/each}
 			</select>
-			<button class="btn" type="button" onclick={() => bulkTag(true)}>+ tag</button>
-			<button class="btn ghost" type="button" onclick={() => bulkTag(false)}>− tag</button>
-			<button class="btn ghost" type="button" onclick={() => { const sel = rows.filter((e) => checked.has(e.id)); if (sel.length === 1) openEntryEditor(sel[0]); else bulkOpen = true; }}>✏ Modifier</button>
+			<button class="btn" type="button" onclick={() => bulkTag(true)}><i class="ic ic-tag" aria-hidden="true"></i> tag</button>
+			<button class="btn ghost" type="button" onclick={() => bulkTag(false)}><i class="ic ic-minus" aria-hidden="true"></i> tag</button>
+			<button class="btn ghost" type="button" onclick={() => { const sel = rows.filter((e) => checked.has(e.id)); if (sel.length === 1) openEntryEditor(sel[0]); else bulkOpen = true; }}><i class="editic" aria-hidden="true"></i> Modifier</button>
 			<button class="btn danger" type="button" onclick={bulkRemove}>Supprimer de la collection</button>
 		</div>
 	{/if}
@@ -548,7 +549,7 @@
 						<div class="pricerow">{#if e.price != null}∑ : <b>{eur(e.price * e.qty)}</b>{:else}…{/if}</div>
 						<div class="tilerow">
 							<div class="qty-ctl">
-								<button type="button" onclick={() => qtyStep(e, 'dec')}>−</button><b>{e.qty}</b><button type="button" onclick={() => qtyStep(e, 'inc')}>+</button>
+								<button type="button" onclick={() => qtyStep(e, 'dec')} aria-label="Retirer 1 exemplaire"><i class="ic ic-minus" aria-hidden="true"></i></button><b>{e.qty}</b><button type="button" onclick={() => qtyStep(e, 'inc')} aria-label="Ajouter 1 exemplaire"><i class="ic ic-plus" aria-hidden="true"></i></button>
 							</div>
 							<button type="button" class="editic" title="Modifier (édition, langue, état, foil, signée, tags)" onclick={() => openEntryEditor(e)}></button>
 							<button type="button" class="trash" title="Retirer tout ce groupe de la collection" onclick={() => removeRow(e)}></button>
@@ -592,7 +593,7 @@
 						<td class="hint">{#if e.set}{String(e.set).toUpperCase()} <span class="pill">{(e.released_at || '').slice(0, 4) || ''}</span>{:else}…{/if}</td>
 						<td>
 							<div class="qty-ctl">
-								<button type="button" onclick={() => qtyStep(e, 'dec')}>−</button><b>{e.qty}</b><button type="button" onclick={() => qtyStep(e, 'inc')}>+</button>
+								<button type="button" onclick={() => qtyStep(e, 'dec')} aria-label="Retirer 1 exemplaire"><i class="ic ic-minus" aria-hidden="true"></i></button><b>{e.qty}</b><button type="button" onclick={() => qtyStep(e, 'inc')} aria-label="Ajouter 1 exemplaire"><i class="ic ic-plus" aria-hidden="true"></i></button>
 							</div>
 						</td>
 						<td class="p">{e.price != null ? eur(e.price) : '…'}</td>
@@ -602,7 +603,7 @@
 								<span class="tagchip filled">{t} <button type="button" class="x" title="Retirer ce tag" onclick={() => removeRowTag(e, t)}>✕</button></span>
 							{/each}
 							{#if !(e.tags || []).length}<span class="hint">—</span>{/if}
-							<button class="btn ghost" type="button" style="padding:0 6px;font-size:12px" onclick={() => promptTagsFor(e)}>+</button>
+							<button class="btn ghost" type="button" style="padding:0 6px;font-size:12px" onclick={() => promptTagsFor(e)} aria-label="Ajouter un tag"><i class="ic ic-plus" aria-hidden="true"></i></button>
 						</td>
 						<td>
 							<button type="button" class="editic" title="Modifier (édition, langue, état, foil, signée, tags)" style="margin-right:14px;margin-bottom:14px" onclick={() => openEntryEditor(e)}></button>
@@ -675,7 +676,7 @@
 						{/each}
 					</select>
 				</label>
-				<button class="btn ghost" type="button" onclick={() => { const n = window.prompt('Nom du tag ?'); if (n && n.trim()) saveTags([...new Set([...$tags, n.trim()])]); }}>+ tag</button>
+				<button class="btn ghost" type="button" onclick={() => { const n = window.prompt('Nom du tag ?'); if (n && n.trim()) saveTags([...new Set([...$tags, n.trim()])]); }}><i class="ic ic-tag" aria-hidden="true"></i> tag</button>
 				<button class="btn" type="button" onclick={saveEditor}>Enregistrer</button>
 			</div>
 		</div>

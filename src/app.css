@@ -45,6 +45,9 @@ body {
 	--bad: #ff5b6a;
 	--border: #2e3547;
 	--radius: 12px;
+	--ic-btn: 18px; /* taille des icônes dans les boutons .btn */
+	--ic-sel: 18px; /* taille des icônes dans les menus déroulants (.selwrap) */
+	--ic-in: 18px; /* taille des icônes dans les champs input (placeholders) */
 	--accent-soft: rgba(91, 140, 255, 0.15);
 	--accent2: #a88bff;
 	--accent2-soft: rgba(124, 91, 255, 0.15);
@@ -215,6 +218,38 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	background: var(--accent-soft);
 	outline: 1px solid var(--accent);
 }
+/* switch icon-only à 2 états (ex. Cartes/Éditions du Marché) : même pattern que #theme-toggle */
+.modeswitch {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	background: var(--panel2);
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	height: 36px;
+	padding: 0 7px;
+	cursor: pointer;
+}
+.modeswitch .tcell {
+	width: 30px;
+	height: 26px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0.45;
+	color: var(--text);
+}
+.modeswitch .tcell.active {
+	opacity: 1;
+	background: var(--accent-soft);
+	outline: 1px solid var(--accent);
+	color: var(--accent);
+}
+.modeswitch .ic {
+	width: var(--ic-btn);
+	height: var(--ic-btn);
+}
 /* titre MTG Studio : à droite du bouton ☰, visible uniquement menu déplié
    (tronqué sinon par overflow-x: hidden du panneau) */
 .side-title {
@@ -269,6 +304,60 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	background: var(--accent-soft);
 	color: var(--accent);
 	font-weight: 600;
+}
+/* icônes du menu latéral : masque CSS, la couleur vient du currentColor du lien
+   (actif = --accent, sinon --text) — lisible dans les deux thèmes */
+.nav-ic {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	background-color: currentColor;
+	-webkit-mask: center / contain no-repeat;
+	mask: center / contain no-repeat;
+}
+.nav-ic-search {
+	-webkit-mask-image: url('/assets/icons/search.svg');
+	mask-image: url('/assets/icons/search.svg');
+}
+.nav-ic-collection {
+	-webkit-mask-image: url('/assets/icons/collection.svg');
+	mask-image: url('/assets/icons/collection.svg');
+}
+.nav-ic-dashboard2 {
+	-webkit-mask-image: url('/assets/icons/dashboard%202.svg');
+	mask-image: url('/assets/icons/dashboard%202.svg');
+}
+.nav-ic-etagere {
+	-webkit-mask-image: url('/assets/icons/etagere.svg');
+	mask-image: url('/assets/icons/etagere.svg');
+}
+.nav-ic-trophy {
+	-webkit-mask-image: url('/assets/icons/trophy.svg');
+	mask-image: url('/assets/icons/trophy.svg');
+}
+.nav-ic-top8 {
+	-webkit-mask-image: url('/assets/icons/top8.svg');
+	mask-image: url('/assets/icons/top8.svg');
+}
+.nav-ic-deck {
+	-webkit-mask-image: url('/assets/icons/deck.svg');
+	mask-image: url('/assets/icons/deck.svg');
+}
+.nav-ic-chart {
+	-webkit-mask-image: url('/assets/icons/chart.svg');
+	mask-image: url('/assets/icons/chart.svg');
+}
+.nav-ic-rencontre {
+	-webkit-mask-image: url('/assets/icons/rencontre.svg');
+	mask-image: url('/assets/icons/rencontre.svg');
+}
+.nav-ic-dashboard {
+	-webkit-mask-image: url('/assets/icons/dashboard.svg');
+	mask-image: url('/assets/icons/dashboard.svg');
+}
+.nav-ic-settings {
+	-webkit-mask-image: url('/assets/icons/settings.svg');
+	mask-image: url('/assets/icons/settings.svg');
 }
 main.view {
 	padding: 18px 24px 18px calc(56px + 24px); /* poussé par le menu replié */
@@ -547,6 +636,312 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/couche.svg") center/contain no-repeat;
     mask: url("/assets/icons/couche.svg") center/contain no-repeat;
 }
+.ic-search {
+    -webkit-mask: url("/assets/icons/search.svg") center/contain no-repeat;
+    mask: url("/assets/icons/search.svg") center/contain no-repeat;
+}
+.ic-card {
+    -webkit-mask: url("/assets/icons/playing-card.svg") center/contain no-repeat;
+    mask: url("/assets/icons/playing-card.svg") center/contain no-repeat;
+}
+.ic-painter {
+    -webkit-mask: url("/assets/icons/painter.svg") center/contain no-repeat;
+    mask: url("/assets/icons/painter.svg") center/contain no-repeat;
+}
+.ic-export {
+    -webkit-mask: url("/assets/icons/export.svg") center/contain no-repeat;
+    mask: url("/assets/icons/export.svg") center/contain no-repeat;
+}
+.ic-import {
+    -webkit-mask: url("/assets/icons/import.svg") center/contain no-repeat;
+    mask: url("/assets/icons/import.svg") center/contain no-repeat;
+}
+.ic-plus {
+    -webkit-mask: url("/assets/icons/plus.svg") center/contain no-repeat;
+    mask: url("/assets/icons/plus.svg") center/contain no-repeat;
+}
+.ic-minus {
+    -webkit-mask: url("/assets/icons/minus.svg") center/contain no-repeat;
+    mask: url("/assets/icons/minus.svg") center/contain no-repeat;
+}
+.ic-tag {
+    -webkit-mask: url("/assets/icons/tag.svg") center/contain no-repeat;
+    mask: url("/assets/icons/tag.svg") center/contain no-repeat;
+}
+.ic-clearfilter {
+    -webkit-mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
+    mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
+}
+.ic-etagere {
+    -webkit-mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
+    mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
+}
+.ic-collection {
+    -webkit-mask: url("/assets/icons/collection.svg") center/contain no-repeat;
+    mask: url("/assets/icons/collection.svg") center/contain no-repeat;
+}
+.ic-deckadd {
+    -webkit-mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
+    mask: url("/assets/icons/deck-add.svg") center/contain no-repeat;
+}
+.ic-trophy {
+    -webkit-mask: url("/assets/icons/trophy.svg") center/contain no-repeat;
+    mask: url("/assets/icons/trophy.svg") center/contain no-repeat;
+}
+.ic-user {
+    -webkit-mask: url("/assets/icons/user.svg") center/contain no-repeat;
+    mask: url("/assets/icons/user.svg") center/contain no-repeat;
+}
+.ic-listing {
+    -webkit-mask: url("/assets/icons/listing.svg") center/contain no-repeat;
+    mask: url("/assets/icons/listing.svg") center/contain no-repeat;
+}
+.ic-users {
+    -webkit-mask: url("/assets/icons/users.svg") center/contain no-repeat;
+    mask: url("/assets/icons/users.svg") center/contain no-repeat;
+}
+.ic-top8 {
+    -webkit-mask: url("/assets/icons/top8.svg") center/contain no-repeat;
+    mask: url("/assets/icons/top8.svg") center/contain no-repeat;
+}
+.ic-deck {
+    -webkit-mask: url("/assets/icons/deck.svg") center/contain no-repeat;
+    mask: url("/assets/icons/deck.svg") center/contain no-repeat;
+}
+.ic-save {
+    -webkit-mask: url("/assets/icons/save.svg") center/contain no-repeat;
+    mask: url("/assets/icons/save.svg") center/contain no-repeat;
+}
+.ic-amical {
+    -webkit-mask: url("/assets/icons/amical.svg") center/contain no-repeat;
+    mask: url("/assets/icons/amical.svg") center/contain no-repeat;
+}
+.ic-coinflip {
+    -webkit-mask: url("/assets/icons/coin-flip.svg") center/contain no-repeat;
+    mask: url("/assets/icons/coin-flip.svg") center/contain no-repeat;
+}
+.ic-thumbup {
+    -webkit-mask: url("/assets/icons/thumbs-up.svg") center/contain no-repeat;
+    mask: url("/assets/icons/thumbs-up.svg") center/contain no-repeat;
+}
+.ic-thumbdown {
+    -webkit-mask: url("/assets/icons/thumbs-down.svg") center/contain no-repeat;
+    mask: url("/assets/icons/thumbs-down.svg") center/contain no-repeat;
+}
+.ic-shuffle {
+    -webkit-mask: url("/assets/icons/card-shuffle.svg") center/contain no-repeat;
+    mask: url("/assets/icons/card-shuffle.svg") center/contain no-repeat;
+}
+.ic-chart {
+    -webkit-mask: url("/assets/icons/chart.svg") center/contain no-repeat;
+    mask: url("/assets/icons/chart.svg") center/contain no-repeat;
+}
+.ic-dashboard {
+    -webkit-mask: url("/assets/icons/dashboard.svg") center/contain no-repeat;
+    mask: url("/assets/icons/dashboard.svg") center/contain no-repeat;
+}
+.ic-rencontre {
+    -webkit-mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
+    mask: url("/assets/icons/rencontre.svg") center/contain no-repeat;
+}
+.ic-matrix {
+    -webkit-mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
+    mask: url("/assets/icons/matrix.svg") center/contain no-repeat;
+}
+.ic-sun {
+    -webkit-mask: url("/assets/sun.svg") center/contain no-repeat;
+    mask: url("/assets/sun.svg") center/contain no-repeat;
+}
+.ic-connection {
+    -webkit-mask: url("/assets/icons/connection.svg") center/contain no-repeat;
+    mask: url("/assets/icons/connection.svg") center/contain no-repeat;
+}
+.ic-vacation {
+    -webkit-mask: url("/assets/icons/vacation.svg") center/contain no-repeat;
+    mask: url("/assets/icons/vacation.svg") center/contain no-repeat;
+}
+.ic-scrapping {
+    -webkit-mask: url("/assets/icons/scrapping.svg") center/contain no-repeat;
+    mask: url("/assets/icons/scrapping.svg") center/contain no-repeat;
+}
+.ic-fusion {
+    -webkit-mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
+    mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
+}
+.ic-eyeoff {
+    -webkit-mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
+    mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
+}
+.ic-eye {
+    -webkit-mask: url("/assets/icons/eye.svg") center/contain no-repeat;
+    mask: url("/assets/icons/eye.svg") center/contain no-repeat;
+}
+/* symboles de type de carte (officiels Scryfall) pour les rubriques du visualiseur de deck */
+.ic-type-land {
+    -webkit-mask: url("/assets/icons/Land_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Land_symbol.svg") center/contain no-repeat;
+}
+.ic-type-creature {
+    -webkit-mask: url("/assets/icons/Creature_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Creature_symbol.svg") center/contain no-repeat;
+}
+.ic-type-instant {
+    -webkit-mask: url("/assets/icons/Instant_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Instant_symbol.svg") center/contain no-repeat;
+}
+.ic-type-sorcery {
+    -webkit-mask: url("/assets/icons/Sorcery_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Sorcery_symbol.svg") center/contain no-repeat;
+}
+.ic-type-enchantment {
+    -webkit-mask: url("/assets/icons/Enchantment_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Enchantment_symbol.svg") center/contain no-repeat;
+}
+.ic-type-artifact {
+    -webkit-mask: url("/assets/icons/Artifact_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Artifact_symbol.svg") center/contain no-repeat;
+}
+.ic-type-planeswalker {
+    -webkit-mask: url("/assets/icons/Future_Sight_unused_planeswalker_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Future_Sight_unused_planeswalker_symbol.svg") center/contain no-repeat;
+}
+.ic-type-multiple {
+    -webkit-mask: url("/assets/icons/Multiple_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Multiple_symbol.svg") center/contain no-repeat;
+}
+.ic-type-commander {
+    -webkit-mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
+}
+.ic-type-maybe {
+    -webkit-mask: url("/assets/icons/maybe_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/maybe_symbol.svg") center/contain no-repeat;
+}
+.ic-history {
+    -webkit-mask: url("/assets/icons/history_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/history_symbol.svg") center/contain no-repeat;
+}
+/* icône dans un lien */
+a .ic {
+    margin-right: 5px;
+    vertical-align: -2px;
+}
+/* logo Scryfall (couleurs, donc <img> et pas masque) dans le lien de la fiche carte */
+.img-scryfall {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 5px;
+    vertical-align: -4px;
+}
+/* icône dans un onglet .tabs : taille bouton */
+.tabs .ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 6px;
+    vertical-align: -4px;
+}
+/* input texte avec icône à l'intérieur (Mon deck, Adversaire…) */
+.inwrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+/* .in-ic et le padding-left des inputs sont définis plus bas avec --ic-in */
+/* icône de résultat (victoire/défaite) dans le badge */
+.badge .ic {
+    margin-right: 5px;
+    vertical-align: -1px;
+}
+/* icône dans un texte hint (ex. « mulligans ») */
+.hint .ic {
+    margin-right: 4px;
+    vertical-align: -1px;
+}
+/* icône dans une chip (onglets Cartes/Éditions…) et dans toute suggestion */
+.binderchip .ic {
+    margin-right: 6px;
+    vertical-align: -2px;
+}
+.suggestions .ic {
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+/* icône à l'intérieur d'un champ input (placeholder) : taille standard --ic-in */
+.in-ic {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--ic-in);
+    height: var(--ic-in);
+    color: var(--muted);
+    pointer-events: none;
+}
+.suggbox.has-ic input,
+.inwrap input {
+    padding-left: calc(9px + var(--ic-in) + 6px);
+}
+/* icône dans un titre de section (h2, h3, h4, .sub) : taille bouton */
+h2 .ic,
+h3 .ic,
+h4 .ic,
+.sub .ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 6px;
+    vertical-align: -4px;
+}
+/* titre « Archétype » du panneau decks : texte un peu plus espacé de l'icône */
+.archpanel h3.sub .ic {
+    margin-right: 10px;
+}
+/* select avec icône à l'intérieur (extension, nombre de joueurs…) : taille standard --ic-sel */
+.selwrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.sel-ic {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--ic-sel);
+    height: var(--ic-sel);
+    color: var(--muted);
+    pointer-events: none;
+}
+.selwrap select {
+    padding-left: calc(8px + var(--ic-sel) + 6px);
+}
+/* .filterbar select déclare padding: 6px 9px plus loin dans le fichier et écrasait
+   le padding-left : spécificité plus haute pour garder la place de l'icône */
+.filterbar .selwrap select {
+    padding-left: calc(8px + var(--ic-sel) + 6px);
+}
+/* icône dans un bouton avec libellé : var(--ic-btn), alignée sur le texte */
+.btn .ic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 7px;
+    vertical-align: -4px;
+}
+.btn .editic {
+    width: var(--ic-btn);
+    height: var(--ic-btn);
+    margin-right: 7px;
+    vertical-align: -4px;
+}
+/* compteur de quantité : icônes +/- centrées dans les boutons 28px */
+.qty-ctl button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.qty-ctl button .ic {
+    width: 14px;
+    height: 14px;
+}
 .pillrow {
     display: flex;
     gap: 4px;
@@ -667,6 +1062,9 @@ button.btn.danger {
 }
 .cp-set {
     width: 250px;
+}
+/* la marge est sur le wrapper : top:50% de .sel-ic vise alors le centre exact du select */
+.cp-setwrap {
     margin-top: 8px;
 }
 .cp-right {
@@ -1054,6 +1452,16 @@ td {
 }
 .trash:hover {
     color: var(--bad);
+}
+/* bouton icône seule (poubelle, édition…) : sans fond ni cadre */
+.icbtn {
+    background: transparent;
+    border: none;
+    padding: 4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted);
 }
 .editic {
     cursor: pointer;
@@ -1526,7 +1934,13 @@ td.c-deck {
 }
 .gosearch input[type="text"] {
     min-width: 180px;
+    padding-left: calc(9px + var(--ic-in) + 6px);
     padding-right: 46px;
+}
+/* icône de mode (tournoi/joueur/carte) : classe .in-ic globale (--ic-in) */
+.gosearch .suggestions .ic {
+    margin-right: 6px;
+    vertical-align: -1px;
 }
 .gosearch .btn {
     position: absolute;
@@ -1583,7 +1997,10 @@ td.c-deck {
     align-items: center;
     gap: 6px;
 }
-.t8f input:disabled,
+/* champ de recherche inactif : readonly (le focus dessus active le mode via onfocus) */
+.t8f input:readonly {
+    opacity: 0.45;
+}
 .t8f button:disabled {
     opacity: 0.45;
     cursor: not-allowed;

@@ -82,9 +82,10 @@
 </script>
 
 <div class="side-search">
+	<i class="ic ic-search in-ic" aria-hidden="true"></i>
 	<input
 		type="text"
-		placeholder="🔍 Carte ou artiste…"
+		placeholder="Carte ou artiste…"
 		autocomplete="off"
 		bind:value
 		oninput={onInput}
@@ -108,7 +109,7 @@
 					}}
 					onmousemove={() => (hl = i)}
 				>
-					🃏 {n}<span class="sugkind">Carte</span>
+					<i class="ic ic-card" aria-hidden="true"></i> {n}<span class="sugkind">Carte</span>
 				</div>
 			{/each}
 			{#if artists.length}
@@ -127,7 +128,7 @@
 					}}
 					onmousemove={() => (hl = idx)}
 				>
-					🎨 {a}<span class="sugkind">Artiste</span>
+					<i class="ic ic-painter" aria-hidden="true"></i> {a}<span class="sugkind">Artiste</span>
 				</div>
 			{/each}
 		</div>
@@ -144,8 +145,9 @@
 		min-width: 0;
 		box-sizing: border-box;
 		font-size: 13px;
-		padding: 8px 10px;
+		padding: 8px 10px 8px calc(9px + var(--ic-in) + 6px);
 	}
+	/* l'icône du champ est .in-ic (défini globalement avec --ic-in) */
 	.side-search .suggestions {
 		z-index: 96; /* au-dessus du contenu de la sidebar */
 	}
