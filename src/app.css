@@ -770,7 +770,8 @@ button.btn.danger {
 .suggbox.has-ic input {
     padding-left: 30px;
 }
-/* icône dans un titre de section (h3/h4.sub) : taille bouton */
+/* icône dans un titre de section (h4, h3/h4.sub) : taille bouton */
+h4 .ic,
 .sub .ic {
     width: var(--ic-btn);
     height: var(--ic-btn);
