@@ -15,6 +15,7 @@
 	import { getLocal, setLocal } from '#lib/stores/state.js';
 	import { FMT_NAMES, COND_LABEL, LANGS, ordOf } from '#lib/model/util.js';
 	import PriceTimeline from '#lib/components/PriceTimeline.svelte';
+	import { agentSettingsGet, agentSettingsSave, agentTest } from '#lib/api/agent.js';
 
 	/* ---------- panneau Thème ---------- */
 	let themeId = $state($theme);
@@ -136,6 +137,55 @@
 			mkmStatusMsg = 'Erreur : ' + e.message;
 		} finally {
 			mkmBusy = false;
+		}
+	}
+
+	/* ---------- panneau Agent IA (Mistral) ---------- */
+	let agentKey = $state('');
+	let agentModel = $state('mistral-small-latest');
+	let agentClear = $state(false);
+	let agentPresent = $state(false);
+	let agentMsg = $state('');
+	let agentBusy = $state(false);
+
+	async function loadAgentSettings() {
+		try {
+			const j = await agentSettingsGet();
+			agentPresent = !!j.present;
+			agentModel = j.model || 'mistral-small-latest';
+			agentMsg = j.present ? 'Clé enregistrée ✓ (jamais affichée).' : 'Aucune clé enregistrée.';
+		} catch {
+			agentMsg = 'Serveur injoignable.';
+		}
+	}
+
+	async function saveAgent() {
+		agentBusy = true;
+		agentMsg = 'Enregistrement…';
+		try {
+			await agentSettingsSave({ apiKey: agentKey.trim(), model: agentModel.trim(), clearKey: agentClear });
+			agentKey = '';
+			agentClear = false;
+			await loadAgentSettings();
+			agentMsg = (await agentSettingsGet()).present ? 'Enregistré ✓' : 'Clé supprimée ✓';
+		} catch (e) {
+			agentMsg = 'Échec : ' + (e.message || e.status);
+		} finally {
+			agentBusy = false;
+		}
+	}
+
+	async function testAgent() {
+		agentBusy = true;
+		agentMsg = 'Test en cours…';
+		try {
+			const j = await agentTest();
+			const models = j.models || [];
+			agentMsg = 'Clé valide ✓ — modèles : ' + models.slice(0, 8).join(', ') + (models.length > 8 ? '…' : '');
+		} catch (e) {
+			agentMsg = 'Échec : ' + (e.message || e.status);
+		} finally {
+			agentBusy = false;
 		}
 	}
 
@@ -281,6 +331,7 @@
 	onMount(() => {
 		bootTasks = { price: true, scrape: true, ...getLocal('mtg_boot_tasks', {}) };
 		loadMkmSettings();
+		loadAgentSettings();
 		pollScrape();
 		loadDays();
 		pollPrices();
@@ -358,6 +409,31 @@
 		</span>
 	</div>
 	<p class="hint" style="margin-top:8px">{mkmInfo}</p>
+</div>
+
+<div class="panel">
+	<h3><i class="ic ic-agent" aria-hidden="true"></i>Agent IA (Mistral)</h3>
+	<p class="hint">Clé API de <a href="https://console.mistral.ai" target="_blank" rel="noreferrer">La Plateforme Mistral</a> (compte gratuit), utilisée par la page <b>Agent IA</b> pour interroger <b>tes données locales uniquement</b> (collection, decks perso, prix, decks MTGTop8) via des outils dédiés. La clé est stockée côté serveur (mtg_data.db), <b>jamais renvoyée ni affichée</b>, et envoyée uniquement à <code>api.mistral.ai</code>. Les lectures sont automatiques ; toute écriture (ajout/suppression/modification) demande ta confirmation dans le chat.</p>
+	<div class="row" style="margin-top:10px;flex-wrap:wrap;align-items:flex-end">
+		<label>Clé API Mistral
+			<input type="password" bind:value={agentKey} autocomplete="off" style="width:320px"
+				placeholder={agentPresent ? '••• enregistrée — laissez vide pour la garder' : 'collez votre clé ici'} />
+		</label>
+		<label>Modèle
+			<select bind:value={agentModel}>
+				<option value="mistral-small-latest">mistral-small-latest (rapide, économique)</option>
+				<option value="mistral-medium-latest">mistral-medium-latest</option>
+				<option value="mistral-large-latest">mistral-large-latest (le plus costaud)</option>
+			</select>
+		</label>
+		<button class="btn" onclick={saveAgent}><i class="ic ic-save" aria-hidden="true"></i>Enregistrer</button>
+		<button class="btn ghost" onclick={testAgent}><i class="ic ic-connection" aria-hidden="true"></i>Tester la clé</button>
+		<label class="hint"><input type="checkbox" bind:checked={agentClear} /> supprimer la clé enregistrée</label>
+		<span class="hint">
+			{#if agentBusy}<span class="spin spin-sm"></span>{/if}
+			{agentMsg}
+		</span>
+	</div>
 </div>
 
 <div class="panel">
