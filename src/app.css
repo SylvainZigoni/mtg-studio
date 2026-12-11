@@ -983,6 +983,9 @@ h4 .ic,
 }
 .cp-set {
     width: 250px;
+}
+/* la marge est sur le wrapper : top:50% de .sel-ic vise alors le centre exact du select */
+.cp-setwrap {
     margin-top: 8px;
 }
 .cp-right {
