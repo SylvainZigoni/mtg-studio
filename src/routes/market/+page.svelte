@@ -342,10 +342,6 @@
 			<span class="binderchip" class:active={mk.mode === 'editions'} role="button" tabindex="0" onclick={() => setMode('editions')} onkeydown={(e) => e.key === 'Enter' && setMode('editions')}><i class="ic ic-etagere" aria-hidden="true"></i>Éditions</span>
 		</div>
 	</div>
-	<p class="hint" style="margin:6px 0 2px">
-		Source : prix retail Cardmarket (EUR) accumulés dans <code>prices.db</code> (MTGJSON via <code>price_seed.py</code>). Les prix affichés dans toute l'app viennent exclusivement de cette base.
-	</p>
-
 	{#if mk.mode === 'cartes'}
 		<div class="filterbar">
 			<div class="suggbox has-ic" style="flex:1;min-width:260px">
