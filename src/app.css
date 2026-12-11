@@ -738,6 +738,47 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
     mask: url("/assets/icons/eye-off.svg") center/contain no-repeat;
 }
+.ic-eye {
+    -webkit-mask: url("/assets/icons/eye.svg") center/contain no-repeat;
+    mask: url("/assets/icons/eye.svg") center/contain no-repeat;
+}
+/* symboles de type de carte (officiels Scryfall) pour les rubriques du visualiseur de deck */
+.ic-type-land {
+    -webkit-mask: url("/assets/icons/Land_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Land_symbol.svg") center/contain no-repeat;
+}
+.ic-type-creature {
+    -webkit-mask: url("/assets/icons/Creature_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Creature_symbol.svg") center/contain no-repeat;
+}
+.ic-type-instant {
+    -webkit-mask: url("/assets/icons/Instant_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Instant_symbol.svg") center/contain no-repeat;
+}
+.ic-type-sorcery {
+    -webkit-mask: url("/assets/icons/Sorcery_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Sorcery_symbol.svg") center/contain no-repeat;
+}
+.ic-type-enchantment {
+    -webkit-mask: url("/assets/icons/Enchantment_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Enchantment_symbol.svg") center/contain no-repeat;
+}
+.ic-type-artifact {
+    -webkit-mask: url("/assets/icons/Artifact_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Artifact_symbol.svg") center/contain no-repeat;
+}
+.ic-type-planeswalker {
+    -webkit-mask: url("/assets/icons/Future_Sight_unused_planeswalker_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Future_Sight_unused_planeswalker_symbol.svg") center/contain no-repeat;
+}
+.ic-type-multiple {
+    -webkit-mask: url("/assets/icons/Multiple_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/Multiple_symbol.svg") center/contain no-repeat;
+}
+.ic-type-commander {
+    -webkit-mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
+}
 /* icône dans un lien */
 a .ic {
     margin-right: 5px;

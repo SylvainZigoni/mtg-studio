@@ -212,7 +212,7 @@
 
 {#snippet archHead()}
 	<div class="col">
-		<h2 class="dv-h2"><i class="ic ic-top8" aria-hidden="true"></i><span class="ar-prefix">Archétype :</span> {ar.arch} <span class="fmt">{fmtName(ar.fmt)}</span></h2>
+		<h2 class="dv-h2"><span class="ar-prefix">Archétype :</span> {ar.arch} <span class="fmt">{fmtName(ar.fmt)}</span></h2>
 		<p class="hint" style="margin:4px 0 0">
 			{fmtN(tbl?.total || 0)} decks · {agg?.rows.length || 0} cartes suivies (main + {edh ? 'commander' : 'sideboard'}) ·
 			quantités moyennes
@@ -284,7 +284,7 @@
 			id="a-low5"
 			title="Masquer les cartes dont l’intégration est inférieure à 5 %"
 			onclick={() => (ar.low5 = !ar.low5)}
-		><i class="ic ic-eyeoff" aria-hidden="true"></i>Masquer les cartes dont l’intégration est inférieure à 5 %</button>
+		><i class="ic {ar.low5 ? 'ic-eye' : 'ic-eyeoff'}" aria-hidden="true"></i>Carte &lt;5%</button>
 	</div>
 	<EvRange min={bounds.min} max={bounds.max} bind:from={ar.dateFrom} bind:to={ar.dateTo} oncommit={onRangeCommit} />
 </div>
