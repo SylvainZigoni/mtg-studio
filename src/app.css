@@ -47,6 +47,7 @@ body {
 	--radius: 12px;
 	--ic-btn: 18px; /* taille des icônes dans les boutons .btn */
 	--ic-sel: 18px; /* taille des icônes dans les menus déroulants (.selwrap) */
+	--ic-in: 18px; /* taille des icônes dans les champs input (placeholders) */
 	--accent-soft: rgba(91, 140, 255, 0.15);
 	--accent2: #a88bff;
 	--accent2-soft: rgba(124, 91, 255, 0.15);
@@ -805,17 +806,7 @@ a .ic {
     display: inline-flex;
     align-items: center;
 }
-.in-ic {
-    position: absolute;
-    left: 9px;
-    width: 13px;
-    height: 13px;
-    color: var(--muted);
-    pointer-events: none;
-}
-.inwrap input {
-    padding-left: 28px;
-}
+/* .in-ic et le padding-left des inputs sont définis plus bas avec --ic-in */
 /* icône de résultat (victoire/défaite) dans le badge */
 .badge .ic {
     margin-right: 5px;
@@ -835,18 +826,20 @@ a .ic {
     margin-right: 6px;
     vertical-align: -1px;
 }
-/* icône de recherche à l'intérieur d'un champ suggbox (classe has-ic sur le wrapper) */
-.suggbox .q-ic {
+/* icône à l'intérieur d'un champ input (placeholder) : taille standard --ic-in */
+.in-ic {
     position: absolute;
-    left: 10px;
-    top: 9px;
-    width: 14px;
-    height: 14px;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--ic-in);
+    height: var(--ic-in);
     color: var(--muted);
     pointer-events: none;
 }
-.suggbox.has-ic input {
-    padding-left: 30px;
+.suggbox.has-ic input,
+.inwrap input {
+    padding-left: calc(9px + var(--ic-in) + 6px);
 }
 /* icône dans un titre de section (h2, h3, h4, .sub) : taille bouton */
 h2 .ic,

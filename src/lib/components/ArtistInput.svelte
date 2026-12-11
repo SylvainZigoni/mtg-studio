@@ -38,7 +38,7 @@
 </script>
 
 <div class="suggbox" style="min-width:170px">
-	<i class="ic ic-painter artist-ic" aria-hidden="true"></i>
+	<i class="ic ic-painter in-ic" aria-hidden="true"></i>
 	<input
 		type="text"
 		placeholder="Artiste, ex: Rebecca Guay"
@@ -68,17 +68,8 @@
 </div>
 
 <style>
-	/* icône painter à l'intérieur du champ artiste (.suggbox est déjà position:relative) */
-	.artist-ic {
-		position: absolute;
-		left: 9px;
-		top: 8px;
-		width: 13px;
-		height: 13px;
-		color: var(--muted);
-		pointer-events: none;
-	}
+	/* icône painter à l'intérieur du champ artiste : .in-ic global (--ic-in) */
 	.suggbox input {
-		padding-left: 28px;
+		padding-left: calc(9px + var(--ic-in) + 6px);
 	}
 </style>

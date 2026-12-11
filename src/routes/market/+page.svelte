@@ -349,7 +349,7 @@
 	{#if mk.mode === 'cartes'}
 		<div class="filterbar">
 			<div class="suggbox has-ic" style="flex:1;min-width:260px">
-				<i class="ic ic-search q-ic" aria-hidden="true"></i>
+				<i class="ic ic-search in-ic" aria-hidden="true"></i>
 				<input
 					type="text"
 					placeholder="Nom de carte (Foudre, bolt, Lightning Bolt…)"

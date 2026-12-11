@@ -689,7 +689,7 @@
 	{#if mode === 'sets' && !curSet}
 		<p class="hint" style="margin-bottom:10px">
 			Suivi de complétion et de valorisation de vos extensions. Cliquez sur une extension pour parcourir ses cartes.
-			<span class="setfilter-wrap"><i class="ic ic-search setfilter-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
+			<span class="setfilter-wrap"><i class="ic ic-search in-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
 		</p>
 		{#if loadingSets}
 			<p class="hint">Chargement des extensions…</p>
@@ -744,7 +744,7 @@
 		{/if}
 		<div class="filterbar">
 			<div class="suggbox has-ic" style="flex:1;min-width:260px">
-				<i class="ic ic-search q-ic" aria-hidden="true"></i>
+				<i class="ic ic-search in-ic" aria-hidden="true"></i>
 				<input
 					type="text"
 					placeholder='Requête Scryfall libre (o:"draw a card" t:instant…) ou nom de carte en français/anglais (Foudre, Lightning Bolt…)'
@@ -881,26 +881,18 @@
 		margin-right: 6px;
 		vertical-align: -2px;
 	}
-	/* champ « Filtrer les extensions » avec icône search à l'intérieur */
+	/* champ « Filtrer les extensions » avec icône search à l'intérieur (.in-ic global, --ic-in) */
 	.setfilter-wrap {
 		position: relative;
 		display: inline-flex;
 		align-items: center;
 		margin-left: 10px;
 	}
-	.setfilter-ic {
-		position: absolute;
-		left: 9px;
-		width: 13px;
-		height: 13px;
-		color: var(--muted);
-		pointer-events: none;
-	}
 	.setfilter-wrap input {
 		min-width: 220px;
-		padding: 6px 10px 6px 28px;
+		padding: 6px 10px 6px calc(9px + var(--ic-in) + 6px);
 	}
-	/* .suggestions .ic, .q-ic et .suggbox.has-ic input : définis globalement dans app.css */
+	/* .suggestions .ic, .in-ic et .suggbox.has-ic input : définis globalement dans app.css */
 	/* .selwrap/.sel-ic : définis globalement dans app.css (partagés avec la vue decks) */
 	.tabs button {
 		background: var(--panel2);
