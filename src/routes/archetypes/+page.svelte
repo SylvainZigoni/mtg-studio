@@ -284,7 +284,7 @@
 			id="a-low5"
 			title="Masquer les cartes dont l’intégration est inférieure à 5 %"
 			onclick={() => (ar.low5 = !ar.low5)}
-		><i class="ic {ar.low5 ? 'ic-eye' : 'ic-eyeoff'}" aria-hidden="true"></i>Carte &lt;5%</button>
+		><i class="ic {ar.low5 ? 'ic-eyeoff' : 'ic-eye'}" aria-hidden="true"></i>Carte &lt;5%</button>
 	</div>
 	<EvRange min={bounds.min} max={bounds.max} bind:from={ar.dateFrom} bind:to={ar.dateTo} oncommit={onRangeCommit} />
 </div>
