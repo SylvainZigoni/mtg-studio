@@ -779,22 +779,18 @@ button.btn.danger {
 .filterbar .selwrap select {
     padding-left: 28px;
 }
-/* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
+/* icône dans un bouton avec libellé : 20px, alignée sur le texte */
 .btn .ic {
-    margin-right: 6px;
-    vertical-align: -2px;
-}
-/* icône save du bouton Enregistrer : plus grande que le .ic standard (12px) */
-.btn .ic-save {
     width: 20px;
     height: 20px;
+    margin-right: 7px;
     vertical-align: -5px;
 }
 .btn .editic {
-    width: 15px;
-    height: 15px;
-    margin-right: 6px;
-    vertical-align: -2px;
+    width: 20px;
+    height: 20px;
+    margin-right: 7px;
+    vertical-align: -5px;
 }
 /* compteur de quantité : icônes +/- centrées dans les boutons 28px */
 .qty-ctl button {
