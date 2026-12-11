@@ -154,7 +154,7 @@
 		<div class="row" style="margin-top:6px">
 			<span class="hint">Manche {i + 1} :</span>
 			<label class="hint"><input type="checkbox" bind:checked={g.won} /> gagnée</label>
-			<label class="hint">mulligans <span class="inwrap"><i class="ic ic-shuffle in-ic" aria-hidden="true"></i><input type="number" min="0" max="7" bind:value={g.mull} style="width:70px" /></span></label>
+			<label class="hint">mulligans <span class="inwrap"><i class="ic ic-shuffle in-ic" aria-hidden="true"></i><input type="number" min="0" max="7" bind:value={g.mull} style="width:90px" /></span></label>
 			<button type="button" class="icbtn" onclick={() => removeGame(i)} aria-label="Supprimer cette manche"><i class="trash" aria-hidden="true"></i></button>
 		</div>
 	{/each}
