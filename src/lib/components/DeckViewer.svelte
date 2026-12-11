@@ -49,7 +49,8 @@
 		Artifact: 'ic-type-artifact',
 		Planeswalker: 'ic-type-planeswalker',
 		Autre: 'ic-type-multiple',
-		Commander: 'ic-type-commander'
+		Commander: 'ic-type-commander',
+		Maybeboard: 'ic-type-maybe'
 	};
 	const typeIcon = (k) => TYPE_ICONS[k] || null;
 
@@ -378,7 +379,7 @@
 
 {#if maybe.length}
 	<div class="dvh-group" style="margin-top:16px">
-		<h4>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
+		<h4><i class="ic ic-type-maybe" aria-hidden="true"></i>Maybeboard <span class="cnt">({fmtQty(maybe.reduce((x, [, q]) => x + q, 0))})</span><span class="rule"></span></h4>
 		<div class="dvh-items">
 			{#each maybe as [n, q] (n)}
 				{@render line(n, q, 'maybe')}

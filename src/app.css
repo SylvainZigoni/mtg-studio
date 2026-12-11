@@ -781,6 +781,10 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
     mask: url("/assets/icons/commandant_symbol.svg") center/contain no-repeat;
 }
+.ic-type-maybe {
+    -webkit-mask: url("/assets/icons/maybe_symbol.svg") center/contain no-repeat;
+    mask: url("/assets/icons/maybe_symbol.svg") center/contain no-repeat;
+}
 /* icône dans un lien */
 a .ic {
     margin-right: 5px;
