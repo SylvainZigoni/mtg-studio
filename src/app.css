@@ -359,6 +359,14 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	-webkit-mask-image: url('/assets/icons/settings.svg');
 	mask-image: url('/assets/icons/settings.svg');
 }
+.nav-ic-agent {
+	-webkit-mask-image: url('/assets/icons/agent.svg');
+	mask-image: url('/assets/icons/agent.svg');
+}
+.ic-agent {
+	-webkit-mask: url('/assets/icons/agent.svg') center/contain no-repeat;
+	mask: url('/assets/icons/agent.svg') center/contain no-repeat;
+}
 main.view {
 	padding: 18px 24px 18px calc(56px + 24px); /* poussé par le menu replié */
 	max-width: 1400px;
