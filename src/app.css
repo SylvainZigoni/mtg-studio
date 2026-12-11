@@ -637,6 +637,10 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
     mask: url("/assets/icons/clear%20filter.svg") center/contain no-repeat;
 }
+.ic-etagere {
+    -webkit-mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
+    mask: url("/assets/icons/etagere.svg") center/contain no-repeat;
+}
 /* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
 .btn .ic {
     margin-right: 6px;

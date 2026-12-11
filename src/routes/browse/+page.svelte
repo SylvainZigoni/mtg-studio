@@ -674,7 +674,7 @@
 
 <div class="panel">
 	<div class="tabs" style="margin-bottom:12px">
-		<button type="button" class={mode === 'sets' && !curSet ? 'active' : ''} onclick={backToSets}>Par extension</button>
+		<button type="button" class={mode === 'sets' && !curSet ? 'active' : ''} onclick={backToSets}><i class="ic ic-etagere" aria-hidden="true"></i>Par extension</button>
 		<button
 			type="button"
 			class={mode === 'search' && !curSet ? 'active' : ''}
@@ -682,14 +682,14 @@
 				pageN = 1;
 				setMode('search');
 				if (query || advSort) doSearch();
-			}}>Recherche avancée</button
+			}}><i class="ic ic-search" aria-hidden="true"></i>Recherche avancée</button
 		>
 	</div>
 
 	{#if mode === 'sets' && !curSet}
 		<p class="hint" style="margin-bottom:10px">
 			Suivi de complétion et de valorisation de vos extensions. Cliquez sur une extension pour parcourir ses cartes.
-			<input type="text" placeholder="🔍 Filtrer les extensions…" style="margin-left:10px;min-width:220px;padding:6px 10px" bind:value={setFilter} />
+			<span class="setfilter-wrap"><i class="ic ic-search setfilter-ic" aria-hidden="true"></i><input type="text" placeholder="Filtrer les extensions…" bind:value={setFilter} /></span>
 		</p>
 		{#if loadingSets}
 			<p class="hint">Chargement des extensions…</p>
@@ -757,7 +757,7 @@
 				{#if qSuggOpen}
 					<div class="suggestions" style="display:block">
 						{#each qSugg.slice(0, 8) as n, i (i)}
-							<div role="button" tabindex="0" onmousedown={(e) => { e.preventDefault(); pickQSugg(n); }} onkeydown={(e) => e.key === 'Enter' && pickQSugg(n)}>🃏 {n}</div>
+							<div role="button" tabindex="0" onmousedown={(e) => { e.preventDefault(); pickQSugg(n); }} onkeydown={(e) => e.key === 'Enter' && pickQSugg(n)}><i class="ic ic-card" aria-hidden="true"></i> {n}</div>
 						{/each}
 					</div>
 				{/if}
@@ -786,7 +786,7 @@
 			<label class="row" style="gap:6px" title="Intègre les cartes de ma collection à la requête Scryfall : filtrage global sur toutes les pages, tris conservés">
 				<input type="checkbox" bind:checked={advF.owned} onchange={goSearch} /> Dans ma collection
 			</label>
-			<button type="button" class="btn" onclick={goSearch}>Rechercher</button>
+			<button type="button" class="btn" onclick={goSearch}><i class="ic ic-search" aria-hidden="true"></i>Rechercher</button>
 			<button type="button" class="btn ghost" onclick={resetFilters}>Réinitialiser</button>
 			<button
 				type="button"
@@ -875,6 +875,33 @@
 		display: flex;
 		gap: 6px;
 		flex-wrap: wrap;
+	}
+	.tabs .ic {
+		margin-right: 6px;
+		vertical-align: -2px;
+	}
+	/* champ « Filtrer les extensions » avec icône search à l'intérieur */
+	.setfilter-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		margin-left: 10px;
+	}
+	.setfilter-ic {
+		position: absolute;
+		left: 9px;
+		width: 13px;
+		height: 13px;
+		color: var(--muted);
+		pointer-events: none;
+	}
+	.setfilter-wrap input {
+		min-width: 220px;
+		padding: 6px 10px 6px 28px;
+	}
+	.suggestions .ic {
+		margin-right: 6px;
+		vertical-align: -1px;
 	}
 	.tabs button {
 		background: var(--panel2);
