@@ -4,7 +4,7 @@
 	   Le brouillon du formulaire vit dans des runes $state : aucun re-rendu ne perd les
 	   champs (plus besoin du syncMatchDraft du vanilla). mtg_last_fmt reste en localStorage. */
 	import { matches, myDecks, saveMatches, getLocal, setLocal } from '#lib/stores/state.js';
-	import { FMT_NAMES, fmtName } from '#lib/model/util.js';
+	import { FMT_NAMES, fmtName, frDate } from '#lib/model/util.js';
 
 	function defaultDraft() {
 		return {
@@ -176,7 +176,7 @@
 			<b>{m.myDeck || m.myArch}</b> vs <b>{m.oppArch || '?'}</b>
 			<span class="hint">{m.oppName || 'adversaire'}</span>
 			<span class="hint">
-				{m.date} · {m.type === 'tournoi' ? 'tournoi' : 'amical'} · toss {m.toss == 1 ? 'gagné' : 'perdu'} · mulligans [{(m.mull || []).join(', ')}]
+				{frDate(m.date)} · {m.type === 'tournoi' ? 'tournoi' : 'amical'} · toss {m.toss == 1 ? 'gagné' : 'perdu'} · mulligans [{(m.mull || []).join(', ')}]
 			</span>
 			<button type="button" class="icbtn" style="margin-left:auto" title="Modifier ce match" onclick={() => editMatch(m)} aria-label="Modifier ce match"><i class="editic" aria-hidden="true"></i></button>
 			<button type="button" class="icbtn" title="Supprimer ce match" onclick={() => delMatch(m.id)} aria-label="Supprimer ce match"><i class="trash" aria-hidden="true"></i></button>
