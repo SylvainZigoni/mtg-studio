@@ -734,19 +734,16 @@ button.btn.danger {
     -webkit-mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
     mask: url("/assets/icons/fusion.svg") center/contain no-repeat;
 }
-.ic-scryfall {
-    -webkit-mask: url("/assets/icons/scryfall.svg") center/contain no-repeat;
-    mask: url("/assets/icons/scryfall.svg") center/contain no-repeat;
-}
 /* icône dans un lien */
 a .ic {
     margin-right: 5px;
     vertical-align: -2px;
 }
-/* logo Scryfall dans le lien de la fiche carte : plus grand pour être lisible */
-a .ic-scryfall {
+/* logo Scryfall (couleurs, donc <img> et pas masque) dans le lien de la fiche carte */
+.img-scryfall {
     width: var(--ic-btn);
     height: var(--ic-btn);
+    margin-right: 5px;
     vertical-align: -4px;
 }
 /* icône dans un onglet .tabs : taille bouton */

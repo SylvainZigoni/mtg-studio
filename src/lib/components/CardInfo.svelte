@@ -378,7 +378,7 @@
 		<div>
 			<h4 class="sub"><i class="ic ic-card" aria-hidden="true"></i>Texte Oracle</h4>
 			<p class="hint" style="white-space:pre-wrap">{cur.oracle || ''}</p>
-			{#if cur.scryfall_uri}<p style="margin-top:6px"><a href={cur.scryfall_uri} target="_blank" rel="noreferrer" style="color:var(--accent)"><i class="ic ic-scryfall" aria-hidden="true"></i>Lien Scryfall</a></p>{/if}
+			{#if cur.scryfall_uri}<p style="margin-top:6px"><a href={cur.scryfall_uri} target="_blank" rel="noreferrer" style="color:var(--accent)"><img class="img-scryfall" src="/assets/icons/scryfall.svg" alt="" />Lien Scryfall</a></p>{/if}
 		</div>
 	</div>
 
