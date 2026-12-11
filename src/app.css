@@ -723,6 +723,11 @@ button.btn.danger {
 .selwrap select {
     padding-left: 26px;
 }
+/* .filterbar select déclare padding: 6px 9px plus loin dans le fichier et écrasait
+   le padding-left : spécificité plus haute pour garder la place de l'icône */
+.filterbar .selwrap select {
+    padding-left: 28px;
+}
 /* icône dans un bouton avec libellé : léger décalage pour aligner avec le texte */
 .btn .ic {
     margin-right: 6px;
