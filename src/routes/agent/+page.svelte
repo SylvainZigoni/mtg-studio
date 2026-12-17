@@ -228,114 +228,35 @@
 		}
 	}
 
-	/* ---------- noms de cartes cliquables dans les réponses de l'agent ---------- */
-	const knownNames = new Map(); // lower -> { name, scryfall_id } | null (null = inconnu)
+	/* ---------- cartes cliquables : l'agent entoure chaque nom de carte de [[ ]] (voir md()) ---------- */
+	const knownNames = new Map(); // lower -> scryfall_id | null (null = inconnu)
 	let hoverCard = $state(null); // { name, sfid } survolé
 	let hoverY = $state(0);
 
-	// candidat = n-gramme de 1 à 8 mots consécutifs commençant par une majuscule (accentuée ou non) ;
-	// ponctuation interne conservée (Jace, Multiverse Architect / Raph & Mikey / Fire // Ice / S.H.I.E.L.D.),
-	// ponctuation finale retirée (Bolt. -> Bolt), acronyme majuscule aussi testé avec point final (S.H.I.E.L.D.)
-	const WORD_RE = /\S+/g;
-	const START_OK = /[A-ZÀ-ÖØ-Þ]/;
-	const MAX_WORDS = 8;
-	const TRAIL_RE = /[^A-Za-zÀ-ÿ0-9]+$/u;
-	function wordsOf(text) {
-		const words = [];
-		WORD_RE.lastIndex = 0;
-		let w;
-		while ((w = WORD_RE.exec(text))) words.push({ start: w.index, end: w.index + w[0].length });
-		return words;
-	}
-	// tous les candidats possibles d'un texte (n-grammes débutant par une majuscule)
-	function candidatesOf(text) {
-		const out = new Set();
-		const words = wordsOf(text);
-		for (let i = 0; i < words.length; i++) {
-			if (!START_OK.test(text[words[i].start])) continue;
-			for (let len = 1; len <= MAX_WORDS && i + len <= words.length; len++) {
-				const cand = text.slice(words[i].start, words[i + len - 1].end).replace(TRAIL_RE, '');
-				if (cand.length >= 2) {
-					out.add(cand);
-					if (/[A-Z]$/.test(cand)) out.add(cand + '.'); // « S.H.I.E.L.D » -> « S.H.I.E.L.D. »
-				}
-			}
-		}
-		return out;
-	}
-	// lookup avec repli point final (acronymes type S.H.I.E.L.D.)
-	function lookupName(cand) {
-		if (cand.length < 2) return undefined;
-		const hit = knownNames.get(cand.toLowerCase());
-		if (hit !== undefined) return { hit, len: cand.length };
-		if (/[A-Z]$/.test(cand)) {
-			const hit2 = knownNames.get((cand + '.').toLowerCase());
-			if (hit2) return { hit: hit2, len: cand.length + 1 };
-		}
-		return undefined;
-	}
-
-	async function linkifyCards(root) {
+	// résout le scryfall_id des boutons .cardlink (créés par md() depuis les [[...]]) pour le hover image
+	async function resolveCardLinks(root) {
 		if (!root) return;
-		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-			acceptNode: (n) => (n.parentElement && n.parentElement.closest('pre, code, a, button, .cardlink')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
-		});
-		const nodes = [];
-		while (walker.nextNode()) nodes.push(walker.currentNode);
-		if (!nodes.length) return;
-		// candidat·es -> résolution batch via /api/cards/meta (max 300/noms)
-		const cands = new Set();
-		for (const n of nodes) for (const c of candidatesOf(n.nodeValue)) cands.add(c);
-		const unknown = [...cands].filter((c) => !knownNames.has(c.toLowerCase()));
-		for (let i = 0; i < unknown.length; i += 250) {
+		const links = [...root.querySelectorAll('button.cardlink:not([data-sfid])')];
+		if (!links.length) return;
+		const names = [...new Set(links.map((b) => b.textContent.trim()))].filter((n) => n && !knownNames.has(n.toLowerCase()));
+		for (let i = 0; i < names.length; i += 100) {
 			try {
-				const j = await cardsMeta(unknown.slice(i, i + 250));
-				for (const c of j.cards || []) knownNames.set(String(c.req || c.name).toLowerCase(), { name: c.name, scryfall_id: c.scryfall_id });
+				const j = await cardsMeta(names.slice(i, i + 100));
+				for (const c of j.cards || []) knownNames.set(String(c.req || c.name).toLowerCase(), c.scryfall_id);
 				for (const miss of j.missing || []) knownNames.set(String(miss).toLowerCase(), null);
-			} catch { /* hors-ligne : les candidats restent non résolus */ }
+			} catch { /* hors-ligne : pas d'image au hover, le clic marche quand même */ }
 		}
-		// enveloppe les noms reconnus (n-gramme le plus long d'abord, à chaque début de mot)
-		for (const n of nodes) {
-			const text = n.nodeValue;
-			if (!text || !/[A-ZÀ-ÖØ-Þ]/.test(text)) continue;
-			const words = wordsOf(text);
-			const found = [];
-			for (let i = 0; i < words.length; i++) {
-				if (!START_OK.test(text[words[i].start])) continue;
-				for (let len = MAX_WORDS; len >= 1 && i + len <= words.length; len--) {
-					const cand = text.slice(words[i].start, words[i + len - 1].end).replace(TRAIL_RE, '');
-					const r = lookupName(cand);
-					if (r && r.hit) { found.push({ start: words[i].start, end: words[i].start + r.len, name: r.hit.name, sfid: r.hit.scryfall_id }); break; }
-				}
-			}
-			// tri par début, on garde la plus longue, on écarte les chevauchements
-			found.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
-			const spans = [];
-			for (const s of found) if (!spans.length || s.start >= spans[spans.length - 1].end) spans.push(s);
-			if (!spans.length) continue;
-			const frag = document.createDocumentFragment();
-			let pos = 0;
-			for (const s of spans) {
-				if (s.start < pos) continue;
-				frag.appendChild(document.createTextNode(text.slice(pos, s.start)));
-				const b = document.createElement('button');
-				b.type = 'button';
-				b.className = 'cardlink';
-				b.textContent = text.slice(s.start, s.end);
-				if (s.sfid) b.dataset.sfid = s.sfid;
-				frag.appendChild(b);
-				pos = s.end;
-			}
-			frag.appendChild(document.createTextNode(text.slice(pos)));
-			n.parentNode.replaceChild(frag, n);
+		for (const b of links) {
+			const sfid = knownNames.get(b.textContent.trim().toLowerCase());
+			if (sfid) b.dataset.sfid = sfid;
 		}
 	}
 
-	// linkifie les bulles assistant à chaque mise à jour des messages (idempotent : .cardlink exclu du parcours)
+	// résout les [[...]] à chaque mise à jour des messages
 	$effect(() => {
 		if (messages.length && listEl) {
 			queueMicrotask(() => {
-				for (const el of listEl.querySelectorAll('.bubble.md')) linkifyCards(el);
+				for (const el of listEl.querySelectorAll('.bubble.md')) resolveCardLinks(el);
 			});
 		}
 	});
