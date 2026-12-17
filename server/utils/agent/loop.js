@@ -82,7 +82,8 @@ async function loop(chatId, signal) {
     }
 
     let pending = null;
-    for (const tc of msg.tool_calls) {
+    for (let ti = 0; ti < msg.tool_calls.length; ti++) {
+      const tc = msg.tool_calls[ti];
       if (signal && signal.aborted) break;
       const tool = findTool(tc.function && tc.function.name);
       let raw = null;
@@ -109,6 +110,12 @@ async function loop(chatId, signal) {
           params: v.value, summary, detail,
         });
         setProgress(chatId, { status: `confirmation requise : ${tool.name}` });
+        // les tool_calls restants de ce message n’auront pas de réponse : on les marque « non exécuté »
+        // pour garder un historique valide (sinon l’appel suivant au modèle échoue en 400)
+        for (let tj = ti + 1; tj < msg.tool_calls.length; tj++) {
+          const rest = msg.tool_calls[tj];
+          store.appendMessage(chatId, { role: 'tool', tool_call_id: rest.id, name: (rest.function && rest.function.name) || '?', content: JSON.stringify({ ok: false, error: 'non exécuté : un appel write précédent requiert une confirmation' }) });
+        }
         break; // la boucle s’interrompt : confirmation humaine requise
       }
       setProgress(chatId, { status: `outil ${tool.name}…`, lastTool: tool.name });
