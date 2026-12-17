@@ -5,7 +5,7 @@
 	   - historique persisté serveur (mtg_data.db, table agent_messages). */
 	import { onMount, onDestroy } from 'svelte';
 	import {
-		agentChats, agentChatGet, agentSend, agentConfirm, agentDeleteChat,
+		agentChats, agentChatGet, agentSend, agentConfirm, agentDeleteChat, agentRenameChat,
 		agentChatNew, agentStop, agentProgress,
 	} from '#lib/api/agent.js';
 	import { pullState } from '#lib/stores/state.js'; // refresh des stores (mtg_decks…) après une écriture de l'agent
@@ -20,6 +20,9 @@
 	let error = $state('');
 	let needKey = $state(false);
 	let listEl = $state(null);
+	let inputEl = $state(null); // textarea du composer (auto-hauteur)
+	let renamingId = $state(null); // id du chat en cours de renommage
+	let renameText = $state('');
 	let progress = $state(null); // {busy, step, maxSteps, lastTool, status, pending}
 	let pollTimer = $state(null);
 
@@ -100,6 +103,7 @@
 		const text = input.trim();
 		if (!text || busy) return;
 		input = '';
+		autoGrow(); // reset hauteur du textarea
 		busy = true;
 		error = '';
 		try {
@@ -155,6 +159,31 @@
 		}
 	}
 
+	function startRename(c) {
+		renamingId = c.id;
+		renameText = c.title || '';
+	}
+	async function saveRename() {
+		const id = renamingId;
+		if (!id) return;
+		renamingId = null;
+		const title = renameText.trim();
+		if (!title) return;
+		try {
+			await agentRenameChat(id, title);
+			await loadChats();
+		} catch (e) {
+			error = e.message || String(e);
+		}
+	}
+
+	/* textarea auto-ajustée (max ~6 lignes) */
+	function autoGrow() {
+		if (!inputEl) return;
+		inputEl.style.height = 'auto';
+		inputEl.style.height = Math.min(160, inputEl.scrollHeight) + 'px';
+	}
+
 	function scrollBottom() {
 		setTimeout(() => {
 			if (listEl) listEl.scrollTop = listEl.scrollHeight;
@@ -200,11 +229,25 @@
 		<button class="btn newchat" onclick={newChat}>＋ Nouveau chat</button>
 		{#each chats as c (c.id)}
 			<div class="chat-item" class:active={c.id === chatId}>
-				<button class="chat-open" onclick={() => openChat(c.id)} title={c.title}>
-					<span class="chat-title">{c.title || 'Sans titre'}</span>
-					<span class="chat-n">{c.n}</span>
-				</button>
-				<button class="chat-del" title="Supprimer cette conversation" onclick={() => removeChat(c.id)}>✕</button>
+				{#if renamingId === c.id}
+					<input
+						class="chat-rename"
+						bind:value={renameText}
+						maxlength="80"
+						onkeydown={(e) => {
+							if (e.key === 'Enter') { e.preventDefault(); saveRename(); }
+							if (e.key === 'Escape') renamingId = null;
+						}}
+						onblur={saveRename}
+					/>
+				{:else}
+					<button class="chat-open" onclick={() => openChat(c.id)} title={c.title}>
+						<span class="chat-title">{c.title || 'Sans titre'}</span>
+						<span class="chat-n">{c.n}</span>
+					</button>
+					<button class="chat-ico" title="Renommer cette conversation" onclick={() => startRename(c)}>✎</button>
+					<button class="chat-del" title="Supprimer cette conversation" onclick={() => removeChat(c.id)}>✕</button>
+				{/if}
 			</div>
 		{/each}
 	</aside>
@@ -282,13 +325,15 @@
 		</div>
 
 		<div class="composer">
-			<input
-				type="text"
+			<textarea
+				bind:this={inputEl}
 				bind:value={input}
-				placeholder="Écrivez à l’agent…"
+				rows="1"
+				placeholder="Écrivez à l’agent… (Entrée = envoyer, Maj+Entrée = nouvelle ligne)"
 				maxlength="4000"
+				oninput={autoGrow}
 				onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())}
-			/>
+			></textarea>
 			{#if busy}
 				<button class="btn ghost stop" onclick={stop} title="Arrêter le tour en cours">⏹ Arrêter</button>
 			{/if}
@@ -341,6 +386,7 @@
 	}
 	.chat-title {
 		flex: 1;
+		min-width: 0; /* indispensable pour que l’ellipsis (…) fonctionne dans un flex */
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -348,6 +394,18 @@
 	.chat-n {
 		color: var(--muted);
 		font-size: 11px;
+		flex: none;
+	}
+	.chat-ico {
+		background: none;
+		border: none;
+		color: var(--muted);
+		padding: 0 6px;
+		font-size: 12px;
+		flex: none;
+	}
+	.chat-ico:hover {
+		color: var(--accent);
 	}
 	.chat-del {
 		background: none;
@@ -355,6 +413,24 @@
 		color: var(--muted);
 		padding: 0 10px;
 		font-size: 12px;
+		flex: none;
+	}
+	.chat-del:hover {
+		color: var(--bad);
+	}
+	.chat-rename {
+		flex: 1;
+		min-width: 0;
+		background: var(--bg);
+		border: 1px solid var(--accent);
+		border-radius: 6px;
+		color: var(--text);
+		padding: 6px 8px;
+		font-size: 13px;
+		margin: 4px;
+	}
+	.chat-rename:focus {
+		outline: none;
 	}
 	.chat-del:hover {
 		color: var(--bad);
@@ -601,7 +677,7 @@
 		padding: 10px;
 		border-top: 1px solid var(--border);
 	}
-	.composer input {
+	.composer textarea {
 		flex: 1;
 		background: var(--bg);
 		border: 1px solid var(--border);
@@ -609,8 +685,12 @@
 		color: var(--text);
 		padding: 10px 12px;
 		font-size: 14px;
+		font-family: inherit;
+		resize: none; /* hauteur auto via autoGrow() */
+		overflow-y: auto;
+		max-height: 160px;
 	}
-	.composer input:focus {
+	.composer textarea:focus {
 		outline: none;
 		border-color: var(--accent);
 	}

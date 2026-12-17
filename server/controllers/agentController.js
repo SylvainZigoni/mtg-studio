@@ -103,6 +103,21 @@ export function apiAgentChatDelete(req, res) {
   }
 }
 
+/** Renomme une conversation (titre 1..80 cars). */
+export function apiAgentChatRename(req, res) {
+  try {
+    const err = badBody(req); if (err) throw err;
+    const id = parseInt((req.body || {}).chat_id || '', 10);
+    const title = String((req.body || {}).title || '').trim().slice(0, 80);
+    if (!id || !store.getChat(id)) return sendJson(res, 404, { ok: false, error: 'chat inconnu' });
+    if (!title) return sendJson(res, 400, { ok: false, error: 'title requis' });
+    store.renameChat(id, title);
+    sendJson(res, 200, { ok: true, chat: store.getChat(id) });
+  } catch (e) {
+    sendJson(res, e.status || 500, { ok: false, error: String(e.message || e) });
+  }
+}
+
 export function apiAgentSettingsGet(req, res) {
   sendJson(res, 200, { ok: true, ...store.agentSettingsPublic() });
 }

@@ -45,6 +45,9 @@ export function deleteChat(id) {
   db.prepare('DELETE FROM agent_pending WHERE chat_id=?').run(id);
   db.prepare('DELETE FROM agent_chats WHERE id=?').run(id);
 }
+export function renameChat(id, title) {
+  getDb().prepare('UPDATE agent_chats SET title=? WHERE id=?').run(String(title).slice(0, 80), id);
+}
 export function appendMessage(chatId, m) {
   const now = Date.now() / 1000;
   getDb().prepare(

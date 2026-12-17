@@ -174,6 +174,7 @@ L'agent (page `/agent`) parle à `https://api.mistral.ai/v1` (**seule destinatio
 | `GET /api/agent/chat?chat_id=` | `chat_id` requis | `{ok, chat, messages:[{role,content,tool_calls,tool_call_id,name}], pending?}` (400/404) | `agent_messages`/`agent_pending` |
 | `POST /api/agent/chat` | `{chat_id?, message}` (≤4000 cars) | `{ok, chat_id, done?, reply?, pending?, needKey?, apiError?, error?, messages, pending}` — crée le chat si `chat_id` absent ; 409 si tour en cours | Mistral + `mtg_data.db` |
 | `POST /api/agent/chat/delete` | `{chat_id}` | `{ok:true}` (404 si inconnu) | idem |
+| `POST /api/agent/chat/rename` | `{chat_id, title}` (titre 1..80 cars) | `{ok, chat}` (400/404) | `agent_chats` |
 | `POST /api/agent/confirm` | `{pending_id, approved:boolean}` | `{ok, chat_id, …, messages, pending}` — exécute (audit_log + undo) ou refuse, puis reprend la boucle (404/409) | idem |
 | `GET /api/agent/settings` | — | `{ok, present, model}` — **la clé n'est jamais renvoyée** | `agent_settings` |
 | `POST /api/agent/settings` | `{api_key?, model?, clear_key?}` | `{ok, present, model}` — `api_key` vide/absent = garder ; `clear_key:true` = effacer ; format clé validé (400) | idem |

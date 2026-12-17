@@ -1,5 +1,5 @@
 import {
-  apiAgentChats, apiAgentChatGet, apiAgentChat, apiAgentChatDelete, apiAgentChatNew,
+  apiAgentChats, apiAgentChatGet, apiAgentChat, apiAgentChatDelete, apiAgentChatRename, apiAgentChatNew,
   apiAgentConfirm, apiAgentStop, apiAgentProgress,
   apiAgentSettingsGet, apiAgentSettingsPost, apiAgentTest,
 } from '../controllers/agentController.js';
@@ -10,6 +10,7 @@ export function registerAgentRoutes(app) {
   app.post('/api/agent/chat', apiAgentChat);
   app.post('/api/agent/chat/new', apiAgentChatNew);
   app.post('/api/agent/chat/delete', apiAgentChatDelete);
+  app.post('/api/agent/chat/rename', apiAgentChatRename);
   app.post('/api/agent/confirm', apiAgentConfirm);
   app.post('/api/agent/stop', apiAgentStop);
   app.get('/api/agent/progress', apiAgentProgress);
