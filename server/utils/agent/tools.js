@@ -1177,7 +1177,7 @@ export const TOOLS = [
   },
   {
     name: 'new_edition_picks', permission: 'read',
-    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (« réédition moins chère = achat intéressant » si prix neuf < ancienne moins chère, sinon « préférer l’ancienne »). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
+    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
     parameters: {
       type: 'object',
       properties: {
@@ -1271,26 +1271,32 @@ export const TOOLS = [
         const have = ownedQtyOf(display, meta.get(k), owned);
         const needed = Math.min(4, Math.max(1, Math.round(played.get(k).bestAvg)));
         const status = have <= 0 ? 'manquante' : have < needed ? 'partielle' : 'possédée';
-        let verdict;
-        if (status === 'possédée') verdict = 'possédée — rien à acheter';
-        else if (!reprint) verdict = 'nouvelle carte (pas une réédition) — achat à considérer si jouée et manquante';
-        else if (np.price != null && older && np.price < older.price) verdict = `achat intéressant : réédition ${np.set} à ${np.price} € < ancienne moins chère ${older.set} à ${older.price} €`;
-        else if (np.price != null && older) verdict = `réédition plus chère de ${+(((np.price - older.price) / older.price) * 100).toFixed(0)} % — préférer ${older.set} à ${older.price} €`;
-        else verdict = 'prix indisponible pour la comparaison';
+        let verdict, buy;
+        if (status === 'possédée') { verdict = 'possédée — rien à acheter'; buy = 'owned'; }
+        else if (!reprint) { verdict = 'nouvelle carte (pas une réédition) — achat à considérer si jouée et manquante'; buy = 'new_card'; }
+        else if (np.price != null && older && np.price < older.price) { verdict = `achat intéressant : réédition ${np.set} à ${np.price} € < ancienne moins chère ${older.set} à ${older.price} €`; buy = 'yes'; }
+        else if (np.price != null && older) { verdict = `réédition plus chère de ${+(((np.price - older.price) / older.price) * 100).toFixed(0)} % — préférer ${older.set} à ${older.price} €`; buy = 'no'; }
+        else { verdict = 'prix indisponible pour la comparaison'; buy = 'unknown'; }
         const p = played.get(k);
         items.push({
           name: display, reprint,
           newSet: { code: np.set, date: np.date }, newPrice: np.price,
           olderCheapest: older, deltaPct: np.price != null && older ? +(((np.price - older.price) / older.price) * 100).toFixed(1) : null,
-          ownedQty: have, needed, status, verdict,
+          ownedQty: have, needed, status, buy, verdict,
           play: { decks: p.decks.size, formats: [...p.formats], archs: p.archs.sort((a, b) => b.presencePct - a.presencePct).slice(0, 5), presencePct: +p.bestPct.toFixed(1) },
         });
       }
       items.sort((a, b) => b.play.presencePct - a.play.presencePct || b.play.decks - a.play.decks || a.name.localeCompare(b.name));
+      // deals/avoid AVANT le slice : le message tool est tronqué à 8000 caractères côté boucle,
+      // ces deux listes (courtes) doivent rester visibles même quand items est coupé
+      const deals = items.filter((i) => i.buy === 'yes');
+      const avoid = items.filter((i) => i.buy === 'no' && i.status !== 'possédée');
       return {
         ok: true, since: sinceD, window: { from, to }, foil,
         recentSets: recentSets.map((s) => ({ code: s.code, date: s.d })),
         minPresence, nItems: items.length,
+        deals: deals.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
+        avoid: avoid.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
         items: items.slice(0, Math.min(200, limit || 50)),
       };
     },
