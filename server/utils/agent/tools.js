@@ -1177,7 +1177,7 @@ export const TOOLS = [
   },
   {
     name: 'new_edition_picks', permission: 'read',
-    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
+    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué ; paramètre `type` pour filtrer par type de carte, ex. type:"land"). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
     parameters: {
       type: 'object',
       properties: {
@@ -1186,11 +1186,12 @@ export const TOOLS = [
         dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
         fmt: { type: 'string', maxLength: 20, description: 'format facultatif (PAU/Pauper…) ; vide = tous formats' },
         minPresence: { type: 'number', minimum: 1, maximum: 100, description: '% de présence mini dans un archétype d’un format (défaut 25)' },
+        type: { type: 'string', maxLength: 20, description: 'filtre par type de carte : land, creature, artifact, enchantment, instant, sorcery, planeswalker, battle (« land » matche « Land — Island Swamp »)' },
         foil: { type: 'boolean', description: 'prix finition foil (défaut false)' },
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de cartes (défaut 50, triées par présence décroissante)' },
       },
     },
-    run({ since = '', days = 90, dateFrom = '', dateTo = '', fmt = '', minPresence = 25, foil = false, limit = 50 }) {
+    run({ since = '', days = 90, dateFrom = '', dateTo = '', fmt = '', minPresence = 25, type = '', foil = false, limit = 50 }) {
       if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
       const today = dayStr(todayOrdinal());
@@ -1261,6 +1262,10 @@ export const TOOLS = [
       for (const k of names) {
         const np = newPrint.get(k);
         const display = (meta.get(k) && meta.get(k).name) || k;
+        if (type) {
+          const tl = String((meta.get(k) && meta.get(k).type_line) || '').toLowerCase();
+          if (!tl.includes(String(type).toLowerCase())) continue; // filtre type (land, creature, …)
+        }
         const olderRows = pc.prepare('SELECT UPPER(c."set") s, c.released_at d, s2.last_norm, s2.last_foil FROM cards c JOIN series s2 ON s2.uuid=c.uuid WHERE c.name COLLATE NOCASE = ? AND c.released_at < ?').all(display, np.date);
         const reprint = olderRows.length > 0;
         let older = null;
@@ -1299,7 +1304,7 @@ export const TOOLS = [
         avoid: avoid.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
         nRecentSets: recentSets.length,
         recentSets: recentSets.slice(0, 20).map((s) => ({ code: s.code, date: s.d })),
-        minPresence, nItems: items.length,
+        minPresence, type: type || null, nItems: items.length,
         items: items.slice(0, Math.min(200, limit || 50)),
       };
     },
