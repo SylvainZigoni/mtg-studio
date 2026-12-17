@@ -145,6 +145,13 @@ async function runLoop(chatId, fn) {
 
 /** Nouveau tour utilisateur sur un chat (créé par le contrôleur si besoin). */
 export async function runTurn(chatId, userText) {
+  // un pending encore ouvert = abandonné par l’utilisateur (nouveau message) : on le résout et on
+  // ajoute la réponse tool manquante AVANT le message user, sinon l’appel au modèle échoue (400 Mistral)
+  const openPending = store.pendingForChat(chatId);
+  if (openPending && openPending.status === 'pending') {
+    store.resolvePending(openPending.id, 'superseded');
+    store.appendMessage(chatId, { role: 'tool', tool_call_id: openPending.tool_call_id, name: openPending.tool, content: JSON.stringify({ ok: false, refused: true, error: 'action non confirmée (remplacée par un nouveau message)' }) });
+  }
   store.appendMessage(chatId, { role: 'user', content: userText });
   // renommage auto : si le chat a encore le titre par défaut, le premier message devient le titre
   const chat = store.getChat(chatId);
