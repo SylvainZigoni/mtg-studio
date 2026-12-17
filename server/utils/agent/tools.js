@@ -217,6 +217,14 @@ const BASIC_LANDS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'F
 const FMT_LEGALITY = { PAU: 'pauper', PEA: 'pauper', MO: 'modern', LE: 'legacy', VI: 'vintage', PREM: 'premodern', EDH: 'duel' };
 
 /** métadonnées prices.db pour une liste de noms (batch, COLLATE NOCASE à gauche pour l'index) */
+let cardNamesLowerCache = null;
+function allCardNamesLower() {
+  if (cardNamesLowerCache) return cardNamesLowerCache;
+  const c = getPricesDb();
+  cardNamesLowerCache = new Set(c.prepare('SELECT DISTINCT lower(name) n FROM cards').all().map((r) => r.n));
+  return cardNamesLowerCache;
+}
+
 function cardMetaMap(names) {
   const map = new Map();
   if (!pricesAvailable() || !names.length) return map;
@@ -742,6 +750,10 @@ export const TOOLS = [
           qtyMain: r.qtyMain || 0, avgMain: r.decksMain ? +(r.qtyMain / r.decksMain).toFixed(2) : 0,
           decksSide: r.decksSide || 0, qtySide: r.qtySide || 0, avgSide: r.decksSide ? +(r.qtySide / r.decksSide).toFixed(2) : 0,
         }));
+      // commandant : si le nom de l'archétype est un nom de carte, il est présent dans 100 % des decks de l'archétype
+      if (arch && arch !== '(sans archétype)' && total && allCardNamesLower().has(arch.trim().toLowerCase())) {
+        cards.unshift({ card: arch, decks: total, presence: 100, qtyMain: total, avgMain: 1, decksSide: 0, qtySide: 0, avgSide: 0, commander: true });
+      }
       let hint;
       if (!total) {
         const archs = c.prepare('SELECT d.archetype a, COUNT(*) n FROM decks d WHERE d.fetched=1 AND d.format=? GROUP BY d.archetype ORDER BY n DESC LIMIT 15').all(fmt).map((r) => r.a || '(sans archétype)');
@@ -1177,7 +1189,7 @@ export const TOOLS = [
   },
   {
     name: 'new_edition_picks', permission: 'read',
-    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué (`newCards` = buy new_card, NON-rééditions, plafonnée à 100 entrées avec nNew = total) ; paramètre `type` pour filtrer par type de carte, ex. type:"land"). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
+    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un ARCHÉTYPE d’un format sur la fenêtre top8, défaut 25 % ; le commandant d’un archétype — nom d’archétype égal à un nom de carte — compte comme présent dans 100 % des decks de cet archétype). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué (`newCards` = buy new_card, NON-rééditions, plafonnée à 100 entrées avec nNew = total) ; paramètre `type` pour filtrer par type de carte, ex. type:"land"). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
     parameters: {
       type: 'object',
       properties: {
@@ -1227,6 +1239,7 @@ export const TOOLS = [
       if (fCode) { dw.push('d.format = ?'); dargs.push(fCode); }
       const decks = c.prepare(`SELECT d.did, d.format, COALESCE(d.archetype,'(sans archétype)') arch FROM decks d JOIN events e ON e.eid=d.eid WHERE ${dw.join(' AND ')}`).all(...dargs);
       const groups = new Map(); // fmt|arch -> {n, cards: Map(card -> {decks:Set, qtySum})}
+      const allCardNames = allCardNamesLower(); // pour reconnaître un commandant (nom d'archétype = nom de carte)
       for (const d of decks) {
         const k = d.format + '|' + d.arch;
         if (!groups.has(k)) groups.set(k, { fmt: d.format, arch: d.arch, n: 0, cards: new Map() });
@@ -1235,6 +1248,13 @@ export const TOOLS = [
           const cc = g.cards.get(row.card) || { decks: new Set(), qtySum: 0 };
           cc.decks.add(d.did); cc.qtySum += row.qty;
           g.cards.set(row.card, cc);
+        }
+        // commandant : le nom de l'archétype, s'il correspond à une carte, est jouée dans 100 % des decks du groupe
+        const archCard = String(d.arch || '').trim().toLowerCase();
+        if (archCard && archCard !== '(sans archétype)' && allCardNames.has(archCard)) {
+          const cc = g.cards.get(archCard) || { decks: new Set(), qtySum: 0 };
+          cc.decks.add(d.did); cc.qtySum += 1;
+          g.cards.set(archCard, cc);
         }
       }
       // cartes retenues : présence >= minPresence dans au moins un groupe
