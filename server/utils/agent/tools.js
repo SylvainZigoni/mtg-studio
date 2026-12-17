@@ -541,6 +541,51 @@ export const TOOLS = [
     },
   },
   {
+    name: 'top8_arch_cards', permission: 'read',
+    description: 'Analyse d’un archétype MTGTop8 (équivalent à l’onglet Archétypes de l’app) : cartes agrégées sur les decks de l’archétype, calculées côté SQL. Par carte : decks (nb de decks la contenant), presence (% de l’échantillon), qtyMain/avgMain (total et moyenne par deck en main), decksSide/qtySide/avgSide. NE PAS recalculer de moyennes à partir de decks individuels.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, MO/Modern, …)' },
+        arch: { type: 'string', maxLength: 60, description: 'archétype (ex. Elves, Infect, RDW) ; vide = tous les decks du format' },
+        dateFrom: { type: 'string', maxLength: 10, description: 'inclus, YYYY-MM-DD' },
+        dateTo: { type: 'string', maxLength: 10, description: 'inclus, YYYY-MM-DD' },
+        side: { type: 'boolean', description: 'inclure le sideboard dans l’agrégat (défaut true)' },
+        limit: { type: 'integer', minimum: 1, maximum: 2000, description: 'nb max de cartes renvoyées (défaut 100)' },
+      },
+      required: ['fmt'],
+    },
+    run({ fmt, arch = '', dateFrom = '', dateTo = '', side = true, limit = 100 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      const c = getSnapshotDb();
+      const f = validFmt(c, fmt);
+      if (!f) return fmtError(c, fmt);
+      fmt = f.code;
+      let archSql = '', archArgs = [];
+      if (arch === '(sans archétype)') archSql = "AND (d.archetype IS NULL OR d.archetype = '')";
+      else if (arch) { archSql = 'AND lower(d.archetype) = lower(?)'; archArgs = [arch]; }
+      let dateSql = '', dateArgs = [];
+      if (dateFrom) { dateSql += ' AND e.event_date >= ?'; dateArgs.push(dateFrom); }
+      if (dateTo) { dateSql += ' AND e.event_date <= ?'; dateArgs.push(dateTo); }
+      const boards = side ? "('main','side')" : "('main')";
+      const total = c.prepare('SELECT COUNT(*) n FROM decks d JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? ' + archSql + dateSql).get(fmt, ...archArgs, ...dateArgs).n;
+      const lim = Math.min(2000, Math.max(1, parseInt(limit, 10) || 100));
+      const cards = c.prepare("SELECT c.card card, COUNT(DISTINCT c.did) decks, COUNT(DISTINCT CASE WHEN c.board = 'main' THEN c.did END) decksMain, SUM(CASE WHEN c.board = 'main' THEN c.qty ELSE 0 END) qtyMain, COUNT(DISTINCT CASE WHEN c.board = 'side' THEN c.did END) decksSide, SUM(CASE WHEN c.board = 'side' THEN c.qty ELSE 0 END) qtySide FROM deck_cards c JOIN decks d ON d.did = c.did JOIN events e ON e.eid = d.eid WHERE d.fetched = 1 AND d.format = ? AND c.board IN " + boards + ' ' + archSql + dateSql + ' GROUP BY c.card ORDER BY decks DESC, qtyMain DESC LIMIT ?')
+        .all(fmt, ...archArgs, ...dateArgs, lim)
+        .map((r) => ({
+          card: r.card, decks: r.decks, presence: total ? +((100 * r.decks) / total).toFixed(1) : 0,
+          qtyMain: r.qtyMain || 0, avgMain: r.decksMain ? +(r.qtyMain / r.decksMain).toFixed(2) : 0,
+          decksSide: r.decksSide || 0, qtySide: r.qtySide || 0, avgSide: r.decksSide ? +(r.qtySide / r.decksSide).toFixed(2) : 0,
+        }));
+      let hint;
+      if (!total) {
+        const archs = c.prepare('SELECT d.archetype a, COUNT(*) n FROM decks d WHERE d.fetched=1 AND d.format=? GROUP BY d.archetype ORDER BY n DESC LIMIT 15').all(fmt).map((r) => r.a || '(sans archétype)');
+        hint = { archetypes: archs, ...top8Hint(c) };
+      }
+      return { ok: true, fmt, arch: arch || null, total, cards, ...(hint ? { hint } : {}) };
+    },
+  },
+  {
     name: 'top8_meta', permission: 'read',
     description: 'Métadonnées de la base MTGTop8 locale : formats scrapés (code + nom + compteurs events/decks), plage de dates min/max. À consulter AVANT toute question sur les decks MTGTop8 pour savoir ce qui est disponible (ex. « quels formats/années sont scrapés ? »). Codes de format : ex. MO=Modern, PAU=Pauper.',
     parameters: { type: 'object', properties: {} },
