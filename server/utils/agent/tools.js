@@ -34,6 +34,15 @@ function resolveCard(name) {
     r = rows[0] || null;
     if (rows.length > 1) alts = rows.map((x) => ({ name: x.name, set: x.set, cn: x.cn }));
   }
+  if (!r) {
+    // dernier repli : 1er mot du nom (tolère une faute sur la suite, ex. « Hogaak, Arisen Necrofauna »)
+    const first = String(name).trim().split(/\s+/)[0];
+    if (first && first.length >= 3) {
+      const rows = c.prepare(`SELECT ${cols} FROM cards WHERE name LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT 5`).all(escLike(first) + '%');
+      r = rows[0] || null;
+      if (rows.length > 1) alts = rows.map((x) => ({ name: x.name, set: x.set, cn: x.cn }));
+    }
+  }
   if (!r) return null;
   const s = c.prepare('SELECT normal, foil, last_norm, last_foil, last_date FROM series WHERE uuid=?').get(r.uuid);
   return { scryfall_id: r.scryfall_id, name: r.name, set: String(r.set).toUpperCase(), cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: r.legalities, released_at: r.released_at, series: s || null, alts };
@@ -143,6 +152,9 @@ function seriesMap() {
   return map;
 }
 const seriesOfEntry = (set, cn) => (!set || cn == null) ? null : seriesMap().get(String(set).toUpperCase() + '|' + String(cn)) || null;
+
+/* map nom (lower) -> legalities JSON, cachée par mtime prices.db */
+let legalitiesMapCache = { key: '', map: null };
 
 /* ---------- définitions des outils ---------- */
 /* fiche Scryfall (métadonnées UNIQUEMENT : stats + oracle_text — jamais de prix) par scryfall_id,
@@ -421,7 +433,13 @@ export const TOOLS = [
       if (!r) return { ok: false, error: `carte « ${name} » introuvable dans prices.db` };
       const pts = r.series && r.series.normal ? blobPoints(r.series.normal).slice(-30).map(([d, p]) => [dayStr(d), p]) : [];
       const meta = await scryfallMeta(r.scryfall_id);
-      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: r.legalities, mana_cost: (meta && meta.mana_cost) || null, power: meta?.power ?? null, toughness: meta?.toughness ?? null, oracle_text: meta?.oracle_text ?? null, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
+      // legalities normalisées : toute clé de format absente = "Not Legal" (évite de lire une absence comme « légal »)
+      let lg = {};
+      try { lg = JSON.parse(r.legalities || '{}'); } catch {}
+      for (const f of ['standard', 'pioneer', 'modern', 'legacy', 'pauper', 'vintage', 'commander', 'duel', 'premodern', 'brawl', 'historic', 'timeless', 'explorer', 'alchemy']) {
+        if (!(f in lg)) lg[f] = 'Not Legal';
+      }
+      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: lg, mana_cost: (meta && meta.mana_cost) || null, power: meta?.power ?? null, toughness: meta?.toughness ?? null, oracle_text: meta?.oracle_text ?? null, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
     },
   },
   {
@@ -859,6 +877,42 @@ export const TOOLS = [
       }
       const rows = [...perSet.entries()].map(([set, v]) => ({ set, value: Math.round(v * 100) / 100 })).sort((a, b) => b.value - a.value);
       return { ok: true, n: rows.length, noPrice, noSet, sets: rows.slice(0, Math.min(100, limit || 20)) };
+    },
+  },
+  {
+    name: 'collection_banned', permission: 'read',
+    description: 'Cartes de TA collection qui sont BANNIES (ou non légales) dans un format donné (ex. fmt="modern", "pauper", "legacy"…). Réponse fiable : croisement collection × legalities de prices.db — ne jamais lister de cartes bannies sans cet outil.',
+    parameters: { type: 'object', properties: { fmt: { type: 'string', minLength: 2, maxLength: 20, description: 'format Scryfall : modern, pauper, legacy, vintage, commander, pioneer, standard…' } }, required: ['fmt'] },
+    run({ fmt }) {
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const key = String(fmt).toLowerCase();
+      const c = getPricesDb();
+      // map nom (lower) -> legalities, dédupliquée (cache mtime)
+      if (!legalitiesMapCache.map || legalitiesMapCache.key !== pricesMtimeLocal()) {
+        const map = new Map();
+        for (const r of c.prepare('SELECT LOWER(name) ln, legalities FROM cards WHERE legalities IS NOT NULL').all()) {
+          if (!map.has(r.ln)) map.set(r.ln, r.legalities);
+        }
+        legalitiesMapCache = { key: pricesMtimeLocal(), map };
+      }
+      const lmap = legalitiesMapCache.map;
+      const byCard = new Map(); // norm -> {name, qty, status}
+      for (const e of collEntries()) {
+        const k = e.norm || normName(e.name);
+        const cur = byCard.get(k) || { name: e.name, qty: 0 };
+        cur.qty += +e.qty || 0;
+        byCard.set(k, cur);
+      }
+      const banned = [], notLegal = [];
+      for (const [k, v] of byCard) {
+        const lgRaw = lmap.get(k) || lmap.get(normName(v.name));
+        if (!lgRaw) continue;
+        let lg; try { lg = JSON.parse(lgRaw); } catch { continue; }
+        const st = lg[key];
+        if (st === 'Banned') banned.push({ name: v.name, qty: v.qty });
+        else if (st && String(st).toLowerCase() !== 'legal') notLegal.push({ name: v.name, qty: v.qty, status: st });
+      }
+      return { ok: true, fmt: key, nBanned: banned.length, banned, nNotLegal: notLegal.length, notLegal: notLegal.slice(0, 50) };
     },
   },
 
