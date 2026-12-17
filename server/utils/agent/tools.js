@@ -189,7 +189,7 @@ function isOwned(cardName, meta, owned) {
   return (owned.byNorm.get(normName(cardName)) || 0) > 0;
 }
 
-function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, dateFrom = '', dateTo = '' }) {
+function computeDeck({ fmt, arch = '', owned_only = false, limit_decks = 20, dateFrom = '', dateTo = '' }) {
   if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
   const c = getSnapshotDb();
   const f = validFmt(c, fmt);
@@ -213,15 +213,18 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, date
   const owned = ownedSets();
 
   const skipped = { illegal: [], notOwned: [], unknown: [] };
-  const missing = []; // cartes des decks source absentes de la collection (2e passe si owned_only)
+  const missingSet = new Set(); // cartes des decks source absentes de la collection (signalées même en decklist complète)
   const check = (card, allowMissing) => {
     const m = meta.get(String(card).toLowerCase());
     if (!m) { skipped.unknown.push(card); return null; }
     if (!isLegalIn(m, fmt)) { skipped.illegal.push(card); return null; }
-    if (owned_only && !isOwned(card, m, owned)) {
-      if (allowMissing) { missing.push(card); return m; }
-      skipped.notOwned.push(card);
-      return null;
+    if (!isOwned(card, m, owned)) {
+      if (owned_only) {
+        if (allowMissing) { missingSet.add(card); return m; }
+        skipped.notOwned.push(card);
+        return null;
+      }
+      missingSet.add(card); // owned_only=false : decklist complète, la carte est gardée ET signalée manquante
     }
     return m;
   };
@@ -282,15 +285,21 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, date
   }
 
   const side = [];
+  let sideQty = 0; // le sideboard est limité à 15 cartes AU TOTAL (règle MTG), pas 15 types
   for (const a of sideAgg) {
-    if (side.length >= 15) break;
+    if (sideQty >= 15) break;
     const m = check(a.card, false);
     if (!m || /land/i.test(m.type_line || '')) continue;
-    side.push({ name: a.card, qty: Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n)))) });
+    const q = Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n))));
+    const add = Math.min(q, 15 - sideQty);
+    if (add <= 0) break;
+    side.push({ name: a.card, qty: add });
+    sideQty += add;
   }
 
   const fmtName = f.name;
   const warnings = [];
+  const missing = [...missingSet];
   if (unknownColors) warnings.push(`${unknownColors} carte(s) sans couleur connue (prices.db) -> comptées incolores pour les terrains`);
   if (owned_only && skipped.notOwned.length) warnings.push(`${skipped.notOwned.length} carte(s) des decks source non possédées -> ignorées : ${skipped.notOwned.slice(0, 10).join(', ')}${skipped.notOwned.length > 10 ? '…' : ''}`);
   if (skipped.illegal.length) warnings.push(`${skipped.illegal.length} carte(s) non légales ${fmtName} -> ignorées`);
@@ -298,7 +307,7 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, date
   return {
     ok: true, fmt, fmtName, arch: arch || null, sources: decks.length, dateFrom: dateFrom || null, dateTo: dateTo || null, missing, warnings,
     name: `${arch || fmtName} (${fmtName})`,
-    main, side, mainCount, sideCount: side.length,
+    main, side, mainCount, sideCount: sideQty,
     skipped,
   };
 }
@@ -733,7 +742,7 @@ export const TOOLS = [
       properties: {
         fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, MO/Modern, …)' },
         arch: { type: 'string', maxLength: 60, description: 'archétype cible (ex. RDW, Burn, Tron) — filtre sur les decks top8' },
-        owned_only: { type: 'boolean', description: 'privilégier les cartes possédées (défaut true) ; si insuffisant, complète avec les cartes des decks source en les listant dans missing' },
+        owned_only: { type: 'boolean', description: 'true UNIQUEMENT si l’utilisateur demande explicitement d’utiliser ses cartes (« avec mes cartes », « ce que je possède ») : filtre les cartes non possédées (listées dans skipped.notOwned). Défaut false : decklist complète de l’archétype, les cartes non possédées sont listées dans missing.' },
         limit_decks: { type: 'integer', minimum: 1, maximum: 50, description: 'nb de decks top8 sources (défaut 20)' },
         dateFrom: { type: 'string', maxLength: 10, description: 'inclus, format YYYY-MM-DD (ex. il y a 4 semaines)' },
         dateTo: { type: 'string', maxLength: 10, description: 'inclus, format YYYY-MM-DD (ex. aujourd’hui)' },
