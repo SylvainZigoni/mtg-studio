@@ -10,6 +10,9 @@
 	} from '#lib/api/agent.js';
 	import { pullState } from '#lib/stores/state.js'; // refresh des stores (mtg_decks…) après une écriture de l'agent
 	import { md } from '#lib/markdown.js'; // markdown assaini (DOMPurify) pour les réponses de l'agent
+	import { showCardInfo } from '#lib/stores/cardinfo.js'; // popup fiche carte (CardInfoModal globale)
+	import { cardsMeta } from '#lib/api/cards.js'; // résolution noms de cartes -> scryfall_id
+	import CardThumb from '#lib/components/CardThumb.svelte';
 
 	let chats = $state([]);
 	let chatId = $state(null);
@@ -224,6 +227,86 @@
 			return { raw: m.content };
 		}
 	}
+
+	/* ---------- noms de cartes cliquables dans les réponses de l'agent ---------- */
+	const knownNames = new Map(); // lower -> { name, scryfall_id } | null (null = inconnu)
+	let hoverCard = $state(null); // { name, sfid } survolé
+	let hoverY = $state(0);
+
+	const PHRASE_RE = /[A-ZÀ-ÖØ-Þ][\w'’.\-]*((?: (?:[A-ZÀ-ÖØ-Þa-zà-öø-ÿ][\w'’.\-]*)){0,4})/g;
+
+	async function linkifyCards(root) {
+		if (!root) return;
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+			acceptNode: (n) => (n.parentElement && n.parentElement.closest('pre, code, a, button, .cardlink')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+		});
+		const nodes = [];
+		while (walker.nextNode()) nodes.push(walker.currentNode);
+		if (!nodes.length) return;
+		// candidat·es -> résolution batch via /api/cards/meta (max 300/noms)
+		const cands = new Set();
+		for (const n of nodes) { PHRASE_RE.lastIndex = 0; let m; while ((m = PHRASE_RE.exec(n.nodeValue))) cands.add(m[0]); }
+		const unknown = [...cands].filter((c) => !knownNames.has(c.toLowerCase()));
+		for (let i = 0; i < unknown.length; i += 250) {
+			try {
+				const j = await cardsMeta(unknown.slice(i, i + 250));
+				for (const c of j.cards || []) knownNames.set(String(c.req || c.name).toLowerCase(), { name: c.name, scryfall_id: c.scryfall_id });
+				for (const miss of j.missing || []) knownNames.set(String(miss).toLowerCase(), null);
+			} catch { /* hors-ligne : les candidats restent non résolus */ }
+		}
+		// enveloppe les noms reconnus (correspondance la plus longue d'abord)
+		for (const n of nodes) {
+			const text = n.nodeValue;
+			if (!text || !PHRASE_RE.test(text)) { PHRASE_RE.lastIndex = 0; continue; }
+			PHRASE_RE.lastIndex = 0;
+			const spans = [];
+			let m;
+			while ((m = PHRASE_RE.exec(text))) {
+				for (let e = m.index + m[0].length; e > m.index; ) {
+					const hit = knownNames.get(text.slice(m.index, e).toLowerCase());
+					if (hit) { spans.push({ start: m.index, end: e, name: hit.name, sfid: hit.scryfall_id }); break; }
+					const sp = text.lastIndexOf(' ', e - 1);
+					if (sp <= m.index) break;
+					e = sp;
+				}
+			}
+			if (!spans.length) continue;
+			const frag = document.createDocumentFragment();
+			let pos = 0;
+			for (const s of spans) {
+				if (s.start < pos) continue;
+				frag.appendChild(document.createTextNode(text.slice(pos, s.start)));
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'cardlink';
+				b.textContent = text.slice(s.start, s.end);
+				if (s.sfid) b.dataset.sfid = s.sfid;
+				frag.appendChild(b);
+				pos = s.end;
+			}
+			frag.appendChild(document.createTextNode(text.slice(pos)));
+			n.parentNode.replaceChild(frag, n);
+		}
+	}
+
+	// linkifie les bulles assistant à chaque mise à jour des messages (idempotent : .cardlink exclu du parcours)
+	$effect(() => {
+		if (messages.length && listEl) {
+			queueMicrotask(() => {
+				for (const el of listEl.querySelectorAll('.bubble.md')) linkifyCards(el);
+			});
+		}
+	});
+
+	function onMsgOver(e) {
+		const b = e.target.closest && e.target.closest('.cardlink');
+		if (b) { hoverCard = { name: b.textContent, sfid: b.dataset.sfid || null }; hoverY = e.clientY; }
+		else hoverCard = null;
+	}
+	function onMsgClick(e) {
+		const b = e.target.closest && e.target.closest('.cardlink');
+		if (b) showCardInfo(b.textContent, b.dataset.sfid ? { sfid: b.dataset.sfid } : undefined);
+	}
 </script>
 
 <div class="agent-page">
@@ -274,7 +357,16 @@
 			</div>
 		{/if}
 
-		<div class="msgs" bind:this={listEl}>
+		<div
+			class="msgs"
+			role="presentation"
+			bind:this={listEl}
+			onmouseover={onMsgOver}
+			onmouseleave={() => (hoverCard = null)}
+			onfocusin={onMsgOver}
+			onfocusout={() => (hoverCard = null)}
+			onclick={onMsgClick}
+		>
 			{#if !messages.length && !busy}
 				<div class="empty">Posez une question à l’agent : « quelles cartes ont le plus monté ce mois-ci ? », « ajoute 4 Foudre à ma collection », « compare mes 2 derniers decks »…</div>
 			{/if}
@@ -325,6 +417,13 @@
 				</div>
 			{/if}
 		</div>
+
+		{#if hoverCard}
+			<div class="card-hover" style="top:{Math.max(8, Math.min(window.innerHeight - 470, hoverY - 210))}px">
+				{#if hoverCard.sfid}<CardThumb sfid={hoverCard.sfid} size="large" alt={hoverCard.name} loading="eager" />{/if}
+				<div class="ch-name">{hoverCard.name}</div>
+			</div>
+		{/if}
 
 		<div class="composer">
 			<textarea
@@ -610,6 +709,42 @@
 	}
 	.bubble.md :global(img) {
 		max-width: 100%;
+	}
+	/* noms de cartes cliquables dans les réponses de l'agent */
+	.bubble.md :global(.cardlink) {
+		background: none;
+		border: none;
+		padding: 0;
+		font: inherit;
+		color: var(--accent);
+		cursor: pointer;
+		text-decoration: underline dotted;
+	}
+	.bubble.md :global(.cardlink:hover) {
+		text-decoration: underline;
+	}
+	.card-hover {
+		position: fixed;
+		right: 18px;
+		width: 300px;
+		z-index: 60;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 8px;
+		pointer-events: none;
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+	}
+	.card-hover :global(img) {
+		width: 100%;
+		border-radius: 6px;
+		display: block;
+	}
+	.ch-name {
+		font-size: 12px;
+		color: var(--muted);
+		margin-top: 4px;
+		text-align: center;
 	}
 	.trace {
 		margin-top: 6px;
