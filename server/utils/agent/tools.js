@@ -48,6 +48,18 @@ function resolveCard(name) {
   return { scryfall_id: r.scryfall_id, name: r.name, set: String(r.set).toUpperCase(), cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: r.legalities, released_at: r.released_at, series: s || null, alts };
 }
 
+/** resolveCard + repli nom FRANÇAIS : Scryfall lang:fr (métadonnées game:paper, jamais de prix) -> nom anglais -> prices.db.
+ *  Renvoie la ligne anglaise avec `frName` renseigné. */
+async function resolveCardAny(name) {
+  const r = resolveCard(name);
+  if (r) return r;
+  const fr = await scryfallSearchFr(String(name), 1);
+  if (!fr.length) return null;
+  const en = fr[0].en ? resolveCard(fr[0].en) : null;
+  if (!en) return null;
+  return { ...en, frName: fr[0].name };
+}
+
 function pricesMtimeLocal() {
   let m = 0;
   for (const s of ['', '-wal', '-shm']) { try { m = Math.max(m, fs.statSync(PRICES_DB + s).mtimeMs); } catch {} }
@@ -59,14 +71,14 @@ function getMyDecks() {
 }
 function saveMyDecks(decks) { saveState({ mtg_decks: decks }); }
 
-/** "4x Foudre||1x Eclair" ou [{name, qty}] -> [{name, qty}]
+/** "4x Foudre||1x Eclair", "4x Foudre\n1x Eclair" (sauts de ligne) ou [{name, qty}] -> [{name, qty}]
  *  Accepte un marqueur sideboard « SB: 4x Nom », « 4x SB: Nom » ou « (SB) Nom » -> {name, qty, side:true}. */
 const SB_MARK = /^(?:\(\s*)?(?:sb|sideboard)\s*(?:\)\s*)?\s*:?\s*/i;
 function parseOneDeckLine(raw) {
   let t = String(raw).trim();
   let side = false;
   if (SB_MARK.test(t)) { side = true; t = t.replace(SB_MARK, ''); }
-  const m = t.match(/^(\d+)\s*x\s+(.+)$/i);
+  const m = t.match(/^(\d{1,2})\s*x?\s+(.+)$/i); // « 4x Nom » ou « 4 Nom » (qty sur 2 chiffres max : « 1996 World Champion » reste un nom)
   let qty = 1, body = t;
   if (m) { qty = parseInt(m[1], 10); body = m[2]; }
   if (SB_MARK.test(body)) { side = true; body = body.replace(SB_MARK, ''); } // « 4x SB: Nom »
@@ -79,7 +91,7 @@ export function parseDeckList(list) {
       return { name: it.name, qty: Math.max(1, parseInt(x.qty, 10) || it.qty), ...(x.side || it.side ? { side: true } : {}), ...(x.maybe ? { maybe: true } : {}) };
     });
   }
-  return String(list || '').split('||').map((x) => x.trim()).filter(Boolean).map(parseOneDeckLine);
+  return String(list || '').split(/\r?\n|\|\|/).map((x) => x.trim()).filter(Boolean).map(parseOneDeckLine);
 }
 
 /* ---------- top8 : validation des codes format + hints (évite les faux « indisponible ») ---------- */
@@ -184,7 +196,7 @@ async function scryfallSearchFr(q, limit) {
     if (!r.ok) return [];
     const j = await r.json();
     return (j.data || []).slice(0, limit).map((x) => ({
-      scryfall_id: x.id, name: x.printed_name || x.name, set: String(x.set).toUpperCase(), cn: x.collector_number,
+      scryfall_id: x.id, name: x.printed_name || x.name, en: x.name, set: String(x.set).toUpperCase(), cn: x.collector_number,
       rarity: x.rarity, type_line: x.type_line, cmc: x.cmc, colors: JSON.stringify(x.colors || []), released_at: x.released_at,
     }));
   } catch {
@@ -402,21 +414,31 @@ export const TOOLS = [
   // ===== READ =====
   {
     name: 'search_cards', permission: 'read',
-    description: 'Recherche de cartes : par nom partiel (paramètre q, insensible à la casse) OU par artiste (paramètre artist, ex. "Frazetta"). Si le nom n’est pas trouvé en local (ex. nom français), un repli Scryfall lang:fr (métadonnées papier, jamais de prix) tente de le résoudre. Renvoie les impressions avec édition, n° collecteur, rareté, type, coût.',
-    parameters: { type: 'object', properties: { q: { type: 'string', minLength: 1, maxLength: 100 }, artist: { type: 'string', minLength: 1, maxLength: 60 }, limit: { type: 'integer', minimum: 1, maximum: 50 } } },
-    async run({ q = '', artist = '', limit = 20 }) {
+    description: 'Recherche de cartes : par nom partiel (paramètre q, insensible à la casse) OU par artiste (paramètre artist, ex. "Frazetta"). Filtres optionnels : set (code édition ex. LEA), rarity (common/uncommon/rare/mythic), legality (format ex. pauper — carte légale dans ce format). Si le nom n’est pas trouvé en local (ex. nom français), un repli Scryfall lang:fr (métadonnées papier, jamais de prix) tente de le résoudre. Renvoie les impressions avec édition, n° collecteur, rareté, type, coût.',
+    parameters: { type: 'object', properties: { q: { type: 'string', minLength: 1, maxLength: 100 }, artist: { type: 'string', minLength: 1, maxLength: 60 }, set: { type: 'string', maxLength: 10 }, rarity: { type: 'string', enum: ['common', 'uncommon', 'rare', 'mythic', 'special', 'bonus'] }, legality: { type: 'string', maxLength: 20 }, limit: { type: 'integer', minimum: 1, maximum: 50 } } },
+    async run({ q = '', artist = '', set = '', rarity = '', legality = '', limit = 20 }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
       if (!q && !artist) return { ok: false, error: 'passe q (nom) ou artist' };
       const c = getPricesDb();
-      const COLS = 'scryfall_id, name, "set", cn, rarity, type_line, cmc, colors, released_at';
+      const COLS = 'scryfall_id, name, "set", cn, rarity, type_line, cmc, colors, legalities, released_at';
+      const post = (rows) => rows
+        .filter((r) => !set || String(r.set).toUpperCase() === set.toUpperCase())
+        .filter((r) => !rarity || r.rarity === rarity)
+        .filter((r) => {
+          if (!legality) return true;
+          try { const lg = JSON.parse(r.legalities || '{}'); return String(lg[legality.toLowerCase()] || '').toLowerCase() === 'legal'; } catch { return false; }
+        })
+        .map((r) => ({ ...r, set: String(r.set).toUpperCase() }));
       if (artist) {
         const rows = c.prepare(`SELECT ${COLS} FROM cards WHERE artist LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT ?`)
-          .all('%' + escLike(artist) + '%', limit);
-        return { ok: true, n: rows.length, cards: rows.map((r) => ({ ...r, set: String(r.set).toUpperCase() })) };
+          .all('%' + escLike(artist) + '%', limit * 4);
+        const cards = post(rows).slice(0, limit);
+        return { ok: true, n: cards.length, cards };
       }
       const rows = c.prepare(`SELECT ${COLS} FROM cards WHERE name LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT ?`)
-        .all('%' + escLike(q) + '%', limit);
-      if (rows.length) return { ok: true, n: rows.length, cards: rows.map((r) => ({ ...r, set: String(r.set).toUpperCase() })) };
+        .all('%' + escLike(q) + '%', limit * 4);
+      const local = post(rows);
+      if (local.length) return { ok: true, n: local.length, cards: local.slice(0, limit) };
       // repli nom français via Scryfall (métadonnées game:paper uniquement)
       const fr = await scryfallSearchFr(q, limit);
       if (fr.length) return { ok: true, n: fr.length, via: 'scryfall-lang-fr', cards: fr };
@@ -429,8 +451,8 @@ export const TOOLS = [
     parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['name'] },
     async run({ name }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
-      const r = resolveCard(name);
-      if (!r) return { ok: false, error: `carte « ${name} » introuvable dans prices.db` };
+      const r = await resolveCardAny(name);
+      if (!r) return { ok: false, error: `carte « ${name} » introuvable (ni en local ni via Scryfall lang:fr)` };
       const pts = r.series && r.series.normal ? blobPoints(r.series.normal).slice(-30).map(([d, p]) => [dayStr(d), p]) : [];
       const meta = await scryfallMeta(r.scryfall_id);
       // legalities normalisées : toute clé de format absente = "Not Legal" (évite de lire une absence comme « légal »)
@@ -446,10 +468,10 @@ export const TOOLS = [
     name: 'price_history', permission: 'read',
     description: 'Historique de prix d’une carte sur les N derniers jours (série Cardmarket, points [date ISO, prix €]). foil=true pour la série foil.',
     parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, days: { type: 'integer', minimum: 1, maximum: 3650 }, foil: { type: 'boolean' } }, required: ['name'] },
-    run({ name, days = 30, foil = false }) {
+    async run({ name, days = 30, foil = false }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
-      const r = resolveCard(name);
-      if (!r) return { ok: false, error: `carte « ${name} » introuvable` };
+      const r = await resolveCardAny(name);
+      if (!r) return { ok: false, error: `carte « ${name} » introuvable (ni en local ni via Scryfall lang:fr)` };
       const blob = foil ? r.series?.foil : r.series?.normal;
       if (!r.series || !blob) return { ok: false, error: `pas de série de prix ${foil ? 'foil ' : ''}pour « ${r.name} »` };
       const from = todayOrdinal() - days;
@@ -720,11 +742,11 @@ export const TOOLS = [
     name: 'missing_in_collection', permission: 'read',
     description: 'Parmi une liste de noms de cartes, renvoie celles qui sont ABSENTES de la collection (quantité possédée = 0, toutes finitions confondues). Ex. « lesquelles de ces cartes me manquent ? »',
     parameters: { type: 'object', properties: { names: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 100 } } }, required: ['names'] },
-    run({ names }) {
+    async run({ names }) {
       const owned = ownedSets();
       const missing = [], present = [];
       for (const n of names) {
-        const r = pricesAvailable() ? resolveCard(n) : null;
+        const r = pricesAvailable() ? await resolveCardAny(n) : null;
         const bySfid = r && owned.sfids.has(r.scryfall_id);
         const byName = (owned.byNorm.get(normName(n)) || 0) > 0;
         if (bySfid || byName) present.push(n);
@@ -932,13 +954,13 @@ export const TOOLS = [
       const flags = [c.lang || 'en', c.cond || 'NM', c.foil ? 'foil' : 'non foil', c.signed ? 'signée' : 'non signée'].join(', ');
       return `${c.qty || 1}× ${r ? r.name : c.name} [${det} — ${flags}]`;
     }).join(' ; '),
-    run({ cards }) {
+    async run({ cards }) {
       const entries = collEntries();
       const addedIds = [], prev = [], added = [];
       for (const c of cards) {
-        const r = pricesAvailable() ? resolveCard(c.name) : null;
+        const r = pricesAvailable() ? await resolveCardAny(c.name) : null;
         const e = normEntry({
-          name: r ? r.name : c.name, qty: c.qty || 1, foil: !!c.foil, signed: !!c.signed,
+          name: r ? (r.frName ? c.name : r.name) : c.name, qty: c.qty || 1, foil: !!c.foil, signed: !!c.signed,
           set: c.set || (r ? r.set : null), cn: c.cn ?? (r ? r.cn : null),
           cond: c.cond || 'NM', lang: c.lang || 'en', tags: c.tags || [],
         });
@@ -966,7 +988,7 @@ export const TOOLS = [
   },
   {
     name: 'mydeck_create', permission: 'write',
-    description: 'Crée un deck personnel. list = texte « 4x Carte A||2x Carte B » ou tableau [{name, qty}]. Sideboard : préfixe « SB: » (« 2x SB: Carte C » ou « SB: 2x Carte C ») ou {name, qty, side:true}.',
+    description: 'Crée un deck personnel. list = texte « 4x Carte A||2x Carte B » (séparateurs « || » ou sauts de ligne) ou tableau [{name, qty}]. Sideboard : préfixe « SB: » (« 2x SB: Carte C » ou « SB: 2x Carte C ») ou {name, qty, side:true}.',
     parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, format: { type: 'string', maxLength: 40 }, list: { type: 'string', maxLength: 20000 } }, required: ['name', 'list'] },
     describe: (p) => `Créer le deck « ${p.name} »${p.format ? ` (${p.format})` : ''} avec ${parseDeckList(p.list).length} carte(s) distincte(s)`,
     run({ name, format = 'Aucun', list }) {
@@ -989,6 +1011,10 @@ export const TOOLS = [
       const decks = getMyDecks();
       const d = decks.find((x) => x.id === id);
       if (!d) return { ok: false, error: `deck « ${id} » introuvable` };
+      if (name) {
+        const dup = decks.find((x) => x.id !== id && String(x.name || '').toLowerCase() === String(name).toLowerCase());
+        if (dup) return { ok: false, error: `un deck nommé « ${name} » existe déjà (id ${dup.id}) — choisis un autre nom`, existing: { id: dup.id, name: dup.name } };
+      }
       const prev = { ...d };
       if (name) d.name = name;
       if (format) d.format = format;
@@ -1011,7 +1037,7 @@ export const TOOLS = [
   },
   {
     name: 'mydeck_set_list', permission: 'write',
-    description: 'Remplace la liste de cartes d’un deck perso (main+side ; « 4x A||SB: 1x B » n’est pas géré, liste simple).',
+    description: 'Remplace la liste de cartes d’un deck perso (main+side ; lignes séparées par « || » ou des sauts de ligne, marqueur « SB: » pour le sideboard, ex. « 4x A||SB: 1x B »).',
     parameters: { type: 'object', properties: { id: { type: 'string' }, list: { type: 'string', minLength: 1, maxLength: 20000 } }, required: ['id', 'list'] },
     describe: (p) => `Remplacer la liste du deck ${p.id} (${parseDeckList(p.list).length} carte(s) distincte(s))`,
     run({ id, list }) {
