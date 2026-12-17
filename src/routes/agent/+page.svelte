@@ -9,6 +9,7 @@
 		agentChatNew, agentStop, agentProgress,
 	} from '#lib/api/agent.js';
 	import { pullState } from '#lib/stores/state.js'; // refresh des stores (mtg_decks…) après une écriture de l'agent
+	import { md } from '#lib/markdown.js'; // markdown assaini (DOMPurify) pour les réponses de l'agent
 
 	let chats = $state([]);
 	let chatId = $state(null);
@@ -237,8 +238,8 @@
 					<div class="msg user"><div class="bubble">{m.content}</div></div>
 				{:else if m.role === 'assistant'}
 					<div class="msg agent">
-						<div class="bubble">
-							{#if m.content}{m.content}{/if}
+						<div class="bubble md">
+							{#if m.content}{@html md(m.content)}{/if}
 							{#if parseTC(m)?.length}
 								<details class="trace">
 									<summary>⚙ {parseTC(m).length} appel(s) d’outil</summary>
@@ -453,6 +454,82 @@
 	}
 	.bubble.muted {
 		color: var(--muted);
+	}
+	/* markdown des réponses de l'agent (HTML assaini via DOMPurify) */
+	.bubble.md {
+		white-space: normal;
+	}
+	.bubble.md :global(p) {
+		margin: 0 0 8px;
+	}
+	.bubble.md :global(p:last-child) {
+		margin-bottom: 0;
+	}
+	.bubble.md :global(ul),
+	.bubble.md :global(ol) {
+		margin: 0 0 8px;
+		padding-left: 20px;
+	}
+	.bubble.md :global(li) {
+		margin-bottom: 2px;
+	}
+	.bubble.md :global(h1),
+	.bubble.md :global(h2),
+	.bubble.md :global(h3),
+	.bubble.md :global(h4) {
+		margin: 10px 0 6px;
+		font-size: 1.05em;
+	}
+	.bubble.md :global(a) {
+		color: var(--accent);
+	}
+	.bubble.md :global(code) {
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		padding: 1px 5px;
+		font-size: 0.88em;
+		font-family: ui-monospace, monospace;
+	}
+	.bubble.md :global(pre) {
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 8px 10px;
+		margin: 0 0 8px;
+		overflow-x: auto;
+	}
+	.bubble.md :global(pre code) {
+		background: none;
+		border: none;
+		padding: 0;
+	}
+	.bubble.md :global(blockquote) {
+		margin: 0 0 8px;
+		padding: 2px 10px;
+		border-left: 3px solid var(--accent);
+		color: var(--muted);
+	}
+	.bubble.md :global(table) {
+		border-collapse: collapse;
+		margin: 0 0 8px;
+		font-size: 13px;
+	}
+	.bubble.md :global(th),
+	.bubble.md :global(td) {
+		border: 1px solid var(--border);
+		padding: 4px 8px;
+	}
+	.bubble.md :global(th) {
+		background: var(--bg);
+	}
+	.bubble.md :global(hr) {
+		border: none;
+		border-top: 1px solid var(--border);
+		margin: 8px 0;
+	}
+	.bubble.md :global(img) {
+		max-width: 100%;
 	}
 	.trace {
 		margin-top: 6px;
