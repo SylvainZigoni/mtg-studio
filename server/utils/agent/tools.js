@@ -50,15 +50,27 @@ function getMyDecks() {
 }
 function saveMyDecks(decks) { saveState({ mtg_decks: decks }); }
 
-/** "4x Foudre||1x Eclair" ou [{name, qty}] -> [{name, qty}] */
-function parseDeckList(list) {
+/** "4x Foudre||1x Eclair" ou [{name, qty}] -> [{name, qty}]
+ *  Accepte un marqueur sideboard « SB: 4x Nom », « 4x SB: Nom » ou « (SB) Nom » -> {name, qty, side:true}. */
+const SB_MARK = /^(?:\(\s*)?(?:sb|sideboard)\s*(?:\)\s*)?\s*:?\s*/i;
+function parseOneDeckLine(raw) {
+  let t = String(raw).trim();
+  let side = false;
+  if (SB_MARK.test(t)) { side = true; t = t.replace(SB_MARK, ''); }
+  const m = t.match(/^(\d+)\s*x\s+(.+)$/i);
+  let qty = 1, body = t;
+  if (m) { qty = parseInt(m[1], 10); body = m[2]; }
+  if (SB_MARK.test(body)) { side = true; body = body.replace(SB_MARK, ''); } // « 4x SB: Nom »
+  return { name: body.trim(), qty: Math.max(1, qty), ...(side ? { side: true } : {}) };
+}
+export function parseDeckList(list) {
   if (Array.isArray(list)) {
-    return list.filter((x) => x && x.name).map((x) => ({ name: String(x.name), qty: Math.max(1, parseInt(x.qty, 10) || 1) }));
+    return list.filter((x) => x && x.name).map((x) => {
+      const it = parseOneDeckLine(x.name);
+      return { name: it.name, qty: Math.max(1, parseInt(x.qty, 10) || it.qty), ...(x.side || it.side ? { side: true } : {}), ...(x.maybe ? { maybe: true } : {}) };
+    });
   }
-  return String(list || '').split('||').map((x) => x.trim()).filter(Boolean).map((x) => {
-    const m = x.match(/^(\d+)x (.+)$/);
-    return m ? { name: m[2].trim(), qty: parseInt(m[1], 10) } : { name: x, qty: 1 };
-  });
+  return String(list || '').split('||').map((x) => x.trim()).filter(Boolean).map(parseOneDeckLine);
 }
 
 /* ---------- top8 : validation des codes format + hints (évite les faux « indisponible ») ---------- */
@@ -612,7 +624,7 @@ export const TOOLS = [
   },
   {
     name: 'mydeck_create', permission: 'write',
-    description: 'Crée un deck personnel. list = texte « 4x Carte A||2x Carte B » ou tableau [{name, qty}].',
+    description: 'Crée un deck personnel. list = texte « 4x Carte A||2x Carte B » ou tableau [{name, qty}]. Sideboard : préfixe « SB: » (« 2x SB: Carte C » ou « SB: 2x Carte C ») ou {name, qty, side:true}.',
     parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, format: { type: 'string', maxLength: 40 }, list: { type: 'string', maxLength: 20000 } }, required: ['name', 'list'] },
     describe: (p) => `Créer le deck « ${p.name} »${p.format ? ` (${p.format})` : ''} avec ${parseDeckList(p.list).length} carte(s) distincte(s)`,
     run({ name, format = 'Aucun', list }) {
