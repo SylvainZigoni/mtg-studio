@@ -189,7 +189,7 @@ function isOwned(cardName, meta, owned) {
   return (owned.byNorm.get(normName(cardName)) || 0) > 0;
 }
 
-function computeDeck({ fmt, arch = '', owned_only = false, limit_decks = 20, dateFrom = '', dateTo = '' }) {
+function computeDeck({ fmt, arch = '', name = '', owned_only = false, limit_decks = 20, dateFrom = '', dateTo = '' }) {
   if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
   const c = getSnapshotDb();
   const f = validFmt(c, fmt);
@@ -306,7 +306,7 @@ function computeDeck({ fmt, arch = '', owned_only = false, limit_decks = 20, dat
   if (missing.length) warnings.push(`${missing.length} carte(s) des decks source te manquent (à acquérir) : ${missing.slice(0, 15).join(', ')}${missing.length > 15 ? '…' : ''}`);
   return {
     ok: true, fmt, fmtName, arch: arch || null, sources: decks.length, dateFrom: dateFrom || null, dateTo: dateTo || null, missing, warnings,
-    name: `${arch || fmtName} (${fmtName})`,
+    name: (name || '').trim().slice(0, 100) || `${arch || fmtName} (${fmtName})`,
     main, side, mainCount, sideCount: sideQty,
     skipped,
   };
@@ -683,6 +683,8 @@ export const TOOLS = [
     describe: (p) => `Créer le deck « ${p.name} »${p.format ? ` (${p.format})` : ''} avec ${parseDeckList(p.list).length} carte(s) distincte(s)`,
     run({ name, format = 'Aucun', list }) {
       const decks = getMyDecks();
+      const dup = decks.find((x) => String(x.name || '').toLowerCase() === String(name).toLowerCase());
+      if (dup) return { ok: false, error: `un deck nommé « ${name} » existe déjà (id ${dup.id}) — renomme-le (mydeck_update) ou remplace sa liste (mydeck_set_list)`, existing: { id: dup.id, name: dup.name } };
       const now = new Date().toISOString();
       const deck = { id: 'd' + Math.random().toString(36).slice(2, 10), name, format, createdAt: now, list: parseDeckList(list), comments: '', changelog: [{ date: now, text: 'Deck créé via l’agent IA' }] };
       decks.push(deck);
@@ -741,6 +743,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, MO/Modern, …)' },
+        name: { type: 'string', maxLength: 100, description: 'nom du deck créé (optionnel) — ex. « [Pauper] - Mono U aggro IA ». Défaut : « <archétype> (<format>) »' },
         arch: { type: 'string', maxLength: 60, description: 'archétype cible (ex. RDW, Burn, Tron) — filtre sur les decks top8' },
         owned_only: { type: 'boolean', description: 'true UNIQUEMENT si l’utilisateur demande explicitement d’utiliser ses cartes (« avec mes cartes », « ce que je possède ») : filtre les cartes non possédées (listées dans skipped.notOwned). Défaut false : decklist complète de l’archétype, les cartes non possédées sont listées dans missing.' },
         limit_decks: { type: 'integer', minimum: 1, maximum: 50, description: 'nb de decks top8 sources (défaut 20)' },
@@ -749,7 +752,7 @@ export const TOOLS = [
       },
       required: ['fmt'],
     },
-    describe: (p) => `Créer un deck ${p.fmt}${p.arch ? ` « ${p.arch} »` : ''} depuis les decks MTGTop8 (60+ main, sideboard, cartes ${p.owned_only === false ? 'toutes' : 'possédées'}, légales)`,
+    describe: (p) => `Créer le deck « ${p.name || '(sans nom)'} »${p.fmt ? ` (${p.fmt})` : ''} depuis les decks MTGTop8${p.arch ? ` « ${p.arch} »` : ''} (60+ main, sideboard, cartes ${p.owned_only === false ? 'toutes' : 'possédées'}, légales)`,
     preview: (p) => {
       const r = computeDeck(p);
       if (!r.ok) return { summary: r.error };
@@ -760,6 +763,8 @@ export const TOOLS = [
       const r = computeDeck(p);
       if (!r.ok) return r;
       const decks = getMyDecks();
+      const dup = decks.find((x) => String(x.name || '').toLowerCase() === String(r.name).toLowerCase());
+      if (dup) return { ok: false, error: `un deck nommé « ${r.name} » existe déjà (id ${dup.id}) — renomme-le (mydeck_update) ou remplace sa liste (mydeck_set_list)`, existing: { id: dup.id, name: dup.name } };
       const now = new Date().toISOString();
       const deck = {
         id: 'd' + Math.random().toString(36).slice(2, 10),
