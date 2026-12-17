@@ -247,6 +247,26 @@ function isLegalIn(row, fmtCode) {
   return false;
 }
 
+/** prix courant (dernier prix connu) par nom de carte : meilleure impression = MIN(last_norm) sur toutes les
+ *  impressions (pour une liste d’achats on prend l’édition la moins chère), repli foil si demandé. */
+function priceByNameMap(names, foil = false) {
+  const map = new Map();
+  if (!pricesAvailable() || !names.length) return map;
+  const c = getPricesDb();
+  for (let i = 0; i < names.length; i += 200) {
+    const chunk = names.slice(i, i + 200);
+    const ph = chunk.map(() => '?').join(',');
+    for (const r of c.prepare(`SELECT c.name, s.last_norm, s.last_foil FROM cards c JOIN series s ON s.uuid=c.uuid WHERE c.name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
+      const k = String(r.name).toLowerCase();
+      const p = foil ? (r.last_foil ?? r.last_norm) : r.last_norm;
+      if (p == null) continue;
+      const prev = map.get(k);
+      if (prev == null || p < prev) map.set(k, p);
+    }
+  }
+  return map;
+}
+
 /** Calcule un deck depuis les decks top8 du format (sans rien écrire). */
 /** couleurs d'une carte : colors d'abord, repli sur les symboles du mana_cost ({U} -> U) */
 function pipsOf(m) {
@@ -1094,6 +1114,65 @@ export const TOOLS = [
       d.list = parseDeckList(list);
       saveMyDecks(decks);
       return { ok: true, deck: { id: d.id, name: d.name, cards: d.list.length }, undo: { kind: 'deck_set_list', id, prevList } };
+    },
+  },
+  {
+    name: 'shopping_list', permission: 'read',
+    description: 'Liste d’achats : pour construire un archétype (depuis les decks MTGTop8 du format), quelles cartes te manquent dans ta collection, en quelle quantité, et à quel prix (prix Cardmarket local, édition la moins chère ; foil=true pour la finition foil). Quantité visée par carte = quantité moyenne par deck (comme build_deck, plafonnée à 4). Ex. « que me manque-t-il pour jouer Elves en pauper et combien ça coûte ? » → {fmt:"PAU", arch:"Elves"}.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', minLength: 1, maxLength: 20, description: 'code ou nom du format (PAU/Pauper, …)' },
+        arch: { type: 'string', maxLength: 60, description: 'archétype cible (ex. Elves, Burn) — filtre sur les decks top8' },
+        dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
+        limit_decks: { type: 'integer', minimum: 1, maximum: 50, description: 'nb de decks top8 sources (défaut 20)' },
+        includeSide: { type: 'boolean', description: 'inclure le sideboard (défaut true)' },
+        foil: { type: 'boolean', description: 'prix finition foil (défaut false)' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de cartes listées (défaut 100, triées par coût décroissant)' },
+      },
+      required: ['fmt'],
+    },
+    run({ fmt, arch = '', dateFrom = '', dateTo = '', limit_decks = 20, includeSide = true, foil = false, limit = 100 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      const c = getSnapshotDb();
+      const f = validFmt(c, fmt);
+      if (!f) return fmtError(c, fmt);
+      fmt = f.code;
+      const dw = ['d.fetched = 1', 'd.format = ?'], dargs = [fmt];
+      if (arch) { dw.push("(d.archetype LIKE ? ESCAPE '\\' OR d.deck_name LIKE ? ESCAPE '\\')"); const like = '%' + escLike(arch) + '%'; dargs.push(like, like); }
+      if (dateFrom) { dw.push('e.event_date >= ?'); dargs.push(dateFrom); }
+      if (dateTo) { dw.push('e.event_date <= ?'); dargs.push(dateTo); }
+      const decks = c.prepare(`SELECT d.did FROM decks d JOIN events e ON e.eid = d.eid WHERE ${dw.join(' AND ')} ORDER BY e.event_date DESC, d.rank LIMIT ?`).all(...dargs, limit_decks);
+      if (!decks.length) {
+        const archs = c.prepare('SELECT d.archetype a, COUNT(*) n FROM decks d WHERE d.fetched=1 AND d.format=? GROUP BY d.archetype ORDER BY n DESC LIMIT 15').all(fmt).map((r) => r.a || '(sans archétype)');
+        return { ok: false, error: `aucun deck ${f.name}${arch ? ` « ${arch} »` : ''} dans la base`, hint: { archetypes: archs, ...top8Hint(c) } };
+      }
+      const dids = decks.map((d) => d.did);
+      const boards = includeSide ? ['main', 'side'] : ['main'];
+      const agg = c.prepare(`SELECT card, SUM(qty) qty, COUNT(DISTINCT did) n FROM deck_cards WHERE did IN (${dids.map(() => '?').join(',')}) AND board IN (${boards.map(() => '?').join(',')}) GROUP BY card`).all(...dids, ...boards);
+      const meta = cardMetaMap(agg.map((a) => a.card));
+      const prices = priceByNameMap(agg.map((a) => a.card), foil);
+      const owned = ownedSets();
+      const items = [], skipped = { illegal: [], unknown: [] };
+      for (const a of agg) {
+        const m = meta.get(String(a.card).toLowerCase());
+        if (!m) { skipped.unknown.push(a.card); continue; }
+        if (!isLegalIn(m, fmt)) { skipped.illegal.push(a.card); continue; }
+        const q = Math.min(4, Math.max(1, Math.round(a.qty / Math.max(1, a.n))));
+        const have = ownedQtyOf(a.card, m, owned);
+        const missing = Math.max(0, q - have);
+        if (!missing) continue;
+        const unit = prices.get(String(a.card).toLowerCase()) ?? null;
+        items.push({ name: a.card, qtyNeeded: q, qtyOwned: have, qtyMissing: missing, unitPrice: unit, totalPrice: unit != null ? +(unit * missing).toFixed(2) : null, board: includeSide ? 'main+side' : 'main' });
+      }
+      items.sort((x, y) => (y.totalPrice ?? -1) - (x.totalPrice ?? -1) || y.qtyMissing - x.qtyMissing);
+      const total = +items.reduce((s, x) => s + (x.totalPrice || 0), 0).toFixed(2);
+      return {
+        ok: true, fmt: f.code, fmtName: f.name, arch: arch || null, sources: decks.length, foil,
+        nMissing: items.length, totalEUR: total,
+        items: items.slice(0, Math.min(200, limit || 100)),
+        skipped,
+      };
     },
   },
   {
