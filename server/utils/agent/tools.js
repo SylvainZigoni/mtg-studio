@@ -1176,6 +1176,126 @@ export const TOOLS = [
     },
   },
   {
+    name: 'new_edition_picks', permission: 'read',
+    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (« réédition moins chère = achat intéressant » si prix neuf < ancienne moins chère, sinon « préférer l’ancienne »). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
+    parameters: {
+      type: 'object',
+      properties: {
+        since: { type: 'string', maxLength: 10, description: 'AAAA-MM-JJ : une édition est « récente » si sortie à partir de cette date (défaut = aujourd’hui - 90j)' },
+        days: { type: 'integer', minimum: 7, maximum: 365, description: 'fenêtre des decks top8 en jours (défaut 90) ; dateFrom/dateTo priment si fournis' },
+        dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
+        fmt: { type: 'string', maxLength: 20, description: 'format facultatif (PAU/Pauper…) ; vide = tous formats' },
+        minPresence: { type: 'number', minimum: 1, maximum: 100, description: '% de présence mini dans un archétype d’un format (défaut 25)' },
+        foil: { type: 'boolean', description: 'prix finition foil (défaut false)' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de cartes (défaut 50, triées par présence décroissante)' },
+      },
+    },
+    run({ since = '', days = 90, dateFrom = '', dateTo = '', fmt = '', minPresence = 25, foil = false, limit = 50 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const today = dayStr(todayOrdinal());
+      const sinceD = String(since || '').trim() || dayStr(todayOrdinal() - 90);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(sinceD) || Number.isNaN(Date.parse(sinceD))) return { ok: false, error: `since invalide « ${since} » (AAAA-MM-JJ valide requis)` };
+      const from = String(dateFrom || '').trim() || dayStr(todayOrdinal() - Math.min(365, Math.max(7, days | 0)));
+      const to = String(dateTo || '').trim() || today;
+
+      // 1. éditions récentes (sorties entre since et aujourd’hui)
+      const pc = getPricesDb();
+      const recentSets = pc.prepare('SELECT UPPER("set") code, MAX(released_at) d FROM cards WHERE released_at IS NOT NULL AND released_at >= ? AND released_at <= ? GROUP BY UPPER("set") ORDER BY d DESC').all(sinceD, today);
+      if (!recentSets.length) return { ok: true, since: sinceD, window: { from, to }, recentSets: [], nItems: 0, items: [], note: `aucune édition sortie depuis ${sinceD}` };
+
+      // 2. impression la plus récente par carte parmi ces éditions + prix
+      const newPrint = new Map(); // normName -> {set, date, price}
+      const rows = pc.prepare(`SELECT c.name, UPPER(c."set") s, c.released_at d, s.last_norm, s.last_foil FROM cards c JOIN series s ON s.uuid=c.uuid
+        WHERE c.released_at IS NOT NULL AND c.released_at >= ? AND c.released_at <= ?`).all(sinceD, today);
+      for (const r of rows) {
+        const k = String(r.name).toLowerCase();
+        const price = foil ? (r.last_foil ?? r.last_norm) : r.last_norm;
+        const cur = newPrint.get(k);
+        if (!cur || r.d > cur.date || (r.d === cur.date && price != null && (cur.price == null || price < cur.price))) {
+          newPrint.set(k, { set: r.s, date: r.d, price: price ?? null });
+        }
+      }
+      if (!newPrint.size) return { ok: true, since: sinceD, window: { from, to }, recentSets: recentSets.map((s) => ({ code: s.code, date: s.d })), nItems: 0, items: [], note: 'aucune carte imprimée dans ces éditions' };
+
+      // 3. cartes jouées : présence par groupe format×archétype sur la fenêtre top8
+      const c = getSnapshotDb();
+      let fCode = null;
+      if (fmt) { const f = validFmt(c, fmt); if (!f) return fmtError(c, fmt); fCode = f.code; }
+      const dw = ['d.fetched = 1', 'e.event_date >= ?', 'e.event_date <= ?'], dargs = [from, to];
+      if (fCode) { dw.push('d.format = ?'); dargs.push(fCode); }
+      const decks = c.prepare(`SELECT d.did, d.format, COALESCE(d.archetype,'(sans archétype)') arch FROM decks d JOIN events e ON e.eid=d.eid WHERE ${dw.join(' AND ')}`).all(...dargs);
+      const groups = new Map(); // fmt|arch -> {n, cards: Map(card -> {decks:Set, qtySum})}
+      for (const d of decks) {
+        const k = d.format + '|' + d.arch;
+        if (!groups.has(k)) groups.set(k, { fmt: d.format, arch: d.arch, n: 0, cards: new Map() });
+        const g = groups.get(k); g.n++;
+        for (const row of c.prepare('SELECT card, qty FROM deck_cards WHERE did=? AND board=\'main\'').all(d.did)) {
+          const cc = g.cards.get(row.card) || { decks: new Set(), qtySum: 0 };
+          cc.decks.add(d.did); cc.qtySum += row.qty;
+          g.cards.set(row.card, cc);
+        }
+      }
+      // cartes retenues : présence >= minPresence dans au moins un groupe
+      const played = new Map(); // normCard -> {bestPresence, bestGroup, decks:Set, formats:Set, archs:[]}
+      for (const g of groups.values()) {
+        for (const [card, cc] of g.cards) {
+          const pct = (100 * cc.decks.size) / g.n;
+          if (pct < minPresence) continue;
+          const k = String(card).toLowerCase();
+          const p = played.get(k) || { decks: new Set(), formats: new Set(), archs: [], bestPct: 0, bestAvg: 0 };
+          for (const did of cc.decks) p.decks.add(did);
+          p.formats.add(g.fmt);
+          p.archs.push({ format: g.fmt, arch: g.arch, presencePct: +pct.toFixed(1), decks: cc.decks.size, of: g.n, avgQty: +(cc.qtySum / cc.decks.size).toFixed(2) });
+          if (pct > p.bestPct) { p.bestPct = pct; p.bestAvg = cc.qtySum / cc.decks.size; }
+          played.set(k, p);
+        }
+      }
+
+      // 4. intersection jouées ∩ éditions récentes + réimpression/prix + collection + verdict
+      const names = [...played.keys()].filter((k) => newPrint.has(k));
+      const meta = cardMetaMap(names);
+      const owned = ownedSets();
+      // anciennes impressions (avant la date de la nouvelle édition) : min prix + set
+      const items = [];
+      for (const k of names) {
+        const np = newPrint.get(k);
+        const display = (meta.get(k) && meta.get(k).name) || k;
+        const olderRows = pc.prepare('SELECT UPPER(c."set") s, c.released_at d, s2.last_norm, s2.last_foil FROM cards c JOIN series s2 ON s2.uuid=c.uuid WHERE c.name COLLATE NOCASE = ? AND c.released_at < ?').all(display, np.date);
+        const reprint = olderRows.length > 0;
+        let older = null;
+        for (const r of olderRows) {
+          const p = foil ? (r.last_foil ?? r.last_norm) : r.last_norm;
+          if (p != null && (!older || p < older.price)) older = { set: r.s, price: p };
+        }
+        const have = ownedQtyOf(display, meta.get(k), owned);
+        const needed = Math.min(4, Math.max(1, Math.round(played.get(k).bestAvg)));
+        const status = have <= 0 ? 'manquante' : have < needed ? 'partielle' : 'possédée';
+        let verdict;
+        if (status === 'possédée') verdict = 'possédée — rien à acheter';
+        else if (!reprint) verdict = 'nouvelle carte (pas une réédition) — achat à considérer si jouée et manquante';
+        else if (np.price != null && older && np.price < older.price) verdict = `achat intéressant : réédition ${np.set} à ${np.price} € < ancienne moins chère ${older.set} à ${older.price} €`;
+        else if (np.price != null && older) verdict = `réédition plus chère de ${+(((np.price - older.price) / older.price) * 100).toFixed(0)} % — préférer ${older.set} à ${older.price} €`;
+        else verdict = 'prix indisponible pour la comparaison';
+        const p = played.get(k);
+        items.push({
+          name: display, reprint,
+          newSet: { code: np.set, date: np.date }, newPrice: np.price,
+          olderCheapest: older, deltaPct: np.price != null && older ? +(((np.price - older.price) / older.price) * 100).toFixed(1) : null,
+          ownedQty: have, needed, status, verdict,
+          play: { decks: p.decks.size, formats: [...p.formats], archs: p.archs.sort((a, b) => b.presencePct - a.presencePct).slice(0, 5), presencePct: +p.bestPct.toFixed(1) },
+        });
+      }
+      items.sort((a, b) => b.play.presencePct - a.play.presencePct || b.play.decks - a.play.decks || a.name.localeCompare(b.name));
+      return {
+        ok: true, since: sinceD, window: { from, to }, foil,
+        recentSets: recentSets.map((s) => ({ code: s.code, date: s.d })),
+        minPresence, nItems: items.length,
+        items: items.slice(0, Math.min(200, limit || 50)),
+      };
+    },
+  },
+  {
     name: 'build_deck', permission: 'write',
     description: 'Construit un deck LÉGAL pour un format à partir des decks MTGTop8 scrapés (agrégation des cartes des decks récents du format, filtre par archétype optionnel) : filtre légalité du format (prices.db), cartes possédées si owned_only, minimum 60 cartes en main avec terrains de base adaptés aux couleurs du deck, sideboard jusqu’à 15 cartes. Le deck perso est créé après confirmation. Ex. « construis-moi un deck RDW en pauper avec mes cartes » → {fmt:"PAU"|"Pauper", arch:"RDW", owned_only:true}. NE JAMAIS assembler une liste de deck à la main : toujours utiliser cet outil.',
     parameters: {
