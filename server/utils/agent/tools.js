@@ -125,8 +125,14 @@ function cardMetaMap(names) {
   for (let i = 0; i < names.length; i += 200) {
     const chunk = names.slice(i, i + 200);
     const ph = chunk.map(() => '?').join(',');
-    for (const r of c.prepare(`SELECT name, colors, mana_cost, rarity, legalities, type_line FROM cards WHERE name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
-      map.set(String(r.name).toLowerCase(), r);
+    for (const r of c.prepare(`SELECT scryfall_id, name, colors, mana_cost, rarity, legalities, type_line FROM cards WHERE name COLLATE NOCASE IN (${ph})`).all(...chunk)) {
+      const k = String(r.name).toLowerCase();
+      const prev = map.get(k);
+      if (!prev) { map.set(k, { ...r, sfids: [r.scryfall_id] }); continue; }
+      prev.sfids.push(r.scryfall_id); // une carte a plusieurs impressions : on garde tous les scryfall_id
+      // métadonnées : préférer l'impression la plus complète (legalities renseignées, rareté connue)
+      const score = (x) => (x.legalities ? 2 : 0) + (x.rarity ? 1 : 0);
+      if (score(r) > score(prev)) map.set(k, { ...r, sfids: prev.sfids });
     }
   }
   return map;
@@ -137,7 +143,7 @@ function isLegalIn(row, fmtCode) {
   const key = FMT_LEGALITY[fmtCode] || fmtCode.toLowerCase();
   let lg = null;
   try { lg = JSON.parse(row.legalities || 'null'); } catch { lg = null; }
-  if (lg && key in lg) return lg[key] === 'legal';
+  if (lg && key in lg) return String(lg[key]).toLowerCase() === 'legal'; // Scryfall écrit "Legal" (capitale)
   if (fmtCode === 'PAU' || fmtCode === 'PEA') return row.rarity === 'common';
   return false;
 }
@@ -167,7 +173,7 @@ function ownedSets() {
   return { sfids, byNorm: collectionQtyMap() };
 }
 function isOwned(cardName, meta, owned) {
-  if (meta && owned.sfids.has(meta.scryfall_id)) return true;
+  if (meta && meta.sfids && meta.sfids.some((id) => owned.sfids.has(id))) return true;
   return (owned.byNorm.get(normName(cardName)) || 0) > 0;
 }
 
@@ -214,6 +220,7 @@ function computeDeck({ fmt, arch = '', owned_only = true, limit_decks = 20, date
   let mainCount = 0;
   const addMain = (a, allowMissing) => {
     if (mainCount >= TARGET_MAIN - LAND_SLOTS) return false;
+    if (main.some((x) => x.name === a.card)) return true; // déjà retenu (1re passe) : jamais de doublon en 2e passe
     const m = check(a.card, allowMissing);
     if (!m) return true;
     if (/land/i.test(m.type_line || '')) return true; // lands de base ajoutés séparément selon les couleurs
