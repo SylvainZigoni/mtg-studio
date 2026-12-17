@@ -166,6 +166,8 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 
 ### Agent IA — Mistral (tool calling sur les bases locales)
 
+Tests : `server/utils/agent/tests/` (stdlib Node uniquement) — `node server/utils/agent/tests/run-all.mjs [fichier.mjs…]` démarre le serveur sur `TEST_PORT` (défaut 3996, jamais 3000), exécute la batterie (outils vs vérité SQL, e2e LLM « questions naturelles » avec vérif anti-hallucination) et tue le serveur de test.
+
 L'agent (page `/agent`) parle à `https://api.mistral.ai/v1` (**seule destination autorisée**, constante `MISTRAL_BASE` dans `server/utils/agent/llm.js` — jamais d'URL fournie par le client/LLM). Outils définis dans `server/utils/agent/tools.js` : `read` exécutés direct, `write` interrompent la boucle et attendent une confirmation (`agent_pending`) ; exécution alors journalisée dans `audit_log` (undo via outil `undo_last`). Le LLM ne fait jamais de SQL : handlers en requêtes préparées/bindées.
 
 | Route | Params | Réponse | Source |

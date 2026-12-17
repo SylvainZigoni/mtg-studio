@@ -52,6 +52,8 @@ MTG Studio/                  racine du dépôt
 │   └── utils/agent/         agent IA Mistral : tools.js (outils read/write + handlers SQL bindés),
 │                              llm.js (fetch api.mistral.ai, allowlist MISTRAL_BASE), prompt.js, loop.js (ReAct),
 │                              validate.js, store.js (tables agent_* + audit_log)
+│                              tests/ : batterie e2e (stdlib Node, zéro dépendance) — lancer `node server/utils/agent/tests/run-all.mjs`
+│                              (démarre un serveur sur TEST_PORT=3996 par défaut, joue tous les tests, tue le process) ;
 │                            Sert aussi le build statique : build/ (SPA, fallback 200.html) + /assets/* depuis la racine
 ├── src/                     client SvelteKit (routes/ dont agent/, lib/ dont api/agent.js, app.html, app.css) — tout le front est ici
 ├── static/                  fichiers copiés tels quels dans build/ (favicon.svg)
