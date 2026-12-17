@@ -21,10 +21,11 @@ export function agentSettingsPublic() {
 }
 
 /* ---------- chats & messages ---------- */
+export const DEFAULT_TITLE = 'Nouveau chat';
 export function createChat(title) {
   const now = Date.now() / 1000;
   const r = getDb().prepare('INSERT INTO agent_chats (title, created_at, updated_at) VALUES (?,?,?)')
-    .run(String(title).slice(0, 80), now, now);
+    .run(String(title || DEFAULT_TITLE).slice(0, 80), now, now);
   return Number(r.lastInsertRowid);
 }
 export function touchChat(id) {

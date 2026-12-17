@@ -146,6 +146,12 @@ async function runLoop(chatId, fn) {
 /** Nouveau tour utilisateur sur un chat (créé par le contrôleur si besoin). */
 export async function runTurn(chatId, userText) {
   store.appendMessage(chatId, { role: 'user', content: userText });
+  // renommage auto : si le chat a encore le titre par défaut, le premier message devient le titre
+  const chat = store.getChat(chatId);
+  if (chat && (!chat.title || chat.title === store.DEFAULT_TITLE)) {
+    const t = String(userText).trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (t && t !== store.DEFAULT_TITLE) store.renameChat(chatId, t);
+  }
   return runLoop(chatId, (signal) => loop(chatId, signal));
 }
 

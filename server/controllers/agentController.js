@@ -54,7 +54,7 @@ export function apiAgentChats(req, res) {
 export function apiAgentChatNew(req, res) {
   try {
     const err = badBody(req); if (err) throw err;
-    const title = String((req.body || {}).title || 'Nouveau chat').slice(0, 80);
+    const title = String((req.body || {}).title || store.DEFAULT_TITLE).slice(0, 80);
     const id = store.createChat(title);
     sendJson(res, 200, { ok: true, chat_id: id });
   } catch (e) {
