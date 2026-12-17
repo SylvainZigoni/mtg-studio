@@ -96,7 +96,8 @@ export function audit({ tool, params, decision, result, undo }) {
   return Number(r.lastInsertRowid);
 }
 export function lastAudit() {
-  return getDb().prepare('SELECT * FROM audit_log WHERE undone=0 ORDER BY id DESC LIMIT 1').get() || null;
+  // ne jamais reprendre une entrée undo_last (undo NULL) : cible = dernière action annulable non encore annulée
+  return getDb().prepare("SELECT * FROM audit_log WHERE undone=0 AND undo IS NOT NULL AND tool != 'undo_last' ORDER BY id DESC LIMIT 1").get() || null;
 }
 export function markUndone(id) {
   getDb().prepare('UPDATE audit_log SET undone=1 WHERE id=?').run(id);
