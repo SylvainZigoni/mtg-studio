@@ -125,6 +125,25 @@ export function applyUndo(undo) {
 }
 
 /* ---------- définitions des outils ---------- */
+/* fiche Scryfall (métadonnées UNIQUEMENT : stats + oracle_text — jamais de prix) par scryfall_id,
+   avec cache 5 min. prices.db ne stocke pas power/toughness/oracle_text. */
+const scryfallCache = new Map(); // scryfall_id -> { t, data }
+async function scryfallMeta(sfid) {
+  const hit = scryfallCache.get(sfid);
+  if (hit && Date.now() - hit.t < 300000) return hit.data;
+  try {
+    const r = await fetch(`https://api.scryfall.com/cards/${encodeURIComponent(sfid)}`, { headers: { 'User-Agent': 'MTG-Studio/2026 (local app)', Accept: 'application/json' } }); // /cards/:id = printings papier (game:paper) ; Scryfall exige un User-Agent
+    if (!r.ok) return null;
+    const j = await r.json();
+    const data = { power: j.power ?? null, toughness: j.toughness ?? null, oracle_text: j.oracle_text ?? null, mana_cost: j.mana_cost ?? null };
+    scryfallCache.set(sfid, { t: Date.now(), data });
+    if (scryfallCache.size > 500) scryfallCache.delete(scryfallCache.keys().next().value);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 /* ---------- construction de deck (outil write build_deck) ---------- */
 const BASIC_LANDS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
 const FMT_LEGALITY = { PAU: 'pauper', PEA: 'pauper', MO: 'modern', LE: 'legacy', VI: 'vintage', PREM: 'premodern', EDH: 'duel' };
@@ -328,14 +347,15 @@ export const TOOLS = [
   },
   {
     name: 'card_info', permission: 'read',
-    description: 'Fiche d’une carte : métadonnées + prix actuel (normal/foil, Cardmarket) + les 30 derniers points de la série de prix.',
+    description: 'Fiche d’une carte : métadonnées + stats (power/toughness) + texte d’oracle (via Scryfall, métadonnées papier uniquement) + prix actuel (normal/foil, Cardmarket) + les 30 derniers points de la série de prix. À utiliser pour toute question sur les stats ou l’effet d’une carte — ne jamais réciter de mémoire.',
     parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 } }, required: ['name'] },
-    run({ name }) {
+    async run({ name }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
       const r = resolveCard(name);
       if (!r) return { ok: false, error: `carte « ${name} » introuvable dans prices.db` };
       const pts = r.series && r.series.normal ? blobPoints(r.series.normal).slice(-30).map(([d, p]) => [dayStr(d), p]) : [];
-      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
+      const meta = await scryfallMeta(r.scryfall_id);
+      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, mana_cost: (meta && meta.mana_cost) || null, power: meta?.power ?? null, toughness: meta?.toughness ?? null, oracle_text: meta?.oracle_text ?? null, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
     },
   },
   {
