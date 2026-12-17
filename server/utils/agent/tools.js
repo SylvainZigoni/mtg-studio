@@ -1309,6 +1309,7 @@ export const TOOLS = [
         const p = played.get(k);
         items.push({
           name: display, reprint,
+          type: (meta.get(k) && meta.get(k).type_line) || null,
           newSet: { code: np.set, date: np.date }, newPrice: np.price,
           olderCheapest: older, deltaPct: np.price != null && older ? +(((np.price - older.price) / older.price) * 100).toFixed(1) : null,
           ownedQty: have, needed, status, buy, verdict,
@@ -1329,13 +1330,75 @@ export const TOOLS = [
         avoid: avoid.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
         // idem : liste complète (avant tronquage) des NON-rééditions — ne pas filtrer reprint soi-même sur items (tronqué)
         nNew: newCards.length,
-        newCards: newCards.slice(0, 100).map((d) => ({ name: d.name, status: d.status, set: d.newSet.code, price: d.newPrice, pct: d.play.presencePct, truncated: newCards.length > 100 || undefined })),
+        newCards: newCards.slice(0, 100).map((d) => ({ name: d.name, type: d.type, status: d.status, set: d.newSet.code, price: d.newPrice, pct: d.play.presencePct, truncated: newCards.length > 100 || undefined })),
         nRecentSets: recentSets.length,
         recentSets: recentSets.slice(0, 20).map((s) => ({ code: s.code, date: s.d })),
         minPresence, type: type || null, nItems: items.length,
         items: items.slice(0, Math.min(200, limit || 50)),
         ...(items.length === 0 ? { note: `0 carte avec ces filtres — essaie sans type, minPresence:10, days:365, et vérifie le format (EDH pour Duel Commander)` } : {}),
       };
+    },
+  },
+  {
+    name: 'top8_new_commanders', permission: 'read',
+    description: 'Nouveaux COMMANDANTS joués en tournoi : cartes LÉGENDAIRES (type « Legendary Creature » ou « Legendary Planeswalker » — vérifié dans prices.db, jamais deviné) des éditions récentes (released_at >= since) qui apparaissent comme commandant (nom d’archétype = nom de la carte) dans les decks MTGTop8 du format sur la fenêtre. Pour chaque commandant : édition récente (code/date/prix), réédition ou non, possédé/manquant vs ta collection, nb de decks où il est commandant. Ex. « quels sont les nouveaux commandants apparus en 2026 en duel commander ? » → {fmt:"EDH", since:"2026-01-01", days:365}. NE JAMAIS déduire qu’une carte est commandant depuis new_edition_picks ou une autre liste.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', maxLength: 20, description: 'format (défaut EDH = Duel Commander)' },
+        since: { type: 'string', maxLength: 10, description: 'AAAA-MM-JJ : édition « récente » si sortie à partir de cette date (défaut = aujourd’hui - 90j)' },
+        days: { type: 'integer', minimum: 7, maximum: 365, description: 'fenêtre des decks top8 en jours (défaut 90) ; dateFrom/dateTo priment si fournis' },
+        dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
+        minDecks: { type: 'integer', minimum: 1, maximum: 1000, description: 'nb min de decks où la carte est commandant (défaut 1)' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de commandants (défaut 100, triés par decks desc)' },
+      },
+    },
+    run({ fmt = 'EDH', since = '', days = 90, dateFrom = '', dateTo = '', minDecks = 1, limit = 100 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const c = getSnapshotDb();
+      const f = validFmt(c, fmt || 'EDH');
+      if (!f) return fmtError(c, fmt);
+      const today = dayStr(todayOrdinal());
+      const sinceD = String(since || '').trim() || dayStr(todayOrdinal() - 90);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(sinceD) || Number.isNaN(Date.parse(sinceD))) return { ok: false, error: `since invalide « ${since} » (AAAA-MM-JJ valide requis)` };
+      const from = String(dateFrom || '').trim() || dayStr(todayOrdinal() - Math.min(365, Math.max(7, days | 0)));
+      const to = String(dateTo || '').trim() || today;
+      const pc = getPricesDb();
+      // impressions récentes (même règle que new_edition_picks) : nom -> {set, date, price}
+      const newPrint = new Map();
+      for (const r of pc.prepare('SELECT c.name, UPPER(c."set") s, c.released_at d, s.last_norm FROM cards c JOIN series s ON s.uuid=c.uuid WHERE c.released_at IS NOT NULL AND c.released_at >= ? AND c.released_at <= ?').all(sinceD, today)) {
+        const k = String(r.name).toLowerCase();
+        const cur = newPrint.get(k);
+        if (!cur || r.d > cur.date || (r.d === cur.date && r.last_norm != null && (cur.price == null || r.last_norm < cur.price))) newPrint.set(k, { set: r.s, date: r.d, price: r.last_norm ?? null });
+      }
+      // archétypes du format sur la fenêtre : un archétype = un commandant joué
+      const archCounts = c.prepare(`SELECT COALESCE(d.archetype,'') a, COUNT(*) n FROM decks d JOIN events e ON e.eid=d.eid WHERE d.fetched=1 AND d.format=? AND e.event_date >= ? AND e.event_date <= ? AND d.archetype IS NOT NULL AND d.archetype <> '' GROUP BY d.archetype`).all(f.code, from, to);
+      const candidates = archCounts.filter((r) => r.n >= (minDecks | 0) && newPrint.has(String(r.a).toLowerCase())).map((r) => String(r.a).toLowerCase());
+      const meta = cardMetaMap([...new Set(candidates)]);
+      const owned = ownedSets();
+      const out = [];
+      for (const k of candidates) {
+        const m = meta.get(k);
+        const tl = String((m && m.type_line) || '').toLowerCase();
+        if (!tl.includes('legendary') || (!tl.includes('creature') && !tl.includes('planeswalker'))) continue; // vrai commandant = légendaire creature/planeswalker
+        const np = newPrint.get(k);
+        const display = (m && m.name) || k;
+        const olderRows = pc.prepare('SELECT UPPER(c."set") s, c.released_at d, s2.last_norm FROM cards c JOIN series s2 ON s2.uuid=c.uuid WHERE c.name COLLATE NOCASE = ? AND c.released_at < ?').all(display, np.date);
+        const reprint = olderRows.length > 0;
+        let older = null;
+        for (const r of olderRows) if (r.last_norm != null && (!older || r.last_norm < older.price)) older = { set: r.s, price: r.last_norm };
+        const have = ownedQtyOf(display, m, owned);
+        const n = archCounts.find((r) => String(r.a).toLowerCase() === k).n;
+        out.push({
+          name: display, type: (m && m.type_line) || null, reprint,
+          newSet: { code: np.set, date: np.date }, newPrice: np.price,
+          olderCheapest: older, ownedQty: have, status: have <= 0 ? 'manquante' : 'possédée',
+          commanderDecks: n,
+        });
+      }
+      out.sort((a, b) => b.commanderDecks - a.commanderDecks || a.name.localeCompare(b.name));
+      return { ok: true, fmt: f.code, since: sinceD, window: { from, to }, minDecks: minDecks | 0, nCommanders: out.length, commanders: out.slice(0, Math.min(200, limit || 100)) };
     },
   },
   {
