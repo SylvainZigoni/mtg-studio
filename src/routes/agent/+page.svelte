@@ -233,30 +233,46 @@
 	let hoverCard = $state(null); // { name, sfid } survolé
 	let hoverY = $state(0);
 
-	// candidat = suite de 1 à 7 mots commençant par une majuscule (accentuée ou non) ;
-	// « , » « & » « / » autorisés DANS le nom (Jace, Multiverse Architect / Raph & Mikey / Fire // Ice),
-	// ponctuation finale exclue (Bolt. -> Bolt), lettres accentuées OK (Lórien)
-	const PHRASE_RE = /[A-ZÀ-ÖØ-Þ][^\s,.;:!?()*"'«»]{0,40}(?:,? [A-ZÀ-ÖØ-Þa-zà-öø-ÿ&/][^\s,.;:!?()*"'«»]{0,40}){0,6}/g;
-	// toutes les sous-phrases d'une phrase candidate : démarrant à chaque mot, coupées à chaque espace,
-	// sans ponctuation finale — pour que « Voir aussi Jace, Multiverse Architect. » résolve
-	// « Jace, Multiverse Architect » et « Urza, Academy Headmaster vs Bolt » résolve « Urza, Academy Headmaster »
-	const TRAIL_RE = /[^A-Za-zÀ-ÿ0-9'’\-]+$/u;
-	function prefixesOf(phrase) {
+	// candidat = n-gramme de 1 à 8 mots consécutifs commençant par une majuscule (accentuée ou non) ;
+	// ponctuation interne conservée (Jace, Multiverse Architect / Raph & Mikey / Fire // Ice / S.H.I.E.L.D.),
+	// ponctuation finale retirée (Bolt. -> Bolt), acronyme majuscule aussi testé avec point final (S.H.I.E.L.D.)
+	const WORD_RE = /\S+/g;
+	const START_OK = /[A-ZÀ-ÖØ-Þ]/;
+	const MAX_WORDS = 8;
+	const TRAIL_RE = /[^A-Za-zÀ-ÿ0-9]+$/u;
+	function wordsOf(text) {
+		const words = [];
+		WORD_RE.lastIndex = 0;
+		let w;
+		while ((w = WORD_RE.exec(text))) words.push({ start: w.index, end: w.index + w[0].length });
+		return words;
+	}
+	// tous les candidats possibles d'un texte (n-grammes débutant par une majuscule)
+	function candidatesOf(text) {
 		const out = new Set();
-		const starts = [0];
-		for (let i = 0; i < phrase.length; i++) if (phrase[i] === ' ') starts.push(i + 1);
-		for (const s of starts) {
-			let e = phrase.length;
-			out.add(phrase.slice(s, e).replace(TRAIL_RE, ''));
-			while (e > s) {
-				const sp = phrase.lastIndexOf(' ', e - 1);
-				if (sp < s) break;
-				e = sp;
-				const p = phrase.slice(s, e).replace(TRAIL_RE, '');
-				if (p.length >= 2) out.add(p);
+		const words = wordsOf(text);
+		for (let i = 0; i < words.length; i++) {
+			if (!START_OK.test(text[words[i].start])) continue;
+			for (let len = 1; len <= MAX_WORDS && i + len <= words.length; len++) {
+				const cand = text.slice(words[i].start, words[i + len - 1].end).replace(TRAIL_RE, '');
+				if (cand.length >= 2) {
+					out.add(cand);
+					if (/[A-Z]$/.test(cand)) out.add(cand + '.'); // « S.H.I.E.L.D » -> « S.H.I.E.L.D. »
+				}
 			}
 		}
-		return [...out];
+		return out;
+	}
+	// lookup avec repli point final (acronymes type S.H.I.E.L.D.)
+	function lookupName(cand) {
+		if (cand.length < 2) return undefined;
+		const hit = knownNames.get(cand.toLowerCase());
+		if (hit !== undefined) return { hit, len: cand.length };
+		if (/[A-Z]$/.test(cand)) {
+			const hit2 = knownNames.get((cand + '.').toLowerCase());
+			if (hit2) return { hit: hit2, len: cand.length + 1 };
+		}
+		return undefined;
 	}
 
 	async function linkifyCards(root) {
@@ -269,7 +285,7 @@
 		if (!nodes.length) return;
 		// candidat·es -> résolution batch via /api/cards/meta (max 300/noms)
 		const cands = new Set();
-		for (const n of nodes) { PHRASE_RE.lastIndex = 0; let m; while ((m = PHRASE_RE.exec(n.nodeValue))) for (const p of prefixesOf(m[0])) cands.add(p); }
+		for (const n of nodes) for (const c of candidatesOf(n.nodeValue)) cands.add(c);
 		const unknown = [...cands].filter((c) => !knownNames.has(c.toLowerCase()));
 		for (let i = 0; i < unknown.length; i += 250) {
 			try {
@@ -278,25 +294,18 @@
 				for (const miss of j.missing || []) knownNames.set(String(miss).toLowerCase(), null);
 			} catch { /* hors-ligne : les candidats restent non résolus */ }
 		}
-		// enveloppe les noms reconnus (correspondance la plus longue d'abord, à chaque début de mot)
+		// enveloppe les noms reconnus (n-gramme le plus long d'abord, à chaque début de mot)
 		for (const n of nodes) {
 			const text = n.nodeValue;
-			if (!text || !PHRASE_RE.test(text)) { PHRASE_RE.lastIndex = 0; continue; }
-			PHRASE_RE.lastIndex = 0;
+			if (!text || !/[A-ZÀ-ÖØ-Þ]/.test(text)) continue;
+			const words = wordsOf(text);
 			const found = [];
-			let m;
-			while ((m = PHRASE_RE.exec(text))) {
-				const starts = [m.index];
-				for (let i = m.index; i < m.index + m[0].length; i++) if (text[i] === ' ') starts.push(i + 1);
-				for (const s of starts) {
-					for (let e = m.index + m[0].length; e > s; ) {
-						const cand = text.slice(s, e).replace(TRAIL_RE, '');
-						const hit = cand.length >= 2 ? knownNames.get(cand.toLowerCase()) : undefined;
-						if (hit) { found.push({ start: s, end: s + cand.length, name: hit.name, sfid: hit.scryfall_id }); break; }
-						const sp = text.lastIndexOf(' ', e - 1);
-						if (sp < s) break;
-						e = sp;
-					}
+			for (let i = 0; i < words.length; i++) {
+				if (!START_OK.test(text[words[i].start])) continue;
+				for (let len = MAX_WORDS; len >= 1 && i + len <= words.length; len--) {
+					const cand = text.slice(words[i].start, words[i + len - 1].end).replace(TRAIL_RE, '');
+					const r = lookupName(cand);
+					if (r && r.hit) { found.push({ start: words[i].start, end: words[i].start + r.len, name: r.hit.name, sfid: r.hit.scryfall_id }); break; }
 				}
 			}
 			// tri par début, on garde la plus longue, on écarte les chevauchements
