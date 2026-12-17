@@ -120,7 +120,8 @@ async function loop(chatId, signal) {
       }
       setProgress(chatId, { status: `outil ${tool.name}…`, lastTool: tool.name });
       const res = await executeTool(tool, v.value);
-      store.appendMessage(chatId, { role: 'tool', tool_call_id: tc.id, name: tool.name, content: JSON.stringify(res).slice(0, 8000) });
+      // 20000 : les listes récapitulatives complètes (deals/avoid/newCards) passent avant items dans new_edition_picks
+      store.appendMessage(chatId, { role: 'tool', tool_call_id: tc.id, name: tool.name, content: JSON.stringify(res).slice(0, 20000) });
     }
     if (signal && signal.aborted) {
       store.appendMessage(chatId, { role: 'assistant', content: '⏹ Tour interrompu par l’utilisateur.' });

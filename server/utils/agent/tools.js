@@ -1177,7 +1177,7 @@ export const TOOLS = [
   },
   {
     name: 'new_edition_picks', permission: 'read',
-    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué ; paramètre `type` pour filtrer par type de carte, ex. type:"land"). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
+    description: 'Conseiller d’achats de DERNIÈRES ÉDITIONS : cartes des sets récents (released_at >= since, défaut 90 jours) qui sont JOUÉES en tournoi (présentes dans >= minPresence % des decks d’un archétype d’un format sur la fenêtre top8, défaut 25 %). Pour chaque carte : réédition ou non, édition récente (code/date/prix), ancienne édition la moins chère + écart %, possédée/partielle/manquante vs ta collection, et un verdict d’achat (champ buy : yes/no/new_card/owned ; listes récapitulatives `deals` = buy yes et `avoid` = buy no manquantes, toujours complètes même si `items` est tronqué (`newCards` = buy new_card, NON-rééditions, plafonnée à 100 entrées avec nNew = total) ; paramètre `type` pour filtrer par type de carte, ex. type:"land"). Ex. « quelles cartes des éditions de ces 3 derniers mois sont jouées en pauper et est-ce que je devrais les acheter ? » → {fmt:"PAU", since:"2026-09-17", days:90}.',
     parameters: {
       type: 'object',
       properties: {
@@ -1186,7 +1186,7 @@ export const TOOLS = [
         dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
         fmt: { type: 'string', maxLength: 20, description: 'format facultatif (PAU/Pauper…) ; vide = tous formats' },
         minPresence: { type: 'number', minimum: 1, maximum: 100, description: '% de présence mini dans un archétype d’un format (défaut 25)' },
-        type: { type: 'string', maxLength: 20, description: 'filtre par type de carte : land, creature, artifact, enchantment, instant, sorcery, planeswalker, battle (« land » matche « Land — Island Swamp »)' },
+        type: { type: 'string', maxLength: 20, description: 'filtre par type de carte : land, creature, artifact, enchantment, instant, sorcery, planeswalker, battle (« land » matche « Land — Island Swamp ») ; accepte aussi new_card/non_reprint (non-réédition) ou reprint (réédition)' },
         foil: { type: 'boolean', description: 'prix finition foil (défaut false)' },
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de cartes (défaut 50, triées par présence décroissante)' },
       },
@@ -1262,12 +1262,16 @@ export const TOOLS = [
       for (const k of names) {
         const np = newPrint.get(k);
         const display = (meta.get(k) && meta.get(k).name) || k;
-        if (type) {
+        const olderRows = pc.prepare('SELECT UPPER(c."set") s, c.released_at d, s2.last_norm, s2.last_foil FROM cards c JOIN series s2 ON s2.uuid=c.uuid WHERE c.name COLLATE NOCASE = ? AND c.released_at < ?').all(display, np.date);
+        const reprint = olderRows.length > 0;
+        // type accepte aussi les pseudo-types de statut : new_card/non_reprint/nouvelle = non-réédition, reprint/réédition = réédition
+        const special = { new_card: 'new', non_reprint: 'new', 'non-reprint': 'new', new: 'new', nouvelle: 'new', reprint: 'reprint', réédition: 'reprint', reedition: 'reprint', réimpression: 'reprint' }[String(type).toLowerCase()];
+        if (special === 'new' && reprint) continue;
+        if (special === 'reprint' && !reprint) continue;
+        if (!special && type) {
           const tl = String((meta.get(k) && meta.get(k).type_line) || '').toLowerCase();
           if (!tl.includes(String(type).toLowerCase())) continue; // filtre type (land, creature, …)
         }
-        const olderRows = pc.prepare('SELECT UPPER(c."set") s, c.released_at d, s2.last_norm, s2.last_foil FROM cards c JOIN series s2 ON s2.uuid=c.uuid WHERE c.name COLLATE NOCASE = ? AND c.released_at < ?').all(display, np.date);
-        const reprint = olderRows.length > 0;
         let older = null;
         for (const r of olderRows) {
           const p = foil ? (r.last_foil ?? r.last_norm) : r.last_norm;
@@ -1292,20 +1296,25 @@ export const TOOLS = [
         });
       }
       items.sort((a, b) => b.play.presencePct - a.play.presencePct || b.play.decks - a.play.decks || a.name.localeCompare(b.name));
-      // deals/avoid AVANT le slice : le message tool est tronqué à 8000 caractères côté boucle,
+      // deals/avoid AVANT le slice : le message tool est tronqué à 20000 caractères côté boucle,
       // ces deux listes (courtes) doivent rester visibles même quand items est coupé
       const deals = items.filter((i) => i.buy === 'yes');
       const avoid = items.filter((i) => i.buy === 'no' && i.status !== 'possédée');
+      const newCards = items.filter((i) => i.buy === 'new_card');
       return {
         ok: true, since: sinceD, window: { from, to }, foil,
-        // deals/avoid en PREMIER et recentSets tronqué : le message tool est limité à 8000 caractères
+        // deals/avoid en PREMIER et recentSets tronqué : le message tool est limité à 20000 caractères
         // côté boucle — à grande échelle (5 ans = 247 éditions) recentSets seul remplissait le budget
         deals: deals.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
         avoid: avoid.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
+        // idem : liste complète (avant tronquage) des NON-rééditions — ne pas filtrer reprint soi-même sur items (tronqué)
+        nNew: newCards.length,
+        newCards: newCards.slice(0, 100).map((d) => ({ name: d.name, status: d.status, set: d.newSet.code, price: d.newPrice, pct: d.play.presencePct, truncated: newCards.length > 100 || undefined })),
         nRecentSets: recentSets.length,
         recentSets: recentSets.slice(0, 20).map((s) => ({ code: s.code, date: s.d })),
         minPresence, type: type || null, nItems: items.length,
         items: items.slice(0, Math.min(200, limit || 50)),
+        ...(items.length === 0 ? { note: `0 carte avec ces filtres — essaie sans type, minPresence:10, days:365, et vérifie le format (EDH pour Duel Commander)` } : {}),
       };
     },
   },
