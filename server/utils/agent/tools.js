@@ -26,7 +26,7 @@ const MISSING_TOP8 = 'mtgtop8.sqlite absente — lancez le scraping (Paramètres
 function resolveCard(name) {
   if (!pricesAvailable()) return null;
   const c = getPricesDb();
-  const cols = 'scryfall_id, uuid, name, "set", cn, rarity, type_line, cmc, colors, released_at';
+  const cols = 'scryfall_id, uuid, name, "set", cn, rarity, type_line, cmc, colors, legalities, released_at';
   let r = c.prepare(`SELECT ${cols} FROM cards WHERE name COLLATE NOCASE = ?`).get(String(name));
   let alts = null;
   if (!r) {
@@ -36,7 +36,7 @@ function resolveCard(name) {
   }
   if (!r) return null;
   const s = c.prepare('SELECT normal, foil, last_norm, last_foil, last_date FROM series WHERE uuid=?').get(r.uuid);
-  return { scryfall_id: r.scryfall_id, name: r.name, set: String(r.set).toUpperCase(), cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, released_at: r.released_at, series: s || null, alts };
+  return { scryfall_id: r.scryfall_id, name: r.name, set: String(r.set).toUpperCase(), cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: r.legalities, released_at: r.released_at, series: s || null, alts };
 }
 
 function pricesMtimeLocal() {
@@ -123,6 +123,26 @@ export function applyUndo(undo) {
   }
   throw new Error('kind undo inconnu : ' + undo.kind);
 }
+
+/* map (UPPER(set)|cn) -> série de prix, chargée en une fois et cachée (mtime prices.db) */
+let seriesMapCache = { key: '', map: null };
+function seriesMap() {
+  const key = pricesMtimeLocal();
+  if (seriesMapCache.key === key && seriesMapCache.map) return seriesMapCache.map;
+  const map = new Map();
+  if (pricesAvailable()) {
+    const c = getPricesDb();
+    const rows = c.prepare(`SELECT UPPER(c."set") st, c.cn, c.lang, s.normal, s.foil, s.last_norm, s.last_foil FROM cards c JOIN series s ON s.uuid = c.uuid`).all();
+    for (const r of rows) {
+      const k = r.st + '|' + String(r.cn);
+      const prev = map.get(k);
+      if (!prev || (r.lang === 'English' && prev.lang !== 'English')) map.set(k, { normal: r.normal, foil: r.foil, last_norm: r.last_norm, last_foil: r.last_foil, lang: r.lang });
+    }
+  }
+  seriesMapCache = { key, map };
+  return map;
+}
+const seriesOfEntry = (set, cn) => (!set || cn == null) ? null : seriesMap().get(String(set).toUpperCase() + '|' + String(cn)) || null;
 
 /* ---------- définitions des outils ---------- */
 /* fiche Scryfall (métadonnées UNIQUEMENT : stats + oracle_text — jamais de prix) par scryfall_id,
@@ -401,21 +421,22 @@ export const TOOLS = [
       if (!r) return { ok: false, error: `carte « ${name} » introuvable dans prices.db` };
       const pts = r.series && r.series.normal ? blobPoints(r.series.normal).slice(-30).map(([d, p]) => [dayStr(d), p]) : [];
       const meta = await scryfallMeta(r.scryfall_id);
-      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, mana_cost: (meta && meta.mana_cost) || null, power: meta?.power ?? null, toughness: meta?.toughness ?? null, oracle_text: meta?.oracle_text ?? null, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
+      return { ok: true, card: { scryfall_id: r.scryfall_id, name: r.name, set: r.set, cn: r.cn, rarity: r.rarity, type_line: r.type_line, cmc: r.cmc, colors: r.colors, legalities: r.legalities, mana_cost: (meta && meta.mana_cost) || null, power: meta?.power ?? null, toughness: meta?.toughness ?? null, oracle_text: meta?.oracle_text ?? null, released_at: r.released_at, last_norm: r.series?.last_norm ?? null, last_foil: r.series?.last_foil ?? null, last_date: r.series ? dayStr(r.series.last_date) : null, alts: r.alts }, last30: pts };
     },
   },
   {
     name: 'price_history', permission: 'read',
-    description: 'Historique de prix d’une carte sur les N derniers jours (série Cardmarket, points [date ISO, prix €]).',
-    parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, days: { type: 'integer', minimum: 1, maximum: 3650 } }, required: ['name'] },
-    run({ name, days = 30 }) {
+    description: 'Historique de prix d’une carte sur les N derniers jours (série Cardmarket, points [date ISO, prix €]). foil=true pour la série foil.',
+    parameters: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 100 }, days: { type: 'integer', minimum: 1, maximum: 3650 }, foil: { type: 'boolean' } }, required: ['name'] },
+    run({ name, days = 30, foil = false }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
       const r = resolveCard(name);
       if (!r) return { ok: false, error: `carte « ${name} » introuvable` };
-      if (!r.series || !r.series.normal) return { ok: false, error: `pas de série de prix pour « ${r.name} »` };
+      const blob = foil ? r.series?.foil : r.series?.normal;
+      if (!r.series || !blob) return { ok: false, error: `pas de série de prix ${foil ? 'foil ' : ''}pour « ${r.name} »` };
       const from = todayOrdinal() - days;
-      const pts = blobPoints(r.series.normal).filter(([d]) => d >= from).map(([d, p]) => [dayStr(d), p]);
-      return { ok: true, name: r.name, set: r.set, cn: r.cn, days, points: pts };
+      const pts = blobPoints(blob).filter(([d]) => d >= from).map(([d, p]) => [dayStr(d), p]);
+      return { ok: true, name: r.name, set: r.set, cn: r.cn, foil, days, points: pts };
     },
   },
   {
@@ -692,6 +713,152 @@ export const TOOLS = [
         else missing.push(n);
       }
       return { ok: true, missing, present, nMissing: missing.length };
+    },
+  },
+  {
+    name: 'match_list', permission: 'read',
+    description: 'Liste des matchs enregistrés (date, type, format, ton deck/archétype, adversaire, toss, résultat V/D/N, score, mulligan). Filtres optionnels : format, result (V/D/N). Tri : date décroissante.',
+    parameters: { type: 'object', properties: { format: { type: 'string', maxLength: 20 }, result: { type: 'string', enum: ['V', 'D', 'N'] }, limit: { type: 'integer', minimum: 1, maximum: 200 } } },
+    run({ format = '', result = '', limit = 50 }) {
+      let arr = [];
+      try { const v = JSON.parse(loadState().mtg_matches || '[]'); arr = Array.isArray(v) ? v : (v.matches || []); } catch {}
+      if (format) arr = arr.filter((m) => String(m.format || '').toLowerCase() === format.toLowerCase());
+      if (result) arr = arr.filter((m) => m.result === result);
+      arr = [...arr].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      return { ok: true, n: arr.length, matches: arr.slice(0, Math.min(200, limit || 50)) };
+    },
+  },
+  {
+    name: 'match_stats', permission: 'read',
+    description: 'Statistiques des matchs enregistrés : total, V/D/N, winrate %, regroupés par format, par deck joué (myDeck) et par archétype adverse (oppArch). Filtre format optionnel.',
+    parameters: { type: 'object', properties: { format: { type: 'string', maxLength: 20 } } },
+    run({ format = '' }) {
+      let arr = [];
+      try { const v = JSON.parse(loadState().mtg_matches || '[]'); arr = Array.isArray(v) ? v : (v.matches || []); } catch {}
+      if (format) arr = arr.filter((m) => String(m.format || '').toLowerCase() === format.toLowerCase());
+      const agg = (keyFn) => {
+        const m = new Map();
+        for (const x of arr) {
+          const k = keyFn(x) || '(inconnu)';
+          const cur = m.get(k) || { n: 0, V: 0, D: 0, N: 0 };
+          cur.n++; cur[x.result] = (cur[x.result] || 0) + 1;
+          m.set(k, cur);
+        }
+        return [...m.entries()].map(([k, v]) => ({ key: k, n: v.n, V: v.V || 0, D: v.D || 0, N: v.N || 0, winrate: v.n ? +((100 * (v.V || 0)) / v.n).toFixed(1) : 0 })).sort((a, b) => b.n - a.n);
+      };
+      const V = arr.filter((m) => m.result === 'V').length, D = arr.filter((m) => m.result === 'D').length, N = arr.filter((m) => m.result === 'N').length;
+      return {
+        ok: true, total: arr.length, V, D, N,
+        winrate: arr.length ? +((100 * V) / arr.length).toFixed(1) : 0,
+        byFormat: agg((m) => m.format), byDeck: agg((m) => m.myDeck), byOpponentArch: agg((m) => m.oppArch),
+      };
+    },
+  },
+  {
+    name: 'top8_playable', permission: 'read',
+    description: 'Decks MTGTop8 « jouables » avec TA collection : pour chaque deck récent du format, pourcentage des cartes requises (main ; + sideboard si withSide) que tu possèdes, et la liste des cartes manquantes. Filtres : fmt requis, q (texte deck/joueur/archétype), minPct (0-100), plage de dates. Trie par pct décroissant.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', minLength: 1, maxLength: 20 },
+        q: { type: 'string', maxLength: 60 },
+        minPct: { type: 'number', minimum: 0, maximum: 100 },
+        dateFrom: { type: 'string', maxLength: 10 }, dateTo: { type: 'string', maxLength: 10 },
+        withSide: { type: 'boolean' },
+        limit: { type: 'integer', minimum: 1, maximum: 200 },
+        scan: { type: 'integer', minimum: 10, maximum: 2000, description: 'nb de decks récents scannés (défaut 300)' },
+      },
+      required: ['fmt'],
+    },
+    run({ fmt, q = '', minPct = 0, dateFrom = '', dateTo = '', withSide = false, limit = 50, scan = 300 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      const c = getSnapshotDb();
+      const f = validFmt(c, fmt);
+      if (!f) return fmtError(c, fmt);
+      fmt = f.code;
+      const w = ['d.fetched = 1', 'd.format = ?'], args = [fmt];
+      if (q) { w.push("(lower(d.deck_name) LIKE ? OR lower(d.archetype) LIKE ? OR lower(d.player) LIKE ?)"); const l = '%' + String(q).toLowerCase() + '%'; args.push(l, l, l); }
+      if (dateFrom) { w.push('e.event_date >= ?'); args.push(dateFrom); }
+      if (dateTo) { w.push('e.event_date <= ?'); args.push(dateTo); }
+      const rows = c.prepare(`SELECT d.did, d.rank, d.deck_name, d.archetype, d.player, e.name evname, e.place, e.event_date, e.players,
+          (SELECT group_concat(qty || 'x ' || card, '||') FROM (SELECT qty, card FROM deck_cards WHERE did = d.did AND board = 'main' ORDER BY qty DESC, card)) main,
+          (SELECT group_concat(qty || 'x ' || card, '||') FROM (SELECT qty, card FROM deck_cards WHERE did = d.did AND board = 'side' ORDER BY qty DESC, card)) side
+        FROM decks d JOIN events e ON e.eid = d.eid WHERE ${w.join(' AND ')} ORDER BY e.event_date DESC, d.rank LIMIT ?`).all(...args, Math.min(2000, Math.max(10, scan | 0)));
+      const coll = collectionQtyMap();
+      const parseList = (s) => s ? s.split('||').map((x) => { const m = x.match(/^(\d+)x (.+)$/); return m ? [m[2], +m[1]] : [x, 1]; }) : [];
+      const pctOf = (lists) => {
+        const need = new Map();
+        for (const L of lists) for (const [n, qn] of L) {
+          const k = normName(n);
+          const cur = need.get(k) || [0, 0];
+          cur[0] += qn;
+          need.set(k, cur);
+        }
+        let tot = 0, own = 0; const missingNames = [];
+        need.forEach((v, k) => { tot += v[0]; const have = Math.min(coll.get(k) || 0, v[0]); own += have; if (have < v[0]) missingNames.push(k); });
+        return { pct: tot ? own / tot : 1, missing: tot - own, missingNames };
+      };
+      const out = [];
+      for (const r of rows) {
+        const main = parseList(r.main), side = parseList(r.side);
+        const a = pctOf([main]);
+        const b = withSide ? pctOf([main, side]) : a;
+        const pct = Math.round(b.pct * 1000) / 10;
+        if (pct < minPct) continue;
+        out.push({ did: r.did, name: r.deck_name, arch: r.archetype || null, player: r.player, rank: r.rank, date: r.event_date, event: r.evname, players: r.players, pct, missing: b.missing, missingNames: b.missingNames.slice(0, 20) });
+      }
+      out.sort((a, b) => b.pct - a.pct || String(b.date).localeCompare(String(a.date)));
+      return { ok: true, fmt, scanned: rows.length, n: out.length, decks: out.slice(0, Math.min(200, limit || 50)) };
+    },
+  },
+  {
+    name: 'collection_value', permission: 'read',
+    description: 'Valeur totale de la collection en € (prix Cardmarket actuels, finition possédée normal/foil) et aux fenêtres passées w1/m1/m3/y1/y3/y5/y10 grâce à l’historique des prix de prices.db.',
+    parameters: { type: 'object', properties: {} },
+    run() {
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const windows = { w1: 7, m1: 30, m3: 91, y1: 365, y3: 1095, y5: 1825, y10: 3650 };
+      const today = todayOrdinal();
+      const sums = Object.fromEntries(Object.keys(windows).map((k) => [k, 0]));
+      let nowVal = 0, matched = 0, total = 0;
+      for (const e of collEntries()) {
+        total++;
+        const s = seriesOfEntry(e.set, e.cn);
+        if (!s) continue;
+        const last = (e.foil ? s.last_foil : s.last_norm) || 0;
+        if (!last) continue;
+        matched++;
+        const qty = +e.qty || 1;
+        const blob = e.foil ? s.foil : s.normal;
+        nowVal += last * qty;
+        for (const [k, d] of Object.entries(windows)) {
+          let old = blobAt(blob, today - d);
+          if (old == null && blob) { const pts = blobPoints(blob); if (pts.length) old = pts[0][1]; }
+          if (old) sums[k] += old * qty;
+        }
+      }
+      const r2 = (x) => Math.round(x * 100) / 100;
+      return { ok: true, now: r2(nowVal), matched, total, past: Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, r2(v)])) };
+    },
+  },
+  {
+    name: 'collection_set_values', permission: 'read',
+    description: 'Valeur de TA collection par édition (set), en €, triée par valeur décroissante. Utile pour « quelles éditions de ma collection valent le plus ? ».',
+    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } } },
+    run({ limit = 20 }) {
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const perSet = new Map();
+      let noPrice = 0, noSet = 0;
+      for (const e of collEntries()) {
+        if (!e.set) { noSet++; continue; }
+        const s = seriesOfEntry(e.set, e.cn);
+        const last = s ? ((e.foil ? s.last_foil : s.last_norm) || 0) : 0;
+        if (!last) { noPrice++; continue; }
+        const k = String(e.set).toUpperCase();
+        perSet.set(k, (perSet.get(k) || 0) + last * (+e.qty || 1));
+      }
+      const rows = [...perSet.entries()].map(([set, v]) => ({ set, value: Math.round(v * 100) / 100 })).sort((a, b) => b.value - a.value);
+      return { ok: true, n: rows.length, noPrice, noSet, sets: rows.slice(0, Math.min(100, limit || 20)) };
     },
   },
 
