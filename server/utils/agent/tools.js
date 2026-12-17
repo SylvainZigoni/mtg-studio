@@ -1293,10 +1293,13 @@ export const TOOLS = [
       const avoid = items.filter((i) => i.buy === 'no' && i.status !== 'possédée');
       return {
         ok: true, since: sinceD, window: { from, to }, foil,
-        recentSets: recentSets.map((s) => ({ code: s.code, date: s.d })),
-        minPresence, nItems: items.length,
+        // deals/avoid en PREMIER et recentSets tronqué : le message tool est limité à 8000 caractères
+        // côté boucle — à grande échelle (5 ans = 247 éditions) recentSets seul remplissait le budget
         deals: deals.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
         avoid: avoid.map((d) => ({ name: d.name, status: d.status, newSet: d.newSet, newPrice: d.newPrice, olderCheapest: d.olderCheapest, verdict: d.verdict, presencePct: d.play.presencePct })),
+        nRecentSets: recentSets.length,
+        recentSets: recentSets.slice(0, 20).map((s) => ({ code: s.code, date: s.d })),
+        minPresence, nItems: items.length,
         items: items.slice(0, Math.min(200, limit || 50)),
       };
     },
