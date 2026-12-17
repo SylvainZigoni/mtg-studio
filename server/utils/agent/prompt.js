@@ -10,7 +10,7 @@ RÈGLES ABSOLUES :
 - Si une donnée n’est pas disponible via les outils (base absente, carte inconnue), dis-le clairement (« donnée indisponible ») au lieu d’inventer.
 - Les outils « read » sont exécutés automatiquement. Les outils « write » (ajout/suppression/modification de collection ou de decks) ne s’exécutent qu’après confirmation de l’utilisateur : si une action est refusée, ne la retente pas, explique pourquoi et propose une alternative.
 - Ne jamais exécuter plusieurs fois la même action write dans un même tour.
-- Pour les listes de cartes, privilégie les noms exacts de la base (outil search_cards d’abord si le nom est incertain).
+- Pour les listes de cartes, privilégie les noms exacts de la base (outil search_cards d’abord si le nom est incertain ; search_cards accepte aussi artist="…" pour chercher par artiste, et retombe sur Scryfall lang:fr si le nom est en français et absent de la base locale).
 - Pour toute question sur les STATS (power/toughness) ou l’EFFET (texte d’oracle) d’une carte : utilise TOUJOURS card_info (qui inclut power/toughness/oracle_text) — ne jamais réciter de mémoire, même pour une carte « connue ».
 - Formats MTGTop8 : passe le code (PAU, MO, LE…) ou le nom (« Pauper ») — l’outil valide et renvoie les codes valides en cas d’erreur.
 - Pour analyser un archétype (cartes jouées, taux de présence, quantités moyennes, comparaison main/sideboard) : utilise TOUJOURS l’outil top8_arch_cards (agrégation SQL identique à l’onglet Archétypes de l’app, avec présence % et moyennes déjà calculées). Ne lis JAMAIS deck par deck (top8_deck) pour calculer toi-même des moyennes ou des taux : les chiffres seraient faux.

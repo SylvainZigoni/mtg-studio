@@ -144,6 +144,22 @@ async function scryfallMeta(sfid) {
   }
 }
 
+/** recherche Scryfall par nom FRANÇAIS (métadonnées game:paper uniquement — jamais de prix) */
+async function scryfallSearchFr(q, limit) {
+  try {
+    const url = 'https://api.scryfall.com/cards/search?q=' + encodeURIComponent(`lang:fr game:paper !"${q}"`) + '&unique=prints';
+    const r = await fetch(url, { headers: { 'User-Agent': 'MTG-Studio/2026 (local app)', Accept: 'application/json' } });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.data || []).slice(0, limit).map((x) => ({
+      scryfall_id: x.id, name: x.printed_name || x.name, set: String(x.set).toUpperCase(), cn: x.collector_number,
+      rarity: x.rarity, type_line: x.type_line, cmc: x.cmc, colors: JSON.stringify(x.colors || []), released_at: x.released_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 /* ---------- construction de deck (outil write build_deck) ---------- */
 const BASIC_LANDS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
 const FMT_LEGALITY = { PAU: 'pauper', PEA: 'pauper', MO: 'modern', LE: 'legacy', VI: 'vintage', PREM: 'premodern', EDH: 'duel' };
@@ -354,14 +370,25 @@ export const TOOLS = [
   // ===== READ =====
   {
     name: 'search_cards', permission: 'read',
-    description: 'Recherche des cartes dans la base locale (prices.db) par nom (partiel, insensible à la casse). Renvoie les impressions trouvées avec édition, n° collecteur, rareté, type, coût.',
-    parameters: { type: 'object', properties: { q: { type: 'string', minLength: 1, maxLength: 100 }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['q'] },
-    run({ q, limit = 20 }) {
+    description: 'Recherche de cartes : par nom partiel (paramètre q, insensible à la casse) OU par artiste (paramètre artist, ex. "Frazetta"). Si le nom n’est pas trouvé en local (ex. nom français), un repli Scryfall lang:fr (métadonnées papier, jamais de prix) tente de le résoudre. Renvoie les impressions avec édition, n° collecteur, rareté, type, coût.',
+    parameters: { type: 'object', properties: { q: { type: 'string', minLength: 1, maxLength: 100 }, artist: { type: 'string', minLength: 1, maxLength: 60 }, limit: { type: 'integer', minimum: 1, maximum: 50 } } },
+    async run({ q = '', artist = '', limit = 20 }) {
       if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      if (!q && !artist) return { ok: false, error: 'passe q (nom) ou artist' };
       const c = getPricesDb();
-      const rows = c.prepare(`SELECT scryfall_id, name, "set", cn, rarity, type_line, cmc, colors, released_at FROM cards WHERE name LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT ?`)
+      const COLS = 'scryfall_id, name, "set", cn, rarity, type_line, cmc, colors, released_at';
+      if (artist) {
+        const rows = c.prepare(`SELECT ${COLS} FROM cards WHERE artist LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT ?`)
+          .all('%' + escLike(artist) + '%', limit);
+        return { ok: true, n: rows.length, cards: rows.map((r) => ({ ...r, set: String(r.set).toUpperCase() })) };
+      }
+      const rows = c.prepare(`SELECT ${COLS} FROM cards WHERE name LIKE ? ESCAPE '\\' ORDER BY released_at DESC LIMIT ?`)
         .all('%' + escLike(q) + '%', limit);
-      return { ok: true, n: rows.length, cards: rows.map((r) => ({ ...r, set: String(r.set).toUpperCase() })) };
+      if (rows.length) return { ok: true, n: rows.length, cards: rows.map((r) => ({ ...r, set: String(r.set).toUpperCase() })) };
+      // repli nom français via Scryfall (métadonnées game:paper uniquement)
+      const fr = await scryfallSearchFr(q, limit);
+      if (fr.length) return { ok: true, n: fr.length, via: 'scryfall-lang-fr', cards: fr };
+      return { ok: true, n: 0, cards: [] };
     },
   },
   {
@@ -444,20 +471,21 @@ export const TOOLS = [
   },
   {
     name: 'collection_list', permission: 'read',
-    description: 'Liste paginée/filtrée de la collection (entrées avec métadonnées et prix joints). Filtres : texte, édition, foil, tag. Tris : name, qty, price, val, date, set, cmc.',
+    description: 'Liste paginée/filtrée de la collection (entrées avec métadonnées et prix joints). Filtres : texte, édition, foil, tag, artiste (artist, ex. "Frazetta"). Tris : name, qty, price, val, date, set, cmc.',
     parameters: {
       type: 'object',
       properties: {
         q: { type: 'string', maxLength: 100 }, set: { type: 'string', maxLength: 10 }, tag: { type: 'string', maxLength: 60 },
+        artist: { type: 'string', maxLength: 60 },
         foil: { type: 'boolean' },
         sort: { type: 'string', enum: ['name', 'qty', 'price', 'val', 'date', 'set', 'cmc'] },
         order: { type: 'string', enum: ['asc', 'desc'] },
         limit: { type: 'integer', minimum: 1, maximum: 200 },
       },
     },
-    run({ q = '', set = '', tag = '', foil, sort = 'name', order = 'asc', limit = 50 }) {
+    run({ q = '', set = '', tag = '', artist = '', foil, sort = 'name', order = 'asc', limit = 50 }) {
       let entries = collEntries();
-      entries = filterEntries(entries, { q, set, tags: tag || undefined, foil: foil === undefined ? undefined : (foil ? '1' : '0') }).list;
+      entries = filterEntries(entries, { q, set, tags: tag || undefined, artist: artist || undefined, foil: foil === undefined ? undefined : (foil ? '1' : '0') }).list;
       const base = sort;
       entries.sort((a, b) => {
         const ka = sortKeyOf(a, metaFor(a.set, a.cn), base);
