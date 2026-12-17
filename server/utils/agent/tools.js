@@ -1402,6 +1402,45 @@ export const TOOLS = [
     },
   },
   {
+    name: 'top8_top_commanders', permission: 'read',
+    description: 'TOP des commandants les plus joués en tournoi sur une période : archétypes (= commandants en EDH/Duel) classés par nb de decks MTGTop8 du format sur la fenêtre. Pour chaque commandant : nom, type (vérifié légendaire Creature/Planeswalker), nb de decks, % du format, possédé/manquant. Ex. « les 20 commandants les plus joués en 2024 en duel commander » → {fmt:"EDH", dateFrom:"2024-01-01", dateTo:"2024-12-31", limit:20}. Ne PAS confondre avec top8_new_commanders (qui ne liste que les commandants des éditions RÉCENTES).',
+    parameters: {
+      type: 'object',
+      properties: {
+        fmt: { type: 'string', maxLength: 20, description: 'format (défaut EDH = Duel Commander)' },
+        dateFrom: { type: 'string', maxLength: 10, description: 'inclus, YYYY-MM-DD (ex. 2024-01-01 pour « en 2024 »)' },
+        dateTo: { type: 'string', maxLength: 10, description: 'inclus, YYYY-MM-DD (ex. 2024-12-31)' },
+        days: { type: 'integer', minimum: 7, maximum: 3650, description: 'fenêtre en jours si dateFrom/dateTo absents (défaut 365)' },
+        minDecks: { type: 'integer', minimum: 1, maximum: 100000, description: 'nb min de decks du commandant (défaut 1)' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'nb max de commandants (défaut 20)' },
+      },
+    },
+    run({ fmt = 'EDH', dateFrom = '', dateTo = '', days = 365, minDecks = 1, limit = 20 }) {
+      if (!snapshotAvailable()) return { ok: false, error: MISSING_TOP8 };
+      if (!pricesAvailable()) return { ok: false, error: MISSING_PRICES };
+      const c = getSnapshotDb();
+      const f = validFmt(c, fmt || 'EDH');
+      if (!f) return fmtError(c, fmt);
+      const today = dayStr(todayOrdinal());
+      const from = String(dateFrom || '').trim() || dayStr(todayOrdinal() - Math.min(3650, Math.max(7, days | 0)));
+      const to = String(dateTo || '').trim() || today;
+      const total = c.prepare('SELECT COUNT(*) n FROM decks d JOIN events e ON e.eid=d.eid WHERE d.fetched=1 AND d.format=? AND e.event_date >= ? AND e.event_date <= ?').get(f.code, from, to).n;
+      const rows = c.prepare(`SELECT COALESCE(d.archetype,'') a, COUNT(*) n FROM decks d JOIN events e ON e.eid=d.eid WHERE d.fetched=1 AND d.format=? AND e.event_date >= ? AND e.event_date <= ? AND d.archetype IS NOT NULL AND d.archetype <> '' GROUP BY d.archetype HAVING n >= ? ORDER BY n DESC LIMIT ?`).all(f.code, from, to, minDecks | 0, Math.min(200, limit || 20));
+      const meta = cardMetaMap(rows.map((r) => r.a));
+      const owned = ownedSets();
+      const out = [];
+      for (const r of rows) {
+        const k = String(r.a).toLowerCase();
+        const m = meta.get(k);
+        const tl = String((m && m.type_line) || '').toLowerCase();
+        if (!tl.includes('legendary') || (!tl.includes('creature') && !tl.includes('planeswalker'))) continue; // un commandant est une carte légendaire
+        const have = ownedQtyOf(r.a, m, owned);
+        out.push({ name: (m && m.name) || r.a, type: (m && m.type_line) || null, decks: r.n, pctOfFormat: total ? +((100 * r.n) / total).toFixed(1) : 0, ownedQty: have, status: have <= 0 ? 'manquante' : 'possédée' });
+      }
+      return { ok: true, fmt: f.code, window: { from, to }, totalDecks: total, nCommanders: out.length, commanders: out };
+    },
+  },
+  {
     name: 'build_deck', permission: 'write',
     description: 'Construit un deck LÉGAL pour un format à partir des decks MTGTop8 scrapés (agrégation des cartes des decks récents du format, filtre par archétype optionnel) : filtre légalité du format (prices.db), cartes possédées si owned_only, minimum 60 cartes en main avec terrains de base adaptés aux couleurs du deck, sideboard jusqu’à 15 cartes. Le deck perso est créé après confirmation. Ex. « construis-moi un deck RDW en pauper avec mes cartes » → {fmt:"PAU"|"Pauper", arch:"RDW", owned_only:true}. NE JAMAIS assembler une liste de deck à la main : toujours utiliser cet outil.',
     parameters: {
