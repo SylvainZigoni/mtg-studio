@@ -397,7 +397,7 @@ export const TOOLS = [
     },
     run({ q = '', set = '', tag = '', foil, sort = 'name', order = 'asc', limit = 50 }) {
       let entries = collEntries();
-      entries = filterEntries(entries, { q, set, tags: tag || undefined, foil: foil === undefined ? undefined : (foil ? '1' : '0') });
+      entries = filterEntries(entries, { q, set, tags: tag || undefined, foil: foil === undefined ? undefined : (foil ? '1' : '0') }).list;
       const base = sort;
       entries.sort((a, b) => {
         const ka = sortKeyOf(a, metaFor(a.set, a.cn), base);
