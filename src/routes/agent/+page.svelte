@@ -372,7 +372,7 @@
 			{/if}
 			{#each messages as m, i (i)}
 				{#if m.role === 'user'}
-					<div class="msg user"><div class="bubble">{m.content}</div></div>
+					<div class="msg user"><div class="bubble md">{@html md(m.content)}</div></div>
 				{:else if m.role === 'assistant'}
 					<div class="msg agent">
 						<div class="bubble md">
@@ -722,6 +722,9 @@
 	}
 	.bubble.md :global(.cardlink:hover) {
 		text-decoration: underline;
+	}
+	.msg.user .bubble.md :global(.cardlink) {
+		color: var(--on-accent); /* lisible sur le fond accent de la bulle utilisateur */
 	}
 	.card-hover {
 		position: fixed;
