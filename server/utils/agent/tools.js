@@ -69,6 +69,10 @@ function pricesMtimeLocal() {
 function getMyDecks() {
   try { return JSON.parse(loadState().mtg_decks || '[]'); } catch { return []; }
 }
+function getMatches() {
+  try { const v = JSON.parse(loadState().mtg_matches || '[]'); return Array.isArray(v) ? v : (v.matches || []); } catch { return []; }
+}
+function saveMatches(matches) { saveState({ mtg_matches: matches }); }
 function saveMyDecks(decks) { saveState({ mtg_decks: decks }); }
 
 /** "4x Foudre||1x Eclair", "4x Foudre\n1x Eclair" (sauts de ligne) ou [{name, qty}] -> [{name, qty}]
@@ -141,6 +145,10 @@ export function applyUndo(undo) {
   if (undo.kind === 'deck_set_list') {
     saveMyDecks(getMyDecks().map((d) => (d.id === undo.id ? { ...d, list: undo.prevList } : d)));
     return 'liste du deck restaurée';
+  }
+  if (undo.kind === 'match_remove') {
+    saveMatches(getMatches().filter((m) => m.id !== undo.id));
+    return 'match supprimé';
   }
   throw new Error('kind undo inconnu : ' + undo.kind);
 }
@@ -792,6 +800,44 @@ export const TOOLS = [
         winrate: arr.length ? +((100 * V) / arr.length).toFixed(1) : 0,
         byFormat: agg((m) => m.format), byDeck: agg((m) => m.myDeck), byOpponentArch: agg((m) => m.oppArch),
       };
+    },
+  },
+  {
+    name: 'match_add', permission: 'write',
+    description: 'Enregistre un match joué (même modèle que l\'onglet Matchs). games = manches [{won: true/false, mull: nb de mulligans 0-7}] ; result (V/D/N) et score sont calculés automatiquement d\'après les manches. date au format AAAA-MM-JJ (défaut : aujourd\'hui), type = amical|tournoi, toss = 1 si tu as gagné le toss. Ex. « j\'ai gagné 2-1 en EDH avec Yoshi Kraum contre Yuu (Lady Octopus), j\'ai gagné le toss, manches gagnées sans mulligan » → {format:"EDH", myDeck:"Yoshi Kraum", myArch:"Yoshi Kraum", oppName:"Yuu", oppArch:"Lady Octopus", toss:1, games:[{won:true,mull:0},{won:true,mull:0},{won:false,mull:0}]}.',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', maxLength: 10, description: 'AAAA-MM-JJ (défaut aujourd\'hui)' },
+        type: { type: 'string', enum: ['amical', 'tournoi'] },
+        format: { type: 'string', maxLength: 20 },
+        myDeck: { type: 'string', maxLength: 100 },
+        myArch: { type: 'string', maxLength: 100 },
+        oppName: { type: 'string', maxLength: 100 },
+        oppArch: { type: 'string', maxLength: 100 },
+        toss: { type: 'integer', enum: [0, 1] },
+        games: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', properties: { won: { type: 'boolean' }, mull: { type: 'integer', minimum: 0, maximum: 7 } }, required: ['won'] } },
+      },
+      required: ['games'],
+    },
+    describe: (p) => {
+      const w = (p.games || []).filter((g) => g.won).length;
+      return `Enregistrer un match ${p.type || 'amical'} ${p.format || ''} ${p.myDeck || ''} vs ${p.oppName || ''} (${p.oppArch || ''}) — score ${w}-${(p.games || []).length - w}`;
+    },
+    run({ date = '', type = 'amical', format = '', myDeck = '', myArch = '', oppName = '', oppArch = '', toss = 1, games }) {
+      if (!Array.isArray(games) || !games.length) return { ok: false, error: 'games requis (au moins une manche)' };
+      const d = String(date || '').trim() || new Date().toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, error: `date invalide « ${date} » (attendu AAAA-MM-JJ)` };
+      const gs = games.map((g) => ({ won: !!g.won, mull: Math.min(7, Math.max(0, parseInt(g.mull, 10) || 0)) }));
+      const won = gs.filter((g) => g.won).length;
+      const rec = {
+        id: Date.now(), date: d, type, format: String(format).trim(), myDeck: String(myDeck).trim(),
+        myArch: String(myArch).trim(), oppName: String(oppName).trim(), oppArch: String(oppArch).trim(),
+        toss: toss ? 1 : 0, result: won > gs.length - won ? 'V' : won < gs.length - won ? 'D' : 'N',
+        score: `${won}-${gs.length - won}`, mull: gs.map((g) => g.mull), games: gs,
+      };
+      saveMatches([...getMatches(), rec]);
+      return { ok: true, match: rec, undo: { kind: 'match_remove', id: rec.id } };
     },
   },
   {
