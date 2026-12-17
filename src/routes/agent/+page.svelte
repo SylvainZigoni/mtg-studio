@@ -104,6 +104,8 @@
 		if (!text || busy) return;
 		input = '';
 		autoGrow(); // reset hauteur du textarea
+		messages = [...messages, { role: 'user', content: text }]; // écho immédiat : visible pendant que l’agent réfléchit
+		scrollBottom();
 		busy = true;
 		error = '';
 		try {

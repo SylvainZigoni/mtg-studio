@@ -1704,6 +1704,8 @@ td.c-deck {
     color: var(--bad);
 }
 .spin {
+    display: inline-block; /* span inline sinon : width/height ignorés, spinner écrasé */
+    vertical-align: middle;
     width: 36px;
     height: 36px;
     border: 3px solid var(--border);
@@ -1715,6 +1717,11 @@ td.c-deck {
     to {
         transform: rotate(360deg);
     }
+}
+.spin-sm {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
 }
 
 /* squelette de chargement (shimmer) — couleurs en var(--…) pour suivre le thème */
@@ -2397,6 +2404,8 @@ td.c-deck {
     margin-bottom: 8px;
 }
 .spin {
+    display: inline-block; /* span inline sinon : width/height ignorés, spinner écrasé */
+    vertical-align: middle;
     width: 36px;
     height: 36px;
     border: 3px solid var(--border);
