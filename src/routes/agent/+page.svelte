@@ -374,6 +374,8 @@
 	}
 	.chat-open {
 		flex: 1;
+		min-width: 0; /* item flex : sans ça, min-width:auto empêche le rétrécissement et le titre déborde sur les icônes */
+		overflow: hidden;
 		display: flex;
 		gap: 8px;
 		align-items: center;
