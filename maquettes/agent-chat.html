@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — Chat Agent IA (option C)</title>
+<style>
+  :root { --bg:#14161c; --panel:#1c1f27; --panel2:#232734; --line:#2e3342; --txt:#e8eaf2; --mut:#9aa1b5; --acc:#6ea8fe; --ok:#4cc38a; --warn:#f0b24a; --danger:#ef6a6a; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,Segoe UI,Roboto,sans-serif; }
+  body { background:var(--bg); color:var(--txt); padding:24px; }
+  h1 { font-size:20px; margin-bottom:4px; }
+  p.sub { color:var(--mut); margin-bottom:20px; font-size:13px; }
+  h2 { font-size:15px; margin:26px 0 10px; color:var(--acc); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px; font-size:12px; color:var(--mut); }
+  .legend b { color:var(--txt); }
+
+  /* ===== coquille app (sidebar + vue) ===== */
+  .shell { display:flex; height:520px; border:1px solid var(--line); border-radius:12px; overflow:hidden; position:relative; background:var(--panel); }
+  .sidebar { width:210px; background:var(--panel2); border-right:1px solid var(--line); padding:10px; display:flex; flex-direction:column; gap:2px; flex:none; }
+  .burger { font-size:18px; background:none; border:none; color:var(--txt); cursor:default; }
+  .logo { font-weight:700; font-size:14px; padding:6px 8px 10px; }
+  .search { background:var(--bg); border:1px solid var(--line); border-radius:8px; color:var(--mut); font-size:12px; padding:6px 8px; margin-bottom:8px; }
+  .nav { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; font-size:13px; color:var(--txt); }
+  .nav .ic { width:16px; height:16px; border-radius:4px; background:var(--line); display:inline-block; flex:none; }
+  .nav.active { background:rgba(110,168,254,.18); color:var(--acc); }
+  .nav.active .ic { background:var(--acc); }
+  .view { flex:1; padding:14px; overflow:hidden; display:flex; flex-direction:column; }
+
+  /* ===== page /agent ===== */
+  .chat-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:10px; }
+  .chat-head b { font-size:15px; }
+  .hist { font-size:12px; color:var(--mut); border:1px solid var(--line); border-radius:6px; padding:3px 8px; }
+  .msgs { flex:1; overflow:hidden; display:flex; flex-direction:column; gap:10px; padding:4px 2px; }
+  .msg { max-width:78%; padding:8px 12px; border-radius:12px; font-size:13px; line-height:1.45; }
+  .msg.user { align-self:flex-end; background:var(--acc); color:#0b1220; border-bottom-right-radius:4px; }
+  .msg.agent { align-self:flex-start; background:var(--panel2); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .trace { margin-top:6px; font-size:11px; color:var(--mut); background:var(--bg); border:1px dashed var(--line); border-radius:8px; padding:5px 8px; font-family:ui-monospace,monospace; }
+  .trace .ok { color:var(--ok); }
+  .confirm { margin-top:8px; border:1px solid var(--warn); background:rgba(240,178,74,.08); border-radius:10px; padding:8px 10px; font-size:12px; }
+  .confirm .t { color:var(--warn); font-weight:600; }
+  .btns { display:flex; gap:8px; margin-top:7px; }
+  .btn { border:none; border-radius:7px; padding:5px 14px; font-size:12px; font-weight:600; cursor:default; }
+  .btn.go { background:var(--ok); color:#08130c; }
+  .btn.no { background:transparent; color:var(--danger); border:1px solid var(--danger); }
+  .input { display:flex; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+  .input .ph { flex:1; background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:9px 12px; color:var(--mut); font-size:13px; }
+  .send { width:38px; border:none; border-radius:9px; background:var(--acc); color:#0b1220; font-size:15px; cursor:default; }
+
+  /* ===== FAB + drawer (état 2) ===== */
+  .fab { position:absolute; right:18px; bottom:18px; width:52px; height:52px; border-radius:50%; background:var(--acc); color:#0b1220; display:flex; align-items:center; justify-content:center; font-size:24px; box-shadow:0 6px 18px rgba(0,0,0,.5); }
+  .drawer { position:absolute; top:0; right:0; bottom:0; width:340px; background:var(--panel); border-left:1px solid var(--line); box-shadow:-10px 0 30px rgba(0,0,0,.45); display:flex; flex-direction:column; padding:12px; }
+  .drawer .chat-head b { font-size:14px; }
+  .grid { flex:1; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; align-content:start; overflow:hidden; }
+  .card { aspect-ratio:5/7; background:linear-gradient(160deg,#2a2f3d,#1a1d26); border:1px solid var(--line); border-radius:8px; position:relative; }
+  .card .nm { position:absolute; left:5px; bottom:4px; right:5px; font-size:8px; color:var(--mut); white-space:nowrap; overflow:hidden; }
+  .card.sel { outline:2px solid var(--acc); }
+</style>
+</head>
+<body>
+<h1>Maquette — Chat « Agent IA » (option C : page dédiée + bouton flottant)</h1>
+<p class="sub">Thème sombre (darkmode par défaut de l'app). Aucune donnée réelle — juste le placement. Fichier statique, ouvrable tel quel dans un navigateur.</p>
+
+<div class="legend">
+  <span><b>①</b> entrée « Agent IA » dans le menu latéral = page dédiée <b>/agent</b></span>
+  <span><b>②</b> bulle de chat = <b>FAB</b> (bouton flottant) présent sur toutes les pages</span>
+  <span><b>③</b> panneau qui glisse = <b>drawer</b> de chat, ouvert par-dessus la page courante</span>
+  <span><b>④</b> bloc « ▸ outil … » = trace repliable des appels d'outils</span>
+  <span><b>⑤</b> cadre orange = carte de <b>confirmation</b> (actions write)</span>
+</div>
+
+<h2>État 1 — la page dédiée /agent (entrée ① dans le menu, active)</h2>
+<div class="shell">
+  <aside class="sidebar">
+    <div style="display:flex;align-items:center;gap:8px"><button class="burger">☰</button><div class="logo">MTG Studio</div></div>
+    <div class="search">🔍 Rechercher…</div>
+    <div class="nav"><span class="ic"></span>Recherche avancée</div>
+    <div class="nav"><span class="ic"></span>Collection</div>
+    <div class="nav"><span class="ic"></span>Deck MTG Top 8</div>
+    <div class="nav"><span class="ic"></span>Deck perso</div>
+    <div class="nav"><span class="ic"></span>Marché</div>
+    <div class="nav active"><span class="ic"></span><b>Agent IA ①</b></div>
+    <div class="nav"><span class="ic"></span>Paramètres</div>
+  </aside>
+  <main class="view">
+    <div class="chat-head"><b>💬 Agent IA</b><span class="hist">Historique ▾</span></div>
+    <div class="msgs">
+      <div class="msg agent">Voici tes 3 derniers decks perso :
+        <div class="trace">④ ▸ list_decks({order:"date_desc",limit:3}) <span class="ok">✓</span></div>
+        1. Burn Modern — 12/11/2026<br>2. Dimir Tempo — 02/11/2026<br>3. Tron — 28/10/2026
+      </div>
+      <div class="msg user">Ajoute 4 « Foudre » à ma collection</div>
+      <div class="msg agent">Je prépare l'ajout…
+        <div class="trace">④ ▸ search_cards({q:"Foudre"}) <span class="ok">✓ 1 résultat</span></div>
+        <div class="confirm">⑤ ⚠ <span class="t">Confirmation requise</span><br>Ajouter <b>4 × Foudre</b> (Lightning Bolt) à ta collection ?
+          <div class="btns"><button class="btn go">Confirmer</button><button class="btn no">Refuser</button></div>
+        </div>
+      </div>
+      <div class="msg agent">✅ C'est fait : 4 × Foudre ajoutés. <span style="color:var(--mut)">(audit_log #128)</span></div>
+    </div>
+    <div class="input"><div class="ph">Tapez un message à l'agent…</div><button class="send">➤</button></div>
+  </main>
+</div>
+
+<h2>État 2 — depuis N'IMPORTE quelle page : le FAB ② ouvre le drawer ③ (ici sur /collection)</h2>
+<div class="shell">
+  <aside class="sidebar">
+    <div style="display:flex;align-items:center;gap:8px"><button class="burger">☰</button><div class="logo">MTG Studio</div></div>
+    <div class="search">🔍 Rechercher…</div>
+    <div class="nav active"><span class="ic"></span>Collection</div>
+    <div class="nav"><span class="ic"></span>Deck MTG Top 8</div>
+    <div class="nav"><span class="ic"></span>Agent IA ①</div>
+    <div class="nav"><span class="ic"></span>Paramètres</div>
+  </aside>
+  <main class="view">
+    <div class="chat-head"><b>Ma collection</b><span class="hist">46 213 entrées</span></div>
+    <div class="grid">
+      <div class="card sel"><span class="nm">Foudre</span></div>
+      <div class="card"><span class="nm">Éclair</span></div>
+      <div class="card"><span class="nm">Mox Rubis</span></div>
+      <div class="card sel"><span class="nm">Foudre (foil)</span></div>
+      <div class="card"><span class="nm">Contresort</span></div>
+      <div class="card"><span class="nm">Foudre — VO</span></div>
+      <div class="card"><span class="nm">Guide spirituel</span></div>
+      <div class="card"><span class="nm">Monolithe</span></div>
+    </div>
+    <!-- drawer ouvert par-dessus la page -->
+    <div class="drawer">
+      <div class="chat-head"><b>💬 Agent IA ③</b><span class="hist">✕</span></div>
+      <div class="msgs">
+        <div class="msg user">Quelle est la carte la plus chère de ma sélection ?</div>
+        <div class="msg agent">Parmi les 2 cartes sélectionnées : <b>Foudre (foil)</b> à 42,50 €.
+          <div class="trace">④ ▸ collection_entries({ids:[…]}) → prices <span class="ok">✓</span></div>
+        </div>
+      </div>
+      <div class="input"><div class="ph">Message…</div><button class="send">➤</button></div>
+    </div>
+    <!-- FAB -->
+    <div class="fab">💬 ②</div>
+  </main>
+</div>
+
+<p class="sub" style="margin-top:14px">La clé API Mistral se règle dans <b>Paramètres → nouveau panneau « Agent IA »</b> (champ masqué, jamais affichée, test de connexion). Le composant chat est le <b>même</b> dans les deux états : seule la coquille change (page pleine vs drawer).</p>
+</body>
+</html>

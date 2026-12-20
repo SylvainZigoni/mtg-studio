@@ -23,7 +23,7 @@ autre source » : lire cette table avant toute nouvelle fonctionnalité.
 
 Schémas :
 
-- `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks`, `mtg_deck_folders` (dossiers des decks perso `[{id,name}]`, le deck porte `folderId`) ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings`.
+- `mtg_data.db` : `state(k PK, v JSON, updated_at)` — clés synchronisées `SYNC_KEYS` = `mtg_collection`, `mtg_binders`, `mtg_matches`, `mtg_custom_tags`, `mtg_decks`, `mtg_deck_folders` (dossiers des decks perso `[{id,name}]`, le deck porte `folderId`) ; `snapshots` (garde-fou des sauvegardes) ; `mkm_settings` ; + tables agent IA (2026-12, voir §2 « Agent IA ») : `agent_settings` (clé Mistral, masquée côté API), `agent_chats`, `agent_messages`, `agent_pending` (actions write en attente de confirmation), `audit_log` (undo).
 - `prices.db` :
   - `cards(scryfall_id PK, uuid, name, "set", cn, released_at, artist, colors, color_identity (JSON, identité recto+verso), type_line, cmc, rarity, image, reserved, lang, mana_cost, legalities, produced_mana, set_type)` — 100 % **papier** (> 110 000 cartes), `reserved` seedé via Scryfall `is:reserved` (MTGJSON v5 n'a plus le champ). `mana_cost`/`legalities`/`produced_mana` sont remplis par `scripts/price_seed.py cardsmeta` (NULL avant la prochaine exécution).
   - `series(uuid PK, normal BLOB, foil BLOB, last_norm, last_foil, last_date)` — lien `cards.uuid = series.uuid`.
@@ -164,6 +164,29 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | `POST /api/mkm/settings` | body = réglages (app token, secret, …) | `{ok:true}` | `mtg_data.db.mkm_settings` |
 | `POST /api/mkm/*` | body JSON proxifié tel quel (`/api/mkm/test`, `/vacation`, `/articles`, `/find_product`, …) | réponse Cardmarket relayée | `https://api.cardmarket.com` via signature HMAC-SHA1 (`server/utils/oauth.js`) |
 
+### Agent IA — Mistral (tool calling sur les bases locales)
+
+Tests : `server/utils/agent/tests/` (stdlib Node uniquement) — `node server/utils/agent/tests/run-all.mjs [fichier.mjs…]` démarre le serveur sur `TEST_PORT` (défaut 3996, jamais 3000), exécute la batterie (outils vs vérité SQL, e2e LLM « questions naturelles » avec vérif anti-hallucination) et tue le serveur de test.
+
+L'agent (page `/agent`) parle à `https://api.mistral.ai/v1` (**seule destination autorisée**, constante `MISTRAL_BASE` dans `server/utils/agent/llm.js` — jamais d'URL fournie par le client/LLM). Outils définis dans `server/utils/agent/tools.js` : `read` exécutés direct, `write` interrompent la boucle et attendent une confirmation (`agent_pending`) ; exécution alors journalisée dans `audit_log` (undo via outil `undo_last`). Le LLM ne fait jamais de SQL : handlers en requêtes préparées/bindées.
+
+| Route | Params | Réponse | Source |
+|---|---|---|---|
+| `GET /api/agent/chats` | — | `{ok, chats:[{id,title,created_at,updated_at,n}]}` | `mtg_data.db.agent_chats` |
+| `GET /api/agent/chat?chat_id=` | `chat_id` requis | `{ok, chat, messages:[{role,content,tool_calls,tool_call_id,name}], pending?}` (400/404) | `agent_messages`/`agent_pending` |
+| `POST /api/agent/chat` | `{chat_id?, message}` (≤4000 cars) | `{ok, chat_id, done?, reply?, pending?, needKey?, apiError?, error?, messages, pending}` — crée le chat si `chat_id` absent ; 409 si tour en cours | Mistral + `mtg_data.db` |
+| `POST /api/agent/chat/delete` | `{chat_id}` | `{ok:true}` (404 si inconnu) | idem |
+| `POST /api/agent/chat/rename` | `{chat_id, title}` (titre 1..80 cars) | `{ok, chat}` (400/404) | `agent_chats` |
+| `POST /api/agent/confirm` | `{pending_id, approved:boolean}` | `{ok, chat_id, …, messages, pending}` — exécute (audit_log + undo) ou refuse, puis reprend la boucle (404/409) | idem |
+| `GET /api/agent/settings` | — | `{ok, present, model}` — **la clé n'est jamais renvoyée** | `agent_settings` |
+| `POST /api/agent/settings` | `{api_key?, model?, clear_key?}` | `{ok, present, model}` — `api_key` vide/absent = garder ; `clear_key:true` = effacer ; format clé validé (400) | idem |
+| `POST /api/agent/test` | — | `{ok, models:[…]}` ; 400 si clé absente/invalide (401 Mistral), 502 si réseau | Mistral `GET /v1/models` |
+| `POST /api/agent/chat/new` | `{title?}` | `{ok, chat_id}` — chat vide (permet de poller la progression dès le 1er tour) | `agent_chats` |
+| `POST /api/agent/stop` | `{chat_id}` | `{ok, stopped}` — aborte l’appel Mistral en cours + flag de sortie de boucle (bouton « Arrêter ») ; 404 si chat inconnu | mémoire serveur |
+| `GET /api/agent/progress?chat_id=` | `chat_id` requis | `{ok, chat_id, busy, step, maxSteps, lastTool, status, pending}` — poll client ~1 s pour la barre de progression ; 400/404 | mémoire serveur |
+
+Outils v1 (read) : `search_cards` (q ou artist=, filtres optionnels set/rarity/legality, repli Scryfall lang:fr si nom FR absent ; card_info/price_history/missing_in_collection/collection_add résolvent aussi un nom FR via ce repli), `card_info` (métadonnées + legalities + stats/oracle via Scryfall + prix), `price_history` (`foil=true` pour la série foil), `market_movers`, `collection_stats`, `collection_list` (filtres dont `artist`), `collection_qty`, `collection_entries_for_card`, `missing_in_collection`, `collection_banned`, `collection_value` (valeur now + past w1/m1/m3/y1/y3/y5/y10), `collection_set_values` (valeur par édition), `my_decks_list`, `my_deck_get`, `top8_meta`, `top8_search_decks`, `top8_deck`, `top8_stats`, `top8_top_cards`, `top8_arch_cards` (agrégation archétype façon onglet Archétypes), `top8_playable` (decks top8 jouables vs collection : pct + manquantes), `shopping_list` (liste d’achats d’un archétype top8 : cartes manquantes vs collection, quantités, prix unitaire/total en €, édition la moins chère, foil optionnel), `new_edition_picks` (cartes des éditions récentes jouées en top8 : réédition ou non, possédée/manquante, prix neuf vs ancienne moins chère, verdict d’achat, filtre `type` land/creature/…, listes `deals`/`avoid` toujours complètes) (les outils top8 valident le code format et renvoient un hint quand 0 résultat). Outils v1 (write, confirmation) : `collection_add`, `collection_remove`, `mydeck_create`, `mydeck_update`, `mydeck_delete`, `mydeck_set_list`, `build_deck` (construit un deck légal depuis les decks top8 : légalité, cartes possédées avec quantités plafonnées, 60 min, sideboard 15 max, paramètre `name`), `match_add` (enregistre un match, result/score calculés depuis les manches `games:[{won,mull}]`), `undo_last`.
+
 ---
 
 ## 3. Qui lit quoi côté client (anti «mauvaise source»)
@@ -185,5 +208,6 @@ Seuils « aberrant » : `gotchas.md` → « Prix » (`<= 0 €` ignoré, vrais p
 | Symboles de mana (coûts) | `/assets/icons/mana/<CODE>.svg` (statiques) ; repli à la volée `svgs.scryfall.io` + cache localStorage + persistance `POST /api/mana/symbol` (`ManaCost.svelte`) | idem — visuel uniquement, aucun prix |
 | Métadonnées des decks (résolution des noms) | d'abord `GET /api/cards/meta?names=…` (`prices.db`, local/hors-ligne), repli Scryfall batch `POST /cards/collection` puis recherche par nom (`gatherMeta`, `#lib/scryfall/index.js`) | le repli Scryfall reste métadonnées uniquement |
 | Vignettes | URL `cards.scryfall.io` construite depuis `scryfall_id` | `cards.image` est NULL pour certaines lignes |
+| Chat agent IA | `/api/agent/*` → `#lib/api/agent.js` → page `src/routes/agent/` ; clé Mistral dans Paramètres (jamais côté client en clair) | ne jamais appeler api.mistral.ai depuis le client |
 
-*Dernière revue : 2026-12-05.*
+*Dernière revue : 2026-12-12.*

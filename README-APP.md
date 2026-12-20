@@ -44,6 +44,7 @@ matchs, decks perso et tags restent en localStorage).
 - Les boutons Exporter/Importer (JSON) restent disponibles.
 
 ## Fonctionnalités clés
+- **Agent IA** : page dédiée « Agent IA » (menu latéral) — chat avec un agent Mistral qui interroge **tes données locales uniquement** (collection, decks perso, prix, decks MTGTop8) via des outils dédiés. Les lectures sont automatiques ; toute écriture (ajout/suppression de cartes, création/modification de deck) demande une **confirmation** dans le chat et est journalisée (annulable). Clé API gratuite à renseigner dans Paramètres → Agent IA. Le tour en cours peut être interrompu (bouton « ⏹ Arrêter ») et une barre de progression indique l’étape en cours (N/10 + outil courant). L’agent peut aussi générer un deck légal depuis les decks MTGTop8 (outil build_deck : légalité du format, tes cartes, 60 cartes min, sideboard).
 - **Recherche multilingue** : tapez les noms en anglais, français, allemand,
   espagnol, italien ou portugais (noms complets pour les langues non
   anglaises) ; l'affichage reste toujours en anglais.

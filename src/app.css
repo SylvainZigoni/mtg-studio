@@ -359,6 +359,14 @@ html[data-theme='lightmode'] #theme-toggle .tcell[data-ticon='lightmode'] {
 	-webkit-mask-image: url('/assets/icons/settings.svg');
 	mask-image: url('/assets/icons/settings.svg');
 }
+.nav-ic-agent {
+	-webkit-mask-image: url('/assets/icons/agent.svg');
+	mask-image: url('/assets/icons/agent.svg');
+}
+.ic-agent {
+	-webkit-mask: url('/assets/icons/agent.svg') center/contain no-repeat;
+	mask: url('/assets/icons/agent.svg') center/contain no-repeat;
+}
 main.view {
 	padding: 18px 24px 18px calc(56px + 24px); /* poussé par le menu replié */
 	max-width: 1400px;
@@ -1696,6 +1704,8 @@ td.c-deck {
     color: var(--bad);
 }
 .spin {
+    display: inline-block; /* span inline sinon : width/height ignorés, spinner écrasé */
+    vertical-align: middle;
     width: 36px;
     height: 36px;
     border: 3px solid var(--border);
@@ -1707,6 +1717,11 @@ td.c-deck {
     to {
         transform: rotate(360deg);
     }
+}
+.spin-sm {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
 }
 
 /* squelette de chargement (shimmer) — couleurs en var(--…) pour suivre le thème */
@@ -2389,6 +2404,8 @@ td.c-deck {
     margin-bottom: 8px;
 }
 .spin {
+    display: inline-block; /* span inline sinon : width/height ignorés, spinner écrasé */
+    vertical-align: middle;
     width: 36px;
     height: 36px;
     border: 3px solid var(--border);

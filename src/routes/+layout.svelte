@@ -29,6 +29,7 @@
 		{ route: '/market', label: 'Marché', icon: 'chart' },
 		{ route: '/matches', label: 'Saisir un match', icon: 'rencontre' },
 		{ route: '/stats', label: 'Statistiques du joueur', icon: 'dashboard' },
+		{ route: '/agent', label: 'Agent IA', icon: 'agent' },
 		{ route: '/settings', label: 'Paramètres', icon: 'settings' }
 	];
 

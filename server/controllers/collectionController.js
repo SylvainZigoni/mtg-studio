@@ -27,7 +27,7 @@ import { PRICES_DB } from '../utils/paths.js';
 
 /* ---------- cache des entrées parsées (invalidation par mtime WAL de mtg_data.db) ---------- */
 let collCache = { mtime: -1, entries: [] };
-function collEntries() {
+export function collEntries() {
   const m = dataMtimeMs();
   if (collCache.mtime === m) return collCache.entries;
   let arr = [];
@@ -39,7 +39,7 @@ function collEntries() {
   collCache = { mtime: m, entries: arr };
   return arr;
 }
-function saveEntries(entries) {
+export function saveEntries(entries) {
   saveState({ mtg_collection: { v: 2, entries } });
   collCache = { mtime: -1, entries: [] };   // reparse au prochain appel
 }
@@ -81,15 +81,15 @@ function metaMap() {
   metaCache = { key, map };
   return map;
 }
-function metaFor(set, cn) {
+export function metaFor(set, cn) {
   if (!set || cn == null) return null;
   return metaMap().get(String(set).toUpperCase() + '|' + String(cn)) || null;
 }
-const priceOf = (e, m) => m ? (e.foil ? (m.last_foil ?? m.last_norm) : (m.last_norm ?? m.last_foil)) ?? null : null;
+export const priceOf = (e, m) => m ? (e.foil ? (m.last_foil ?? m.last_norm) : (m.last_norm ?? m.last_foil)) ?? null : null;
 
 /* ---------- agrégats (cache par mtime mtg_data.db + prices.db) ---------- */
 let statsCache = { key: '', stats: null };
-function collStats() {
+export function collStats() {
   const key = dataMtimeMs() + '|' + pricesMtime();
   if (statsCache.key === key) return statsCache.stats;
   const entries = collEntries();
@@ -120,7 +120,7 @@ function collStats() {
 
 /* ---------- filtrage / tri (en mémoire, la page seule est jointe à prices.db) ---------- */
 const META_SORTS = new Set(['cmc', 'price', 'date', 'type', 'set', 'val']);
-function sortKeyOf(e, m, base) {
+export function sortKeyOf(e, m, base) {
   switch (base) {
     case 'date': return (m && m.released_at) || '';
     case 'set': return String(e.set || '').toUpperCase();
@@ -132,7 +132,7 @@ function sortKeyOf(e, m, base) {
     default: return normName(e.name);   // '' et 'name'
   }
 }
-function filterEntries(entries, q) {
+export function filterEntries(entries, q) {
   let list = entries;
   const qn = normName(q.q || '');
   if (qn) list = list.filter(e => normName(e.name).includes(qn));
@@ -164,7 +164,7 @@ function filterEntries(entries, q) {
   return { list, needMeta, base };
 }
 
-function rowOf(e) {
+export function rowOf(e) {
   const m = metaFor(e.set, e.cn);
   return {
     id: e.id, name: e.name, norm: e.norm || normName(e.name), set: e.set ?? null, cn: e.cn ?? null,
@@ -308,8 +308,8 @@ export function apiCollExport(req, res) {
 }
 
 /* ---------- mutations (unitaires) ---------- */
-const keyOf = e => [e.norm || normName(e.name), e.set || null, e.cn ?? null, !!e.foil, !!e.signed, e.cond || 'NM', e.lang || 'en', JSON.stringify([...(e.tags || [])].sort())].join('|');
-const normEntry = o => ({
+export const keyOf = e => [e.norm || normName(e.name), e.set || null, e.cn ?? null, !!e.foil, !!e.signed, e.cond || 'NM', e.lang || 'en', JSON.stringify([...(e.tags || [])].sort())].join('|');
+export const normEntry = o => ({
   id: o.id || ('e' + Math.random().toString(36).slice(2, 10)),
   name: String(o.name || ''), norm: normName(o.name),
   set: o.set ?? null, cn: o.cn ?? null, foil: !!o.foil, signed: !!o.signed,
@@ -343,7 +343,7 @@ function resyncCn(e) {
   const r = psCn.get(String(e.set).toUpperCase(), e.name, LANG_NAME[e.lang || 'en'] || 'English');
   if (r) e.cn = r.cn;
 }
-function applyPatch(e, patch) {
+export function applyPatch(e, patch) {
   for (const k of PATCHABLE) if (k in patch) e[k] = k === 'tags' ? (Array.isArray(patch.tags) ? patch.tags : e.tags) : patch[k];
   if ('addTag' in patch) e.tags = [...new Set([...(e.tags || []), String(patch.addTag)])];
   if ('delTag' in patch) e.tags = (e.tags || []).filter(t => t !== String(patch.delTag));
